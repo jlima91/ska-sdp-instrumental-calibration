@@ -72,9 +72,7 @@ def test_should_attach_spec_to_label():
 
 
 def test_should_look_up_label_by_its_string_value():
-    # Enum lookup by value does not call __new__, so spec is not needed;
-    # pylint cannot tell and reads it as a constructor call
-    # pylint: disable-next=no-value-for-parameter
+    # Enum lookup by value does not call __new__, so spec is not needed
     label = ManifestSchema.METADATA_SUMMARY("channels")
 
     assert label is ManifestSchema.METADATA_SUMMARY.CHANNELS

@@ -55,7 +55,6 @@ def test_should_not_set_plots_of_a_section_without_table():
 
     assert not hasattr(error_section, "plots")
     with pytest.raises(TypeError, match="plots"):
-        # pylint: disable-next=unexpected-keyword-arg
         ErrorSection(
             "Cable Delays",
             QAReportException("error"),
