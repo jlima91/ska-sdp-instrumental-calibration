@@ -4,7 +4,7 @@
 #SBATCH --exclusive
 #SBATCH --no-requeue
 #SBATCH --job-name=inst
-#SBATCH --output=slurm-%j-%x.log
+#SBATCH --output=slurm-%j.log
 #SBATCH --signal=B:INT@60
 
 ##########################################################################################
@@ -17,7 +17,7 @@
 # The batchlet cli can be installed using the ska-sdp-exec-batchlet package.
 # This script assumes that PATH and PYTHONPATH are already set appropriately.
 # The script captures all stdout/stderr logs of itself and main application
-# and writes them to '<output-dir>/captured.log', while also mirroring them to
+# and writes them to '<output-dir>/logs/captured.log', while also mirroring them to
 # stdout (which is the slurm output file when run via sbatch), unless
 # --disable-stdout-logs is set.
 
@@ -43,25 +43,49 @@
 #                            to dump temporary visibilities
 #  --extra-cli-args STR      Additional CLI args passed to pipeline command.
 #                            Shell quoting rules apply.
-#  --output-dir PATH         Output directory of the pipeline. If PATH exists, script
-#                            will find next available path which is non-existent.
-#                            Defaults to $PWD/output.
+#  --output-dir PATH         Root directory of the run (see 'Output layout').
+#                            If PATH exists, script will find next available
+#                            path which is non-existent. Defaults to $PWD/inst-run.
 #  --report-dir PATH         Directory where monitoring reports are stored.
 #                            Defaults to '<output-dir>/reports'
 #  --temp-dir PATH           Directory where temporary files are stored.
 #                            Defaults to '<output-dir>/.temp'
-#  --reuse-dirs              If set, script will reuse the above output directories
+#  --reuse-dirs              If set, script will reuse the above directories
 #                            (even if they exist), possibly overwriting content.
 #  --disable-dask-cluster    Disable batchlet-managed dask cluster creation.
 #  --memory-per-worker S     Dask memory_per_worker value. Default: auto.
 #  --threads-per-worker N    Dask threads_per_worker value. Default: 4.
 #  --enable-monitor          Enable batchlet resource and log monitoring.
 #  --disable-stdout-logs     Do not mirror main application stdout/stderr to terminal.
-#                            Logs are only written to '<output-dir>/captured.log'.
+#                            Logs are only written to '<output-dir>/logs/captured.log'.
+
+# Output layout
+# -------------
+# All files of a run are kept inside '<output-dir>', irrespective of whether
+# the script is run via sbatch or bash:
+#   <output-dir>/      working directory of the application, so that any
+#   │                  relative outputs land here
+#   ├── output/        pipeline outputs
+#   ├── reports/       monitoring and dask reports (see --report-dir)
+#   ├── .temp/         temporary files (see --temp-dir)
+#   └── logs/
+#       ├── captured.log       stdout/stderr logs of the script and the
+#       │                      application
+#       ├── slurm-jobinfo.txt  'scontrol show job' output, saved on exit (sbatch only)
+#       ├── slurm-jobinfo.json full 'sacct --json' record of the job, saved on
+#       │                      exit (sbatch only)
+#       └── slurm-output.log   copy of the slurm output file, made on exit
+#                              (sbatch only, unless sbatch --output already
+#                              points into this directory)
+# Relative input paths are resolved against the directory the script is
+# started from. Paths inside --extra-cli-args are passed as is, so use
+# absolute paths there.
 
 ##########################################################################################
 
 set -euo pipefail
+
+# ::: Usage helpers :::
 
 # Print the help text between the two marker lines (32 or more #) at the top
 # of this script.
@@ -87,8 +111,8 @@ usage_error() {
   exit 1
 }
 
-# The following functions are duplicated from scripts/dev/_utils.sh because
-# this script may run independently. Keep their implementations aligned with _utils.sh.
+# ::: Shared helpers :::
+
 # log: Prints structured log line to **stdout** and **without color**
 log() {
   local type="INFO"
@@ -108,6 +132,7 @@ log() {
   printf '1|%s|%s|%s#%s|%s|%s\n' \
     "$timestamp" "$src" "$func" "$line" "$type" "$message"
 }
+
 # unique_dir: Find the next available directory name
 unique_dir() {
   local -n unique_dir_ref="$1"
@@ -123,6 +148,7 @@ unique_dir() {
     log "New directory: ${unique_dir_ref@Q}"
   fi
 }
+
 # log_command_paths: Log the resolved paths of the specified commands.
 log_command_paths() {
   local command_name command_path
@@ -136,6 +162,7 @@ log_command_paths() {
     fi
   done
 }
+
 # join_array: Quotes each element of an array and joins them with the given delimiter
 join_array() {
   if [ "$#" -lt 1 ]; then
@@ -153,6 +180,9 @@ join_array() {
 
   printf '%s' "${joined%"$delimiter"}"
 }
+
+# ::: Signal handling :::
+
 # function to trap signals
 handle_signal() {
   local sig="${1:-INT}"
@@ -166,6 +196,60 @@ handle_signal() {
   fi
 }
 
+# ::: SLURM job helpers :::
+
+# log_slurm_job_vars: Log the main SLURM_* variables of the current job.
+log_slurm_job_vars() {
+  local var
+  local message="Run script executed as SLURM job, with:"
+
+  for var in SLURM_JOB_ID SLURM_JOB_NAME SLURM_JOB_PARTITION \
+    SLURM_JOB_NUM_NODES SLURM_JOB_NODELIST; do
+    [[ -v "$var" ]] || continue
+    message+=$'\n  '"${var}=${!var@Q}"
+  done
+
+  log "$message"
+}
+
+# save_slurm_job_info: EXIT trap. Saves slurm job details, as text for humans
+# and as JSON for scripts, and copies the slurm output file into log_dir if
+# needed. Anything slurm writes later is missing.
+save_slurm_job_info() {
+  scontrol show job "$SLURM_JOB_ID" >"$slurm_job_info_file" 2>&1 || true
+
+  # Full sacct record as JSON, for scripts. Left empty if '--json' fails.
+  sacct -j "$SLURM_JOB_ID" --json >"$slurm_job_info_json_file" 2>/dev/null || true
+
+  if [[ "$copy_slurm_out_file" == True ]]; then
+    cp "$slurm_out_file" "$log_dir/slurm-output.log"
+  fi
+}
+
+# setup_save_slurm_job_info: Sets globals for, and registers, the EXIT trap.
+setup_save_slurm_job_info() {
+  slurm_job_info_file="$log_dir/slurm-jobinfo.txt"
+  slurm_job_info_json_file="$log_dir/slurm-jobinfo.json"
+  slurm_out_file="$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -oP '^\s*StdOut=\K.*' || true)"
+  copy_slurm_out_file=False
+
+  log "Slurm job details will be stored at ${slurm_job_info_file@Q}" \
+    "and ${slurm_job_info_json_file@Q} on exit"
+
+  if [[ ! -f "$slurm_out_file" ]]; then
+    log WARN "Slurm output file not found, it will not be copied to ${log_dir@Q}"
+  elif [[ "$(realpath -- "$(dirname -- "$slurm_out_file")")" == "$(realpath -- "$log_dir")" ]]; then
+    log "Slurm output file ${slurm_out_file@Q} is already in ${log_dir@Q}"
+  else
+    copy_slurm_out_file=True
+    log "Slurm output file ${slurm_out_file@Q} will be copied to ${log_dir@Q}/slurm-output.log on exit"
+  fi
+
+  trap save_slurm_job_info EXIT
+}
+
+# ::: CLI arguments :::
+
 # Capture the invocation before the arg-parsing loop shifts "$@" away.
 invocation_args=("$0" "$@")
 
@@ -176,9 +260,11 @@ sky_model=""
 sky_model_gleam=""
 cache_dir=""
 extra_cli_args=""
-output_dir="$(builtin pwd)/output"
-default_report_dir="reports" # Relative to output_dir.
-default_temp_dir=".temp"     # Relative to output_dir.
+root_dir="$(builtin pwd)/inst-run"
+default_output_dir="output"  # Relative to root_dir.
+default_report_dir="reports" # Relative to root_dir.
+default_temp_dir=".temp"     # Relative to root_dir.
+default_log_dir="logs"       # Relative to root_dir.
 report_dir=""
 temp_dir=""
 reuse_dirs=False
@@ -220,7 +306,7 @@ while [[ "$#" -gt 0 ]]; do
     shift 2
     ;;
   --output-dir)
-    output_dir=${2:?Missing value for --output-dir}
+    root_dir=${2:?Missing value for --output-dir}
     shift 2
     ;;
   --report-dir)
@@ -280,6 +366,8 @@ if [[ "${#ms_paths[@]}" -lt 1 ]]; then
   usage_error "At least one measurement set path must be passed as positional arg."
 fi
 
+# ::: Early log buffer :::
+
 # Until captured.log is set up, buffer all output in a temp file, and replay it
 # afterwards so that captured.log is complete. Original stdout is kept on fd 3.
 # If the script exits before that, the buffer is replayed to fd 3.
@@ -287,17 +375,38 @@ early_log_file="$(mktemp)"
 exec 3>&1 >"$early_log_file" 2>&1
 trap 'cat "$early_log_file" >&3; rm -f "$early_log_file"' EXIT
 
-if [[ $reuse_dirs == False ]]; then unique_dir output_dir; fi
+# ::: Directories :::
 
-report_dir=${report_dir:-"${output_dir}/${default_report_dir}"}
-if [[ $reuse_dirs == False ]]; then unique_dir report_dir; fi
+# The application runs inside root_dir, so make user given paths absolute.
+# -m: paths may not exist yet (e.g. output dirs), -s: keep symlinks as given.
+for path_var in root_dir report_dir temp_dir config_path sky_model \
+  sky_model_gleam cache_dir; do
+  if [[ -n "${!path_var}" ]]; then
+    printf -v "$path_var" '%s' "$(realpath -m -s -- "${!path_var}")"
+  fi
+done
+for i in "${!ms_paths[@]}"; do
+  ms_paths[i]="$(realpath -m -s -- "${ms_paths[i]}")"
+done
 
-temp_dir=${temp_dir:-"${output_dir}/${default_temp_dir}"}
-if [[ $reuse_dirs == False ]]; then unique_dir temp_dir; fi
+if [[ $reuse_dirs == False ]]; then unique_dir root_dir; fi
 
-mkdir -p "$output_dir" "$report_dir" "$temp_dir"
+# Sub-directories of a new root_dir can't exist yet, so only explicitly given
+# report/temp dirs (which may be outside root_dir) need a unique name.
+if [[ -n "$report_dir" && $reuse_dirs == False ]]; then unique_dir report_dir; fi
+report_dir=${report_dir:-"${root_dir}/${default_report_dir}"}
 
-captured_log_file="$output_dir/captured.log"
+if [[ -n "$temp_dir" && $reuse_dirs == False ]]; then unique_dir temp_dir; fi
+temp_dir=${temp_dir:-"${root_dir}/${default_temp_dir}"}
+
+output_dir="${root_dir}/${default_output_dir}"
+log_dir="${root_dir}/${default_log_dir}"
+
+mkdir -p "$root_dir" "$output_dir" "$report_dir" "$temp_dir" "$log_dir"
+
+# ::: Captured log :::
+
+captured_log_file="$log_dir/captured.log"
 
 if [[ "$disable_stdout_logs" == True ]]; then
   log "Disabling terminal output.. if required monitor ${captured_log_file@Q} file.." >&3
@@ -312,12 +421,16 @@ cat "$early_log_file"
 rm -f "$early_log_file"
 exec 3>&-
 
+# ::: Run details :::
+
 log "Captured stdout/stderr logs are stored at: ${captured_log_file@Q}"
 
 log "Output paths are set to:
+  root_dir=${root_dir@Q}
   output_dir=${output_dir@Q}
   report_dir=${report_dir@Q}
-  temp_dir=${temp_dir@Q}"
+  temp_dir=${temp_dir@Q}
+  log_dir=${log_dir@Q}"
 
 script_copy_path="$temp_dir/$(basename "${BASH_SOURCE[0]}")"
 cp "${BASH_SOURCE[0]}" "$script_copy_path"
@@ -325,45 +438,14 @@ log "A copy of run script is stored at: ${script_copy_path@Q}"
 
 log "Run script invocation command: $(join_array invocation_args)"
 
+# ::: SLURM job details :::
+
 if [[ -n "${SLURM_JOB_ID:-}" ]]; then
-  slurm_vars_to_print=(SLURM_JOB_ID SLURM_JOB_NAME SLURM_JOB_PARTITION SLURM_JOB_NUM_NODES SLURM_JOB_NODELIST)
-  slurm_log="Run script executed as SLURM job, with:"
-  for slurm_var in "${slurm_vars_to_print[@]}"; do
-    [[ -v "$slurm_var" ]] || continue
-    slurm_value="${!slurm_var}"
-    slurm_log+=$'\n  '"${slurm_var}=${slurm_value@Q}"
-  done
-  log "$slurm_log"
-
-  # On exit, store the slurm job details in report_dir, and copy the slurm
-  # output file into output_dir. Both are captured while the job is still
-  # running, so lines/stats written by slurm after this script exits are missing.
-  slurm_job_info_file="$report_dir/slurm-${SLURM_JOB_ID}-job-info.txt"
-  slurm_out_file="$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -oP '^\s*StdOut=\K.*' || true)"
-
-  save_slurm_job_info() {
-    {
-      echo "### scontrol show job $SLURM_JOB_ID"
-      scontrol show job "$SLURM_JOB_ID" || true
-      echo "### sacct -j $SLURM_JOB_ID"
-      sacct -j "$SLURM_JOB_ID" \
-        --format=JobID,JobName%30,Partition,State,ExitCode,Start,End,Elapsed,NNodes,NCPUS,NodeList%30,AveCPU,MaxRSS,MaxVMSize,MaxDiskRead,MaxDiskWrite \
-        || true
-    } >"$slurm_job_info_file" 2>&1
-
-    if [[ -f "$slurm_out_file" ]]; then
-      cp "$slurm_out_file" "$output_dir/"
-    fi
-  }
-  trap save_slurm_job_info EXIT
-
-  log "Slurm job details will be stored at ${slurm_job_info_file@Q} on exit"
-  if [[ -f "$slurm_out_file" ]]; then
-    log "Slurm output file ${slurm_out_file@Q} will be copied to ${output_dir@Q} on exit"
-  else
-    log WARN "Slurm output file not found, it will not be copied to ${output_dir@Q}"
-  fi
+  log_slurm_job_vars
+  setup_save_slurm_job_info
 fi
+
+# ::: Dask config :::
 
 # set dask config
 export DASK_CONFIG="${temp_dir}/dask_custom_config.yaml"
@@ -378,6 +460,8 @@ distributed:
   scheduler:
     worker-ttl: '15 minutes'
 EOF
+
+# ::: Batchlet config :::
 
 # Generate and store batchlet's config
 batchlet_config_path="${temp_dir}/batchlet_config_inst.json"
@@ -462,6 +546,12 @@ log_command_paths "$cmd" batchlet
 
 mapfile -t exported_env_names < <(compgen -e | sort)
 log "Exported environment variables passed to subprocess: $(join_array exported_env_names ', ')"
+
+# ::: Run application :::
+
+# Run inside root_dir, so that relative outputs of the application land there
+cd "$root_dir"
+log "Working directory set to: ${root_dir@Q}"
 
 log 'Running application via batchlet...'
 

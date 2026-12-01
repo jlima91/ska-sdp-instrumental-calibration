@@ -220,7 +220,7 @@ Using the inst.sh script
 
 The `scripts/user/inst.sh <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/scripts/user/inst.sh>`_ script runs the pipeline through `batchlet <https://developer.skao.int/projects/ska-sdp-exec-batchlet/en/latest/>`_. Compared to calling the pipeline directly, it:
 
-* captures the logs of the script and the pipeline in ``<output-dir>/captured.log``, and mirrors them to the SLURM output file,
+* captures the logs of the script and the pipeline in ``<output-dir>/logs/captured.log``, and mirrors them to the SLURM output file,
 * picks a new output directory if the given one already exists (unless ``--reuse-dirs`` is passed),
 * starts a dask cluster with ``batchlet``, on all the nodes of the SLURM allocation, and passes it to the pipeline with ``--dask-scheduler``. Pass ``--disable-dask-cluster`` to skip this,
 * with ``--enable-monitor``, monitors the resources and logs, and writes the reports to ``<output-dir>/reports``.

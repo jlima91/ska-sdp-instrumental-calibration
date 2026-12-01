@@ -475,12 +475,21 @@ format_and_print_cmd() {
 # Args:
 #   $1 : array_name — name of the caller's array variable (passed by reference)
 #                     holding the full command to execute.
+#   $2 : assume_yes — optional; "true" skips the prompt (launchers' --yes flag).
 #
 # Example:
 #   confirm_and_exec final_full_cmd
+#   confirm_and_exec final_full_cmd true
 # ---------------------------------------------------------------------------
 confirm_and_exec() {
   local -n _cmd_ref="$1"
+  local assume_yes="${2:-false}"
+
+  if [[ "$assume_yes" == true ]]; then
+    log INFO "--yes given; skipping confirmation."
+    log INFO "Executing..."
+    exec "${_cmd_ref[@]}"
+  fi
 
   if ask_user_confirmation 'Do you want to proceed?'; then
     log INFO "Executing..."

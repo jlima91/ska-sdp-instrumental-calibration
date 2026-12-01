@@ -23,7 +23,8 @@
 #    ```
 #
 # The script will print the full command before executing, and you must confirm
-# with 'y' to proceed. Internally, it will submit inst.sh to the HPC queue via
+# with 'y' to proceed. Set ASSUME_YES=true below to skip the confirmation, e.g.
+# when running non-interactively. Internally, it will submit inst.sh to the HPC queue via
 # sbatch (as configured in ENTRYEXEC), or run locally via bash.
 # For other platforms or to disable SLURM, edit the ENTRYEXEC configuration.
 
@@ -34,6 +35,9 @@ set -euo pipefail
 REPOROOT="$(cd -- "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../.." && pwd)"
 
 source "${REPOROOT}/scripts/dev/_utils.sh"
+
+# Set to true to skip the confirmation prompt
+ASSUME_YES=false
 
 JIRA=dhr_XXX
 NODES=1
@@ -46,6 +50,8 @@ SCENARIO=cal_inst-main
 COMMAND="ska-sdp-instrumental-calibration"
 SUBCOMMAND="run"
 
+# Prefer absolute paths, as the job runs inside '<scenario>', not in
+# the directory this script is started from.
 INPUT_MSES=("/path/to/calibrator.ms")
 CONFIG="$REPOROOT/configs/calibrator_inst_run.yml"
 # GLEAM_SKYMODEL=/path/to/gleamegc.dat
@@ -89,12 +95,18 @@ EOF
 
 log Running scenario: $'\033[0;32m'$SCENARIO$'\033[0m'
 
-output_dir="$(pwd)/${SCENARIO}"
-unique_dir output_dir
+root_output_dir="$(pwd)/${SCENARIO}"
+unique_dir root_output_dir
 
-home_dir="$output_dir/.home"
+home_dir="$root_output_dir/.home"
 # Many tools will break if home doesn't exist
-mkdir -p $home_dir
+mkdir -p "$home_dir"
+
+# Submit from the scenario dir, so the slurm output file (named by inst.sh's
+# #SBATCH --output) lands there. inst.sh copies it into 'logs/' on exit.
+if [[ "${ENTRYEXEC[0]##*/}" == sbatch ]]; then
+  ENTRYEXEC+=(--chdir "$root_output_dir")
+fi
 
 declare -a app_env_vars=()
 append_env_var app_env_vars BATCHLET_DASK_CLUSTER__DASHBOARD_ADDRESS ':30088'
@@ -120,7 +132,8 @@ set -eu
 REPOROOT="$1"
 ENV_SETUP_SCRIPT="$2"
 COMMAND="$3"
-shift 3
+ASSUME_YES="$4"
+shift 4
 user_script_cmd=("$@")
 
 source "${REPOROOT}/scripts/dev/_utils.sh"
@@ -134,7 +147,7 @@ eval "$ENV_SETUP_SCRIPT"
 log_command_paths "$COMMAND" batchlet
 
 log Command to be executed:$'\n'"$(format_and_print_cmd user_script_cmd)"
-confirm_and_exec user_script_cmd
+confirm_and_exec user_script_cmd "$ASSUME_YES"
 INNER
 )
 
@@ -144,11 +157,12 @@ clean_env_inner_script_cmd=(
   "$REPOROOT"
   "$ENV_SETUP_SCRIPT"
   "$COMMAND"
+  "$ASSUME_YES"
   "${ENTRYEXEC[@]}" --
   "$USER_SCRIPT"
   --cmd "$COMMAND"
   --subcmd "$SUBCOMMAND"
-  --output-dir "$output_dir"
+  --output-dir "$root_output_dir"
   --reuse-dirs
   --enable-monitor
   --disable-stdout-logs
