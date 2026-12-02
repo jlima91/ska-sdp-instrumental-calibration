@@ -192,11 +192,11 @@ def generate_channel_rm_stage(
         # estimated RMs below. These are absolute, not refant-relative.
         station_rm_est = rm_from_external_tec(
             vis, external_tec_fits, initialtable.time.data[:1]
-        )[0]
+        ).isel(time=0, drop=True)
         # The gain-based plots compare against gains relative to refant.
         plot_station_rm = (
-            station_rm_est - station_rm_est[run_solver_config.refant]
-        )
+            station_rm_est - station_rm_est.isel(id=run_solver_config.refant)
+        ).values
     else:
         rotations = model_rotations(
             initialtable,

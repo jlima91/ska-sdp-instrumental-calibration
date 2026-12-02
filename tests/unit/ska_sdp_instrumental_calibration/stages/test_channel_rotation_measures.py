@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+import xarray as xr
 from mock import MagicMock, Mock, call, patch
 
 from ska_sdp_instrumental_calibration.scheduler import UpstreamOutput
@@ -892,7 +893,11 @@ def test_should_use_external_tec_rm_when_fits_is_given(
     upstream_output["gaintable"] = initial_table_mock
 
     external_rm = np.array([[0.1, 0.4, 0.3]])
-    rm_from_external_tec_mock.return_value = external_rm
+    rm_from_external_tec_mock.return_value = xr.DataArray(
+        external_rm,
+        dims=("time", "id"),
+        coords={"time": [10.0], "id": [0, 1, 2]},
+    )
     parse_ref_ant_mock.side_effect = [1, 0]
     get_plots_path_mock.return_value = "/output/path/plots"
 
@@ -918,9 +923,10 @@ def test_should_use_external_tec_rm_when_fits_is_given(
     np.testing.assert_allclose(args[2], [10.0])
 
     # The model gets the absolute RMs of the first solution interval.
-    np.testing.assert_allclose(
-        predict_vis_mock.call_args.kwargs["station_rm"], external_rm[0]
-    )
+    station_rm = predict_vis_mock.call_args.kwargs["station_rm"]
+    assert isinstance(station_rm, xr.DataArray)
+    assert station_rm.dims == ("id",)
+    np.testing.assert_allclose(station_rm, external_rm[0])
     # Plots compare against refant-relative gains (refant 1 here).
     np.testing.assert_allclose(
         plot_bandpass_stages_mock.call_args.args[2], [-0.3, 0.0, -0.1]
