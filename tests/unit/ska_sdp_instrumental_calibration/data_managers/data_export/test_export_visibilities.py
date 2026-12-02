@@ -1,3 +1,4 @@
+import dask
 import dask.array as da
 import numpy as np
 import pytest
@@ -153,9 +154,10 @@ class TestExportMSv4ToPS:
     def test_should_write_data_only_when_computed(self, make_ms_xdt, tmp_path):
         ps_path = (tmp_path / "out.ps.zarr").as_posix()
 
-        write = export_msv4_to_ps(ps_path, make_ms_xdt(), "node")
+        writes = export_msv4_to_ps(ps_path, make_ms_xdt(), "node")
 
-        assert isinstance(write, da.Array)
+        assert writes
+        assert all(isinstance(write, da.Array) for write in writes)
         written = xr.open_datatree(ps_path, engine="zarr")
         # Only the metadata is written. Unwritten chunks read as fill value.
         assert not written["node"].ds.VISIBILITY.values.any()
@@ -166,7 +168,7 @@ class TestExportMSv4ToPS:
         ms_xdt = make_ms_xdt()
         ps_path = (tmp_path / "out.ps.zarr").as_posix()
 
-        export_msv4_to_ps(ps_path, ms_xdt, "node").compute()
+        dask.compute(export_msv4_to_ps(ps_path, ms_xdt, "node"))
 
         written = xr.open_datatree(ps_path, engine="zarr")
         assert written.attrs["type"] == "processing_set"
@@ -187,13 +189,50 @@ class TestExportMSv4ToPS:
             == ms_xdt.ds.VISIBILITY.data.chunksize
         )
 
+    def test_should_compute_shared_data_once_when_persisted_with_others(
+        self, make_ms_xdt, tmp_path
+    ):
+        # Regression: to_zarr(compute=False) wraps the write in a delayed
+        # task taking the whole data as argument, so that data shared with
+        # another output was computed again for the write
+        ms_xdt = make_ms_xdt()
+        calls = []
+
+        def count_calls(block):
+            # Not the empty block of the dask meta inference
+            if block.size:
+                calls.append(block.shape)
+            return block
+
+        visibility = ms_xdt.ds.VISIBILITY.data
+        shared = visibility.map_blocks(count_calls, dtype=visibility.dtype)
+        ms_xdt.ds = ms_xdt.to_dataset().assign(
+            VISIBILITY=(ms_xdt.ds.VISIBILITY.dims, shared)
+        )
+        ps_path = (tmp_path / "out.ps.zarr").as_posix()
+
+        writes = export_msv4_to_ps(ps_path, ms_xdt, "node")
+        # As the pipeline task manager does
+        _, total = dask.persist(
+            writes, shared.sum(), optimize_graph=True, scheduler="sync"
+        )
+
+        assert len(calls) == shared.npartitions
+        node = xr.open_datatree(ps_path, engine="zarr")["node"]
+        np.testing.assert_array_equal(
+            node.ds.VISIBILITY.values, ms_xdt.ds.VISIBILITY.values
+        )
+        np.testing.assert_allclose(
+            total.compute(), ms_xdt.ds.VISIBILITY.values.sum(), rtol=1e-6
+        )
+
     def test_should_merge_irregular_chunks(self, make_ms_xdt, tmp_path):
         ms_xdt = make_ms_xdt()
         # e.g. model visibilities, chunked per solution interval
         ms_xdt.ds = ms_xdt.to_dataset().chunk(time=(1, 3))
         ps_path = (tmp_path / "out.ps.zarr").as_posix()
 
-        export_msv4_to_ps(ps_path, ms_xdt, "node").compute()
+        dask.compute(export_msv4_to_ps(ps_path, ms_xdt, "node"))
 
         node = xr.open_datatree(ps_path, engine="zarr")["node"]
         assert node.ds.VISIBILITY.encoding["chunks"][0] == ms_xdt.ds.time.size
@@ -211,7 +250,7 @@ class TestExportMSv4ToPS:
         )
         ps_path = (tmp_path / "out.ps.zarr").as_posix()
 
-        export_msv4_to_ps(ps_path, ms_xdt, "node").compute()
+        dask.compute(export_msv4_to_ps(ps_path, ms_xdt, "node"))
 
         node = xr.open_datatree(ps_path, engine="zarr")["node"]
         np.testing.assert_array_equal(

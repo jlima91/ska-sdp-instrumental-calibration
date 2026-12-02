@@ -51,9 +51,9 @@ def _wait_for_ps_write(ps_path, _written):
     """
     Deferred task completing the Processing Set export.
 
-    ``export_msv4_to_ps`` returns the data write as a lazy dask task. The
+    ``export_msv4_to_ps`` returns the chunk writes as lazy dask arrays. The
     task manager only computes dask collections that are arguments of a
-    registered deferred task, so passing the write here registers it, in
+    registered deferred task, so passing the writes here registers them, in
     the same graph as the other tasks. It also makes the pipeline wait for
     it: with a distributed scheduler, the task manager persist does not
     block, and this task only runs once the write is complete.
@@ -62,8 +62,8 @@ def _wait_for_ps_write(ps_path, _written):
     -----------
         ps_path: str
             Path of the Processing Set written.
-        _written: dask.array.Array
-            Task writing the Processing Set. Unused, see above.
+        _written: list[dask.array.Array]
+            Chunk writes of the Processing Set. Unused, see above.
     """
     logger.info("Exported visibilities to %s", ps_path)
 

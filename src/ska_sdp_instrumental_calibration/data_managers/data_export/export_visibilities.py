@@ -20,16 +20,17 @@ from ska_sdp_datamodels.science_data_model import (
 from ska_sdp_datamodels.visibility import Visibility
 
 from ..processing_set import (
+    field_name_without_xradio_suffix,
     get_array_location,
     get_baseline_antenna_indices,
     get_correlated_data,
     get_data_group,
-    get_phase_centre,
-    field_name_without_xradio_suffix,
     get_field_name,
+    get_phase_centre,
     get_uvw_for_prediction,
     msv4_time_to_mjd_seconds,
 )
+from .xarray_lazy_zarr import xdt_to_zarr
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ def _zarr_writable(ds: xr.Dataset) -> xr.Dataset:
 
 def export_msv4_to_ps(
     ps_path: str, ms_xdt: xr.DataTree, node_name: str
-) -> da.Array:
+) -> tuple[da.Array, ...] | da.Array | None:
     """
     Write an MSv4 node to a new Processing Set, lazily.
 
@@ -106,8 +107,8 @@ def export_msv4_to_ps(
 
     The zarr metadata (groups, attributes, coordinates without dask
     chunks) is written when this function is called. The data is written
-    chunk by chunk when the returned task is computed, without gathering it
-    in memory.
+    chunk by chunk when the returned arrays are computed, without gathering
+    it in memory.
 
     Parameters
     ----------
@@ -120,7 +121,10 @@ def export_msv4_to_ps(
 
     Returns
     -------
-        0-d dask array, computing which writes the data.
+        Dask arrays of the chunk writes, one per dask-backed variable, as
+        returned by ``dask.array.store``: a tuple, a single array for one
+        variable, or ``None`` without any. Computing them writes the data.
+        Their chunks compute to ``None``.
     """
     ps_xdt = xr.DataTree.from_dict(
         {
@@ -131,20 +135,14 @@ def export_msv4_to_ps(
     for node in ps_xdt[node_name].subtree:
         node.dataset = _zarr_writable(node.to_dataset(inherit=False))
 
-    write_task = ps_xdt.to_zarr(
+    writes, _ = xdt_to_zarr(
+        ps_xdt,
         ps_path,
         mode="w",
         zarr_format=PS_ZARR_FORMAT,
         consolidated=True,
-        compute=False,
     )
-    # Returned as a dask array rather than a Delayed. The task manager
-    # persists all registered collections together with graph optimisation,
-    # which optimises Delayed and array collections separately. Array keys
-    # shared by both (e.g. the corrected visibilities, also exported to
-    # MSv2) are then lost, failing the persist. As an array, the write is
-    # optimised with the other arrays, in a single graph.
-    return da.from_delayed(write_task, shape=(), dtype=object)
+    return writes
 
 
 def _field_name(ms_xdt: xr.DataTree) -> str:
