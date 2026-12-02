@@ -3,6 +3,7 @@ import logging
 import numpy as np
 import xarray as xr
 from astropy import constants as const
+from astropy.io import fits
 from ska_sdp_datamodels.configuration import Configuration
 from ska_sdp_datamodels.visibility import Visibility
 from ska_sdp_func_python.calibration.ionosphere_solvers import (
@@ -12,11 +13,321 @@ from ska_sdp_func_python.calibration.ionosphere_solvers import (
 )
 
 from ..data_managers.schema.calibration_set import GainCalibrationSetXds
-from ..data_managers.schema.polarization import jones_to_pol, pol_to_jones
+from ..data_managers.schema.polarization import (
+    jones_to_pol,
+    npol_to_nrec,
+    pol_to_jones,
+)
+from ..numpy_processors.tec_screen import (
+    sample_phasecentre_tec,
+    screen_indices_for_times,
+    station_uv,
+    tec_to_jones_gains,
+)
 
-__all__ = ["run_ionospheric_solver", "IonosphericSolver"]
+__all__ = [
+    "run_ionospheric_solver",
+    "run_ionospheric_solver_ext",
+    "sample_external_tec",
+    "IonosphericSolver",
+]
 
 logger = logging.getLogger(__name__)
+
+
+def _array_centre_itrf(vis: Visibility) -> np.ndarray:
+    """
+    Return the ITRF array reference position (metres) that OSKAR centres
+    TEC screens on.
+
+    The MS loader stores OSKAR's ``OBSERVATION::ARRAY_CENTER`` in the
+    visibility ``meta``. ``configuration.location`` is not usable here: the
+    loader sets it to the first antenna, kilometres from the reference.
+    """
+    meta = vis.attrs.get("meta") or {}
+    array_centre = meta.get("MSV2", {}).get("ARRAY_CENTER")
+
+    if array_centre is None:
+        raise ValueError(
+            "The visibility has no array reference position "
+            "(meta['MSV2']['ARRAY_CENTER']), which is needed to place "
+            "stations on the external TEC screen. Reload the Measurement "
+            "Set (clear any visibility zarr cache written before this "
+            "field was added) and check its OBSERVATION table has an "
+            "ARRAY_CENTER column, as OSKAR writes."
+        )
+
+    array_centre = np.asarray(array_centre, dtype=float)
+
+    if array_centre.shape != (3,):
+        raise ValueError(
+            "ARRAY_CENTER must hold three ITRF coordinates, "
+            f"received shape {array_centre.shape}."
+        )
+
+    return array_centre
+
+
+def sample_external_tec(
+    vis: Visibility,
+    external_tec_fits: str,
+    solution_times: np.ndarray,
+) -> xr.DataArray:
+    """
+    Sample an external OSKAR TEC screen at the phase centre for each station.
+
+    Stations are placed on the screen as OSKAR does: by their projected
+    (u, v) offsets from the array reference position, with ``l = m = 0``
+    (an isoplanatic screen towards the phase centre). Screen planes are
+    selected by elapsed time since the observation start.
+
+    Parameters
+    ----------
+    vis
+        Visibility dataset containing the observation phase centre,
+        configuration, observation timing and the array reference position
+        in ``attrs["meta"]["MSV2"]["ARRAY_CENTER"]``.
+    external_tec_fits
+        Path to the external FITS TEC-screen cube used by OSKAR.
+    solution_times
+        UTC MJD times in seconds at which to sample, shape ``(time,)``.
+
+    Returns
+    -------
+    xr.DataArray
+        TEC in TECU with dimensions ``(time, id)``, where ``id`` follows the
+        configuration's station order. Stations that fall off the screen
+        get zero.
+    """
+    configuration = vis.configuration
+
+    station_xyz_m = np.asarray(configuration.xyz.data)
+
+    array_centre_xyz_m = _array_centre_itrf(vis)
+
+    gain_times = np.asarray(solution_times, dtype=float)
+
+    # Vis and gain times are UTC MJD seconds at dump/solution mid-points.
+    vis_times = np.asarray(vis.coords["time"].data, dtype=float)
+
+    # OSKAR measures screen time from the observation start, which is half
+    # a dump before the first (mid-point) timestamp.
+    observation_start_time = vis_times[0] - 0.5 * float(
+        np.asarray(vis["integration_time"].values)[0]
+    )
+
+    station_u_gain_time, station_v_gain_time = station_uv(
+        station_xyz_m,
+        array_centre_xyz_m,
+        vis.phasecentre,
+        gain_times / 86400.0,
+    )
+
+    with fits.open(
+        external_tec_fits,
+        mode="readonly",
+        memmap=True,
+    ) as hdul:
+        hdu = hdul[0]
+        # pylint cannot infer that hdul[0] is an HDU, not an HDUList.
+        header = hdu.header  # pylint: disable=no-member
+        tec_cube = hdu.data  # pylint: disable=no-member
+
+        logger.info(f"Reading tec from {external_tec_fits}")
+
+        # Remove only singleton axes while retaining TIME, Y and X.
+        tec_cube = np.squeeze(tec_cube)
+
+        if tec_cube.ndim == 2:
+            # Static screen.
+            tec_cube = tec_cube[np.newaxis, ...]
+        elif tec_cube.ndim != 3:
+            raise ValueError(
+                "Expected TEC data with shape (time, y, x) or (y, x), "
+                f"received {tec_cube.shape} after removing singleton axes."
+            )
+
+        pixel_size_x_m = abs(
+            float(
+                header.get(
+                    "CDELT1",
+                    header.get("CD1_1", 0.0),
+                )
+            )
+        )
+        pixel_size_y_m = abs(
+            float(
+                header.get(
+                    "CDELT2",
+                    header.get("CD2_2", 0.0),
+                )
+            )
+        )
+
+        if pixel_size_x_m <= 0 or pixel_size_y_m <= 0:
+            raise ValueError(
+                "Could not determine positive TEC-screen pixel sizes from "
+                "CDELT1/CDELT2 or CD1_1/CD2_2."
+            )
+
+        screen_time_interval_s = abs(float(header.get("CDELT3", 0.0)))
+
+        # OSKAR aligns screen zero with the observation start and ignores the
+        # screen time-axis CRVAL/CRPIX.
+        screen_indices = screen_indices_for_times(
+            solution_elapsed_s=gain_times - observation_start_time,
+            dump_elapsed_s=vis_times - observation_start_time,
+            screen_time_interval_s=screen_time_interval_s,
+            number_of_screens=tec_cube.shape[0],
+        )
+
+        tec_by_time_and_station = np.empty(
+            (
+                gain_times.size,
+                station_xyz_m.shape[0],
+            ),
+            dtype=float,
+        )
+
+        cached_screen_index = None
+        cached_screen = None
+
+        for time_index, screen_index in enumerate(screen_indices):
+            screen_index = int(screen_index)
+
+            if screen_index != cached_screen_index:
+                # With memmap enabled, only the requested screen plane is
+                # accessed rather than copying the complete cube.
+                cached_screen = tec_cube[screen_index]
+                cached_screen_index = screen_index
+
+            tec_by_time_and_station[time_index] = sample_phasecentre_tec(
+                screen=cached_screen,
+                station_u_m=station_u_gain_time[time_index],
+                station_v_m=station_v_gain_time[time_index],
+                pixel_size_x_m=pixel_size_x_m,
+                pixel_size_y_m=pixel_size_y_m,
+            )
+
+    logger.info(
+        "Sampled the external TEC screen at %d screen planes for %d "
+        "times and %d antennas.",
+        len(np.unique(screen_indices)),
+        gain_times.size,
+        station_xyz_m.shape[0],
+    )
+
+    return xr.DataArray(
+        tec_by_time_and_station,
+        dims=("time", "id"),
+        coords={"time": gain_times, "id": configuration.id.values},
+        name="tec",
+        attrs={"units": "TECU"},
+    )
+
+
+def run_ionospheric_solver_ext(
+    vis: Visibility,
+    external_tec_fits: str,
+    gaintable: GainCalibrationSetXds,
+) -> GainCalibrationSetXds:
+    """
+    Construct phase-centre ionospheric gains from an external OSKAR TEC screen.
+
+    This produces a direction-independent gain table for the observation phase
+    centre. For the phase centre, the source direction cosines are ``l=m=0``;
+    therefore each station samples the TEC screen using only its projected
+    U/V position.
+
+    The function uses the gain-table time and frequency grids. The returned
+    ``CALPARAM_GAIN`` has dimensions
+    ``(time, antenna_name, frequency, polarization)``, holding flattened
+    diagonal Jones matrices.
+
+    Parameters
+    ----------
+    vis
+        Visibility dataset containing the observation phase centre,
+        configuration, and observation timing.
+    external_tec_fits
+        Path to the external FITS TEC-screen cube used by OSKAR.
+    gaintable
+        Gain calibration set defining output solution times, frequencies,
+        antennas, polarizations, attributes, and chunking. Its antennas must
+        be in configuration order.
+
+    Returns
+    -------
+    GainCalibrationSetXds
+        A copy of ``gaintable`` containing TEC-derived diagonal Jones gains,
+        with the original chunking restored.
+    """
+    n_antennas = vis.configuration.xyz.shape[0]
+
+    if n_antennas != gaintable.sizes["antenna_name"]:
+        raise ValueError(
+            "Configuration and gain table antenna counts differ: "
+            f"{n_antennas} != {gaintable.sizes['antenna_name']}."
+        )
+
+    gain_frequencies = np.asarray(
+        gaintable.coords["frequency"].data,
+        dtype=float,
+    )
+
+    original_chunks = gaintable.chunksizes
+
+    tec_by_time_and_station = sample_external_tec(
+        vis,
+        external_tec_fits,
+        np.asarray(gaintable.coords["time"].data, dtype=float),
+    ).values
+
+    gain_template = gaintable["CALPARAM_GAIN"]
+
+    # (time, antenna, frequency, nrec, nrec) -> (..., polarization)
+    solved_gains = jones_to_pol(
+        tec_to_jones_gains(
+            tec=tec_by_time_and_station,
+            frequency_hz=gain_frequencies,
+            n_receptors=npol_to_nrec(gaintable.sizes["polarization"]),
+        )
+    )
+
+    expected_shape = tuple(gain_template.shape)
+
+    if solved_gains.shape != expected_shape:
+        raise ValueError(
+            "TEC-derived gains do not match the gain table layout: "
+            f"{solved_gains.shape} != {expected_shape}. "
+            "Expected CALPARAM_GAIN dimensions in the order "
+            "(time, antenna_name, frequency, polarization)."
+        )
+
+    solved_gain_array = xr.DataArray(
+        solved_gains.astype(gain_template.dtype, copy=False),
+        dims=gain_template.dims,
+        coords=gain_template.coords,
+        attrs=gain_template.attrs,
+        name="CALPARAM_GAIN",
+    )
+
+    logger.info(
+        "Created phase-centre TEC gains for %d solution times, "
+        "%d antennas and %d frequencies.",
+        tec_by_time_and_station.shape[0],
+        n_antennas,
+        gain_frequencies.size,
+    )
+
+    solved_gaintable = gaintable.assign(
+        CALPARAM_GAIN=solved_gain_array,
+    )
+
+    if original_chunks:
+        solved_gaintable = solved_gaintable.chunk(original_chunks)
+
+    return solved_gaintable
 
 
 def run_ionospheric_solver(
