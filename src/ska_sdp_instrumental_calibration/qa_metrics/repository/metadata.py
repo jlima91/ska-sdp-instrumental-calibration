@@ -43,6 +43,34 @@ def get_station_configuration(
     return StationConfiguration(stations)
 
 
+def get_ms_prefixes(
+    field_metadata: FieldMetadata,
+) -> list[str]:
+    """
+    MS prefixes of a field from its run metadata. Returns an empty list if
+    none are found.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with its measurement sets.
+
+    Returns
+    -------
+    list[str]
+        MS prefixes of the field.
+
+    Raises
+    ------
+    # RunMetadataError
+    #     If no measurement sets are recorded for the field.
+    """
+    input_ms = field_metadata.get_data_for(ManifestSchema.METADATA_SUMMARY.MS)
+    if not input_ms:
+        return []
+    return list(input_ms.keys())
+
+
 def get_file_information(
     field_metadata: FieldMetadata,
 ) -> FileInformation | None:
@@ -69,7 +97,7 @@ def get_file_information(
     if not input_ms:
         return None
     return FileInformation(
-        input_ms=list(input_ms), output_path=field_metadata.qa_dir
+        input_ms=list(input_ms.values()), output_path=field_metadata.qa_dir
     )
 
 
@@ -102,7 +130,7 @@ def get_timestamps(
     )
     if not timestamps:
         return None
-    return timestamps
+    return list(timestamps.values())
 
 
 def get_channels(field_metadata: FieldMetadata) -> int | None:

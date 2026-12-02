@@ -239,8 +239,10 @@ def test_should_warn_user_if_no_config_is_provided_in_experimental(
     "generate_qa_metric"
 )
 def test_should_generate_qa_metric_from_sub_command(
-    generate_qa_metric_mock, get_qa_dir_mock
+    generate_qa_metric_mock, get_qa_dir_mock, tmp_path
 ):
+    get_qa_dir_mock.return_value = str(tmp_path)
+
     qa_metric(
         sdm_path="sdm_path",
         output_path="output_path",
@@ -249,8 +251,11 @@ def test_should_generate_qa_metric_from_sub_command(
     )
     get_qa_dir_mock.assert_called_once_with("output_path", "sdm_path")
 
+    # Reports go to a folder of their own in the QA directory
+    assert (tmp_path / "report_folder").is_dir()
     generate_qa_metric_mock.assert_called_once_with(
-        get_qa_dir_mock.return_value,
+        str(tmp_path),
+        tmp_path / "report_folder",
         phase_fit_threshold=0.8,
         gain_fit_threshold=0.7,
     )

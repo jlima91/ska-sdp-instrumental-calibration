@@ -101,8 +101,8 @@ def _field_metadata(metadata_summary):
 def test_should_get_metadata_section_of_a_field(read_gaintable_mock):
     field_metadata = _field_metadata(
         {
-            "MS": ["/data/a.ms"],
-            "timestamps": [[10.0, 20.0, 30.0]],
+            "MS": {"a": "/data/a.ms"},
+            "timestamps": {"a": [10.0, 20.0, 30.0]},
             "stations": STATIONS,
             "channels": 64,
         }
@@ -131,8 +131,8 @@ def test_should_join_observation_parameters_of_all_ms_along_time():
     # MSs are not recorded in time order
     field_metadata = _field_metadata(
         {
-            "MS": ["/data/b.ms", "/data/a.ms"],
-            "timestamps": [[40.0, 50.0], [10.0, 20.0, 30.0]],
+            "MS": {"b": "/data/b.ms", "a": "/data/a.ms"},
+            "timestamps": {"b": [40.0, 50.0], "a": [10.0, 20.0, 30.0]},
             "stations": STATIONS,
             "channels": 64,
         }
@@ -156,8 +156,8 @@ def test_should_leave_channels_unset_if_not_recorded():
     # Missing channels must not stop the report; it shows them as unknown
     field_metadata = _field_metadata(
         {
-            "MS": ["/data/a.ms"],
-            "timestamps": [[10.0, 20.0, 30.0]],
+            "MS": {"a": "/data/a.ms"},
+            "timestamps": {"a": [10.0, 20.0, 30.0]},
             "stations": STATIONS,
         }
     )
@@ -185,15 +185,19 @@ def _assert_metadata_error_section(section, cause_match):
         # Each case misses exactly one of the required labels; channels
         # is optional, so it is recorded in every case
         {
-            "timestamps": [[10.0, 20.0]],
+            "timestamps": {"a": [10.0, 20.0]},
             "stations": STATIONS,
             "channels": 64,
         },
-        {"MS": ["/data/a.ms"], "stations": STATIONS, "channels": 64},
-        {"MS": ["/data/a.ms"], "timestamps": [[10.0, 20.0]], "channels": 64},
+        {"MS": {"a": "/data/a.ms"}, "stations": STATIONS, "channels": 64},
         {
-            "MS": [],
-            "timestamps": [[10.0, 20.0]],
+            "MS": {"a": "/data/a.ms"},
+            "timestamps": {"a": [10.0, 20.0]},
+            "channels": 64,
+        },
+        {
+            "MS": {},
+            "timestamps": {"a": [10.0, 20.0]},
             "stations": STATIONS,
             "channels": 64,
         },
@@ -326,8 +330,8 @@ def test_should_get_error_section_if_final_gaintable_is_corrupt(tmp_path):
         "/qa/dir",
         sections={
             "metadata_summary": {
-                "MS": ["/data/a.ms"],
-                "timestamps": [[10.0, 20.0]],
+                "MS": {"a": "/data/a.ms"},
+                "timestamps": {"a": [10.0, 20.0]},
                 "final_gaintable": str(corrupt),
             },
             "flagging": {
@@ -553,8 +557,8 @@ def test_should_get_error_section_of_each_section_if_no_stations_are_recorded(
         "/qa/dir",
         sections={
             "metadata_summary": {
-                "MS": ["/data/a.ms"],
-                "timestamps": [[10.0, 20.0]],
+                "MS": {"a": "/data/a.ms"},
+                "timestamps": {"a": [10.0, 20.0]},
                 "channels": 64,
                 "final_gaintable": GAINTABLE,
             },

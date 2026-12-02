@@ -40,9 +40,6 @@ class Level(Enum):
     ``FIELD_SINGLE``
         One value for the field; a write overwrites it. Stored as
         ``value``.
-    ``FIELD_MULTIPLE``
-        Several values for the field; a write appends. Stored as
-        ``[value, ...]``.
     ``PREFIX_SINGLE``
         One value per MS prefix, for data written once per MS, e.g. by
         load_data or a calibration stage; a write overwrites the value of
@@ -52,7 +49,6 @@ class Level(Enum):
     """
 
     FIELD_SINGLE = "field_single"
-    FIELD_MULTIPLE = "field_multiple"
     PREFIX_SINGLE = "prefix_single"
 
 
@@ -125,10 +121,6 @@ class LabelSpec:
             raise RunMetadataError(
                 f"{label} is stored per MS and needs a prefix"
             )
-        if not needs_prefix and prefix is not None:
-            raise RunMetadataError(
-                f"{label} is stored per field and takes no prefix"
-            )
 
         expected = self.runtime_type
         if not isinstance(data, expected):
@@ -150,6 +142,27 @@ class QASectionLabel(StrEnum):
     """
 
     spec: LabelSpec
+    # Labels of every section, in definition order. A tuple, so callers
+    # cannot change the registry
+    __all_labels: tuple["QASectionLabel", ...] = ()
+
+    @classmethod
+    def all_labels(cls) -> tuple["QASectionLabel", ...]:
+        """
+        Labels of every QA section, in definition order.
+
+        Returns
+        -------
+        tuple[QASectionLabel, ...]
+            Labels of every subclass, registered when it is defined.
+        """
+        return cls.__all_labels
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        # Set on the base: on a tuple, ``cls.__all_labels += ...`` would
+        # bind a new tuple on the subclass and leave the base one empty
+        QASectionLabel.__all_labels += tuple(cls)
 
     def __new__(cls, value: str, spec: LabelSpec):
         # StrEnum only accepts a str value, so the (value, spec) tuple of
@@ -213,12 +226,10 @@ class QASectionLabel(StrEnum):
         match self.spec.level:
             case Level.FIELD_SINGLE:
                 section[self] = data
-            case Level.FIELD_MULTIPLE:
-                section.setdefault(self, []).append(data)
             case Level.PREFIX_SINGLE:
                 section.setdefault(self, {})[prefix] = data
 
-    def load(self, section: dict) -> Any:
+    def load(self, section: dict, prefix: str | None = None) -> Any:
         """
         Get the stored data of the label from the section, in the shape
         its level stores it. Consumers reshape it as they need.
@@ -232,13 +243,15 @@ class QASectionLabel(StrEnum):
         -------
         Any
             ``value`` for ``FIELD_SINGLE``, ``[value, ...]`` for
-            ``FIELD_MULTIPLE`` and ``{prefix: value}`` for
             ``PREFIX_SINGLE``, with values of the schema of the label.
             None if nothing is stored.
         """
         # Any, not JSONSerialisable: the schema of the label was checked
         # when the data was written, so consumers can rely on it
-        return section.get(self)
+        if prefix is None or self.spec.level == Level.FIELD_SINGLE:
+            return section.get(self)
+
+        return section.get(self, {}).get(prefix)
 
 
 class ManifestSchema:
@@ -250,8 +263,8 @@ class ManifestSchema:
     class METADATA_SUMMARY(QASectionLabel):
         """Data labels of the ``metadata_summary`` QA section."""
 
-        MS = "MS", LabelSpec(Level.FIELD_MULTIPLE, str)
-        TIMESTAMPS = "timestamps", LabelSpec(Level.FIELD_MULTIPLE, list[float])
+        MS = "MS", LabelSpec(Level.PREFIX_SINGLE, str)
+        TIMESTAMPS = "timestamps", LabelSpec(Level.PREFIX_SINGLE, list[float])
         # Only one writer per field: data_exports groups by field
         FINAL_GAINTABLE = "final_gaintable", LabelSpec(Level.FIELD_SINGLE, str)
         # Can be overwritten, as its source of truth does not change

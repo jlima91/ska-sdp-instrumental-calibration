@@ -42,17 +42,34 @@ class QAMetricReport:
         self.field_name: str | None = None
 
     def add_field_name(self, field_name: str):
+        """
+        Set the field of the report, shown as its source and used in its
+        file name. Returns the report, for chaining.
+        """
         self.field_name = field_name
         return self
 
+    def add_ms_prefix(self, ms_prefix: str):
+        """
+        Set the MS prefix of the report, used in its file name so each MS
+        of a field gets its own report. Returns the report, for chaining.
+        """
+        self.ms_prefix = ms_prefix
+        return self
+
     def add_section(self, section_data: Section):
+        """
+        Append a section, shown after the sections added before it.
+        Returns the report, for chaining.
+        """
         self.sections.append(section_data)
         return self
 
     def write_report_to_dir(self, output_dir: str):
         """
-        Write the report to ``<output_dir>/inst-<field-name>-qa-metric.html``,
-        or ``<output_dir>/inst-qa-metric.html`` without a field name.
+        Write the report to
+        ``<output_dir>/inst-<field-name>_<ms-prefix>-qa-metric.html``, or
+        ``<output_dir>/inst-qa-metric.html`` without a field name.
 
         Parameters
         ----------
@@ -62,7 +79,7 @@ class QAMetricReport:
         file_name = (
             "inst-qa-metric.html"
             if self.field_name is None
-            else f"inst-{self.field_name}-qa-metric.html"
+            else f"inst-{self.field_name}_{self.ms_prefix}-qa-metric.html"
         )
         qa_metric_path = os.path.join(output_dir, file_name)
         template = template_env.get_template("qa_metric.html")

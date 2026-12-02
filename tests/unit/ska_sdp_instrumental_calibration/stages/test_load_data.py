@@ -149,12 +149,12 @@ def test_should_load_data_from_existing_cached_zarr_file(
     run_metadata = new_up_output[0]["run_metadata"]
     assert run_metadata.qa_dir == "/path/to/qa/dir"
     field_metadata = run_metadata.field_metadata["field-a"]
-    assert field_metadata.get_data_for(ManifestSchema.METADATA_SUMMARY.MS) == [
-        "/path/to/vis.ms"
-    ]
+    assert field_metadata.get_data_for(ManifestSchema.METADATA_SUMMARY.MS) == {
+        "vis": "/path/to/vis.ms"
+    }
     assert field_metadata.get_data_for(
         ManifestSchema.METADATA_SUMMARY.TIMESTAMPS
-    ) == [[10.0, 20.0, 30.0]]
+    ) == {"vis": [10.0, 20.0, 30.0]}
     # MS station ID keyed by station name, in configuration order
     assert field_metadata.get_data_for(
         ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION
@@ -503,13 +503,14 @@ def test_should_record_run_metadata_of_each_ms_of_a_field(
     assert list(run_metadata.field_metadata) == ["field-a"]
 
     field_metadata = run_metadata.field_metadata["field-a"]
-    assert field_metadata.get_data_for(ManifestSchema.METADATA_SUMMARY.MS) == [
-        "/path/to/vis_a.ms",
-        "/path/to/vis_b.ms",
-    ]
+    # MS and timestamps are stored per MS prefix
+    assert field_metadata.get_data_for(ManifestSchema.METADATA_SUMMARY.MS) == {
+        "vis_a": "/path/to/vis_a.ms",
+        "vis_b": "/path/to/vis_b.ms",
+    }
     assert field_metadata.get_data_for(
         ManifestSchema.METADATA_SUMMARY.TIMESTAMPS
-    ) == [[1.0, 2.0], [3.0, 4.0]]
+    ) == {"vis_a": [1.0, 2.0], "vis_b": [3.0, 4.0]}
     # MSs of a field share stations: recorded once for the field
     assert field_metadata.get_data_for(
         ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION

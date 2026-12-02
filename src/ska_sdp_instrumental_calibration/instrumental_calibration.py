@@ -2,6 +2,7 @@ import argparse
 import copy
 import logging
 import tempfile
+from pathlib import Path
 
 from pydantic import Field
 from ska_sdp_piper.piper import CLIArgument, Pipeline, PiperBaseModel
@@ -226,12 +227,15 @@ def qa_metric(sdm_path, output_path, phase_fit_threshold, gain_fit_threshold):
 
     try:
         qa_dir = get_qa_dir(output_path, sdm_path)
+        report_folder = Path(f"{qa_dir}/report_folder")
+        report_folder.mkdir(parents=True, exist_ok=True)
     except FileNotFoundError as error:
         logger.error("%s", error)
         return
 
     generate_qa_metric(
         qa_dir,
+        report_folder,
         phase_fit_threshold=phase_fit_threshold,
         gain_fit_threshold=gain_fit_threshold,
     )

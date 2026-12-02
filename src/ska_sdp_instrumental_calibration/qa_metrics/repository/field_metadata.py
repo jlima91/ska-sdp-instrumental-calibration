@@ -56,7 +56,9 @@ class FieldMetadata:
             self.sections.setdefault(label.section, {}), data, prefix=prefix
         )
 
-    def get_data_for(self, label: QASectionLabel) -> Any:
+    def get_data_for(
+        self, label: QASectionLabel, prefix: str | None = None
+    ) -> Any:
         """
         Get the data of a label, in the shape its level stores it.
 
@@ -72,7 +74,7 @@ class FieldMetadata:
             of its schema, as checked when written. None if none is
             recorded.
         """
-        return label.load(self.sections.get(label.section, {}))
+        return label.load(self.sections.get(label.section, {}), prefix=prefix)
 
     def to_dict(self) -> dict:
         """
@@ -89,3 +91,29 @@ class FieldMetadata:
             "field_name": self.field_name,
             "sections": self.sections,
         }
+
+    def select_ms_prefix(self, prefix: str) -> "FieldMetadata":
+        """
+        Select the metadata of one MS of the field: the data recorded for its
+        MS prefix, plus the data recorded for the whole field.
+
+        Data of the other MS prefixes is left out, so each MS can be
+        reported on its own. The field metadata itself is not changed.
+
+        Parameters
+        ----------
+        prefix : str
+            MS prefix to keep, e.g. ``vis_a``.
+
+        Returns
+        -------
+        FieldMetadata
+            New field metadata with the same field name and QA directory,
+            holding only the labels with data for the prefix.
+        """
+        new_field = FieldMetadata(self.field_name, self.qa_dir)
+        for label in QASectionLabel.all_labels():
+            data = self.get_data_for(label, prefix)
+            if data is not None:
+                new_field.add_data_for(label, data, prefix=prefix)
+        return new_field

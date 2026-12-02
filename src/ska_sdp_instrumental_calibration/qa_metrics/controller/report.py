@@ -2,6 +2,7 @@ import logging
 
 from ..exceptions import QAReportException, QAValidationError, RunMetadataError
 from ..repository.run_manifest import RunManifest
+from ..service.field_service import get_fields_per_ms
 from ..view.qa_metric_report import QAMetricReport
 from ..view.sections import (
     BandpassFitSection,
@@ -24,7 +25,10 @@ REPORT_SECTIONS = (
 
 
 def generate_qa_metric(
-    qa_dir: str, title: str = "Bandpass QA Metrics", **kwargs
+    qa_dir: str,
+    report_folder: str = None,
+    title: str = "Bandpass QA Metrics",
+    **kwargs,
 ):
     """
     Write the QA metric HTML reports of an INST run, one per field, from
@@ -50,6 +54,8 @@ def generate_qa_metric(
     title : str, optional
         Page title of the reports.
     """
+    if report_folder is None:
+        report_folder = qa_dir
     exit_status: dict[str, list] = {}
     try:
         run_metadata = RunManifest.initialize(qa_dir)
@@ -70,14 +76,16 @@ def generate_qa_metric(
 
         QAMetricReport(title).add_section(
             ErrorSection("Run metadata", report_error)
-        ).write_report_to_dir(qa_dir)
+        ).write_report_to_dir(report_folder)
 
         return
 
-    for field_metadata in run_metadata:
+    for ms_prefix, field_metadata in get_fields_per_ms(run_metadata).items():
         try:
-            report = QAMetricReport(title).add_field_name(
-                field_metadata.field_name
+            report = (
+                QAMetricReport(title)
+                .add_field_name(field_metadata.field_name)
+                .add_ms_prefix(ms_prefix)
             )
             for section in REPORT_SECTIONS:
                 report_section = section_registry.build(
@@ -89,7 +97,7 @@ def generate_qa_metric(
                         field_metadata.field_name, []
                     ).append(report_section.exit_status)
 
-            report.write_report_to_dir(qa_dir)
+            report.write_report_to_dir(report_folder)
         except Exception:  # pylint: disable=broad-exception-caught
             logger.exception(
                 "QA metric report of field %s cannot be written",

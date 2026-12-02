@@ -176,6 +176,7 @@ def load_data_stage(
             upstream_output.field_id,
             ManifestSchema.METADATA_SUMMARY.MS,
             upstream_output.input_ms,
+            prefix=upstream_output.ms_prefix,
         )
         run_metadata.add_for_field(
             upstream_output.field_id,
@@ -192,6 +193,7 @@ def load_data_stage(
             upstream_output.field_id,
             ManifestSchema.METADATA_SUMMARY.TIMESTAMPS,
             upstream_output.vis.time.data.tolist(),
+            prefix=upstream_output.ms_prefix,
         )
 
         run_metadata.add_for_field(

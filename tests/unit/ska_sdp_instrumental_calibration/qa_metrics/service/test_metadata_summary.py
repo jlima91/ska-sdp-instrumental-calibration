@@ -99,7 +99,7 @@ def test_should_raise_if_no_stations_are_recorded(metadata_summary):
         get_station_configuration(_metadata_summary(metadata_summary))
 
 
-@pytest.mark.parametrize("metadata_summary", [{}, {"timestamps": []}])
+@pytest.mark.parametrize("metadata_summary", [{}, {"timestamps": {}}])
 def test_should_raise_if_no_timestamps_are_recorded(metadata_summary):
     with pytest.raises(
         RunMetadataError, match="No timestamps recorded for field field_a"

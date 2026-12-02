@@ -61,7 +61,7 @@ def test_should_attach_spec_to_label():
         Level.FIELD_SINGLE, int
     )
     assert ManifestSchema.METADATA_SUMMARY.TIMESTAMPS.spec == LabelSpec(
-        Level.FIELD_MULTIPLE, list[float]
+        Level.PREFIX_SINGLE, list[float]
     )
     assert ManifestSchema.FLAGGING.PRE_FLAGGING.spec == LabelSpec(
         Level.PREFIX_SINGLE, str
@@ -90,16 +90,6 @@ def test_should_overwrite_field_single_label():
     assert label.load(section) == 20
 
 
-def test_should_append_field_multiple_label_in_order():
-    section = {}
-    label = ManifestSchema.METADATA_SUMMARY.MS
-
-    label.store(section, "a.ms")
-    label.store(section, "b.ms")
-
-    assert label.load(section) == ["a.ms", "b.ms"]
-
-
 def test_should_overwrite_prefix_single_label_per_prefix():
     section = {}
     label = ManifestSchema.FLAGGING.PRE_FLAGGING
@@ -109,6 +99,21 @@ def test_should_overwrite_prefix_single_label_per_prefix():
     label.store(section, "b.json", prefix="b")
 
     assert label.load(section) == {"a": "a.json", "b": "b.json"}
+
+
+def test_should_load_data_of_one_prefix_for_prefix_level_label():
+    section = {"gaintable": {"a": "a.h5", "b": "b.h5"}}
+
+    assert ManifestSchema.BANDPASS.GAINTABLE.load(section, prefix="a") == (
+        "a.h5"
+    )
+    assert ManifestSchema.BANDPASS.GAINTABLE.load(section, prefix="c") is None
+
+
+def test_should_load_same_data_for_any_prefix_for_field_level_label():
+    section = {"channels": 64}
+
+    assert ManifestSchema.METADATA_SUMMARY.CHANNELS.load(section, "a") == 64
 
 
 def test_should_load_none_for_unset_label():
@@ -138,18 +143,6 @@ def test_should_require_prefix_for_prefix_level_label(label):
 
 
 @pytest.mark.parametrize(
-    "label",
-    [
-        ManifestSchema.METADATA_SUMMARY.CHANNELS,
-        ManifestSchema.METADATA_SUMMARY.MS,
-    ],
-)
-def test_should_reject_prefix_for_field_level_label(label):
-    with pytest.raises(RunMetadataError, match="takes no prefix"):
-        label.store({}, "a.ms", prefix="a")
-
-
-@pytest.mark.parametrize(
     "label, data",
     [
         (ManifestSchema.METADATA_SUMMARY.CHANNELS, "4096"),
@@ -159,7 +152,7 @@ def test_should_reject_prefix_for_field_level_label(label):
 )
 def test_should_reject_entry_not_matching_schema(label, data):
     with pytest.raises(RunMetadataError, match="expects"):
-        label.store({}, data)
+        label.store({}, data, prefix="a")
 
 
 def test_should_check_typeddict_schema_as_dict():
@@ -168,11 +161,29 @@ def test_should_check_typeddict_schema_as_dict():
 
     # Label defined for this test only, with a TypedDict schema
     class EXAMPLE(QASectionLabel):
-        ENTRY = "entry", LabelSpec(Level.FIELD_MULTIPLE, Entry)
+        ENTRY = "entry", LabelSpec(Level.FIELD_SINGLE, Entry)
 
     section = {}
     EXAMPLE.ENTRY.store(section, {"path": "a.ms"})
 
-    assert EXAMPLE.ENTRY.load(section) == [{"path": "a.ms"}]
+    assert EXAMPLE.ENTRY.load(section) == {"path": "a.ms"}
     with pytest.raises(RunMetadataError, match="expects dict"):
         EXAMPLE.ENTRY.store(section, "a.ms")
+
+
+def test_should_register_labels_of_every_section():
+    labels = QASectionLabel.all_labels()
+    # Labels of different sections can share a value, e.g. "gaintable",
+    # so they are compared by identity
+    registered = {id(label) for label in labels}
+    sections = [
+        ManifestSchema.METADATA_SUMMARY,
+        ManifestSchema.FLAGGING,
+        ManifestSchema.BANDPASS,
+        ManifestSchema.DELAY,
+    ]
+
+    assert isinstance(labels, tuple)
+    assert {id(label) for section in sections for label in section} <= (
+        registered
+    )

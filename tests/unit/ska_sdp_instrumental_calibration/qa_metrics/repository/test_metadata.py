@@ -8,6 +8,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.repository.field_metadata impor
 )
 from ska_sdp_instrumental_calibration.qa_metrics.repository.metadata import (
     get_channels,
+    get_ms_prefixes,
     get_station_configuration,
     get_timestamps,
 )
@@ -44,17 +45,27 @@ def _metadata_summary(metadata_summary):
 
 
 def test_should_get_timestamps_of_each_ms():
-    timestamps = [[10.0, 20.0], [30.0, 40.0]]
+    timestamps = {"a": [10.0, 20.0], "b": [30.0, 40.0]}
 
-    assert (
-        get_timestamps(_metadata_summary({"timestamps": timestamps}))
-        == timestamps
-    )
+    assert get_timestamps(_metadata_summary({"timestamps": timestamps})) == [
+        [10.0, 20.0],
+        [30.0, 40.0],
+    ]
 
 
-@pytest.mark.parametrize("metadata_summary", [{}, {"timestamps": []}])
+@pytest.mark.parametrize("metadata_summary", [{}, {"timestamps": {}}])
 def test_should_get_no_timestamps_if_not_recorded(metadata_summary):
     assert get_timestamps(_metadata_summary(metadata_summary)) is None
+
+
+def test_should_get_ms_prefixes_of_a_field():
+    ms = {"a": "/data/a.ms", "b": "/data/b.ms"}
+
+    assert get_ms_prefixes(_metadata_summary({"MS": ms})) == ["a", "b"]
+
+
+def test_should_get_no_ms_prefixes_if_not_recorded():
+    assert get_ms_prefixes(_metadata_summary({})) == []
 
 
 def test_should_get_channels():
