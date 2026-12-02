@@ -85,35 +85,11 @@
 
 set -euo pipefail
 
-# ::: Usage helpers :::
+# ::: Helper functions :::
+# NOTE: Copied from scripts/dev/_utils.sh, so that this script is
+# self-contained. Keep both copies in sync when changing them.
 
-# Print the help text between the two marker lines (32 or more #) at the top
-# of this script.
-print_help() {
-  sed -nE '/^#{32,}$/,/^#{32,}$/p' "${BASH_SOURCE[0]}" |
-    sed '1d;$d;s/^# \{0,1\}//'
-}
-
-# Show the help in $PAGER (default: less) when stdout is a terminal.
-usage_paged() {
-  if [[ -t 1 ]]; then
-    # PAGER may hold options, e.g. "less -R", so split it into words
-    # shellcheck disable=SC2086
-    print_help | ${PAGER:-less -FX}
-  else
-    print_help
-  fi
-}
-
-# Report a command-line error and point to --help.
-usage_error() {
-  log ERROR "$*"$'\n'"Run '$(basename "${BASH_SOURCE[0]}") --help' for usage."
-  exit 1
-}
-
-# ::: Shared helpers :::
-
-# log: Prints structured log line to **stdout** and **without color**
+# Log '1|time|src|func#line|TYPE|msg' to stderr; TYPE: INFO|WARN|ERROR.
 log() {
   local type="INFO"
   case "$1" in
@@ -123,36 +99,74 @@ log() {
     ;;
   esac
   local message="$*"
-  local timestamp="$(date '+%Y-%m-%d %H:%M:%S')"
+  local timestamp
+  timestamp="$(date '+%Y-%m-%d %H:%M:%S')"
   local src="${BASH_SOURCE[1]:-${BASH_SOURCE[0]}}"
   src="${src##*/}"
   local func="${FUNCNAME[1]:-main}"
   local line="${BASH_LINENO[0]:-0}"
-
-  printf '1|%s|%s|%s#%s|%s|%s\n' \
-    "$timestamp" "$src" "$func" "$line" "$type" "$message"
+  local reset="" c_proto="" c_time="" c_src="" c_loc="" c_type=""
+  if [[ -t 2 ]]; then
+    reset=$'\033[0m'
+    c_proto=$'\033[0;90m' # grey
+    c_time=$'\033[0;36m'  # cyan
+    c_src=$'\033[0;94m'   # bright blue
+    c_loc=$'\033[0;35m'   # magenta
+    case "$type" in
+    INFO) c_type=$'\033[0;32m' ;;  # green
+    WARN) c_type=$'\033[0;33m' ;;  # yellow
+    ERROR) c_type=$'\033[0;31m' ;; # red
+    esac
+  fi
+  printf '%s%s%s|%s%s%s|%s%s%s|%s%s#%s%s|%s%s%s|%s\n' \
+    "$c_proto" "1" "$reset" \
+    "$c_time" "$timestamp" "$reset" \
+    "$c_src" "$src" "$reset" \
+    "$c_loc" "$func" "$line" "$reset" \
+    "$c_type" "$type" "$reset" \
+    "$message" >&2
 }
 
-# unique_dir: Find the next available directory name
+# Print the help text: comment lines between the two '####...' markers.
+print_help() {
+  sed -nE '/^#{32,}$/,/^#{32,}$/p' "${BASH_SOURCE[-1]}" |
+    sed '1d;$d;s/^# \{0,1\}//'
+}
+
+# Print the help text, through $PAGER (less -FX) when stdout is a tty.
+usage_paged() {
+  if [[ -t 1 ]]; then
+    print_help | ${PAGER:-less -FX}
+  else
+    print_help
+  fi
+}
+
+# Log a command-line error, point to --help, and exit with 1.
+usage_error() {
+  log ERROR "$*"$'\n'"Run '$(basename "${BASH_SOURCE[-1]}") --help' for usage."
+  exit 1
+}
+
+# Add a numeric suffix to the dir in variable $1 until it does not exist.
 unique_dir() {
   local -n unique_dir_ref="$1"
-
+  local suffix
   if [[ -e "$unique_dir_ref" ]]; then
     log WARN "Directory: ${unique_dir_ref@Q} already exists. Creating a new one."
-    for ((i = 1; ; i++)); do
-      if [[ ! -e "$unique_dir_ref-$i" ]]; then
+    for ((suffix = 1; ; suffix++)); do
+      if [[ ! -e "$unique_dir_ref-$suffix" ]]; then
         break
       fi
     done
-    unique_dir_ref="$unique_dir_ref-$i"
+    unique_dir_ref="$unique_dir_ref-$suffix"
     log "New directory: ${unique_dir_ref@Q}"
   fi
 }
 
-# log_command_paths: Log the resolved paths of the specified commands.
+# Log the resolved executable path of each given command.
 log_command_paths() {
   local command_name command_path
-
   for command_name in "$@"; do
     command_path="$(command -v "$command_name" || true)"
     if [[ -n "$command_path" ]]; then
@@ -163,22 +177,96 @@ log_command_paths() {
   done
 }
 
-# join_array: Quotes each element of an array and joins them with the given delimiter
+# Log the sorted names (not values) of all exported environment variables.
+log_exported_env_names() {
+  local exported_env_names
+  mapfile -t exported_env_names < <(compgen -e | sort)
+  log "Exported environment variables passed to subprocess: $(join_array exported_env_names ', ')"
+}
+
+# Print the elements of array $1, quoted, joined by $2 (default: space).
 join_array() {
   if [ "$#" -lt 1 ]; then
     log ERROR "requires an array name."
     return 1
   fi
-
   local -n arr_ref="$1"
   local delimiter="${2:- }"
   local elem joined=""
-
   for elem in "${arr_ref[@]}"; do
     joined+="${elem@Q}${delimiter}"
   done
-
   printf '%s' "${joined%"$delimiter"}"
+}
+
+# Split string $2 into array $1 like a shell, without any expansion.
+split_args() {
+  if [ "$#" -lt 2 ]; then
+    log ERROR "requires an array name and a string."
+    return 1
+  fi
+  local -n split_args_ref="$1"
+  local split_args_string="$2"
+  mapfile -d '' -t split_args_ref < <(xargs -r printf '%s\0' <<<"$split_args_string")
+  wait "$!"
+}
+
+# Log the main SLURM_* variables of the current job that are set.
+log_slurm_job_vars() {
+  local var
+  local message="Run script executed as SLURM job, with:"
+  for var in SLURM_JOB_ID SLURM_JOB_NAME SLURM_JOB_PARTITION \
+    SLURM_JOB_NUM_NODES SLURM_JOB_NODELIST; do
+    [[ -v "$var" ]] || continue
+    message+=$'\n  '"${var}=${!var@Q}"
+  done
+  log "$message"
+}
+
+# Print the current job's slurm output file path, if it can be found.
+slurm_out_file() {
+  scontrol show job "$SLURM_JOB_ID" 2>/dev/null |
+    grep -oP '^\s*StdOut=\K.*' || true
+}
+
+# Save slurm job info (txt, json) and output log into dir $1; no logs.
+save_slurm_job_info() {
+  if [ "$#" -lt 1 ]; then
+    log ERROR "requires a log directory."
+    return 1
+  fi
+  local log_dir="$1"
+  local out_file
+  scontrol show job "$SLURM_JOB_ID" >"$log_dir/slurm-jobinfo.txt" 2>&1 || true
+  sacct -j "$SLURM_JOB_ID" --json >"$log_dir/slurm-jobinfo.json" 2>/dev/null || true
+  out_file="$(slurm_out_file)"
+  if [[ -f "$out_file" &&
+    "$(realpath -- "$(dirname -- "$out_file")")" != "$(realpath -- "$log_dir")" ]]; then
+    cp "$out_file" "$log_dir/slurm-output.log"
+  fi
+}
+
+# Log and set save_slurm_job_info "$1" as the EXIT trap (replaces any).
+setup_save_slurm_job_info() {
+  if [ "$#" -lt 1 ]; then
+    log ERROR "requires a log directory."
+    return 1
+  fi
+  local log_dir="$1"
+  local out_file
+  out_file="$(slurm_out_file)"
+  local info_file="$log_dir/slurm-jobinfo.txt"
+  local info_json_file="$log_dir/slurm-jobinfo.json"
+  log "Slurm job details will be stored at ${info_file@Q}" \
+    "and ${info_json_file@Q} on exit"
+  if [[ ! -f "$out_file" ]]; then
+    log WARN "Slurm output file not found, it will not be copied to ${log_dir@Q}"
+  elif [[ "$(realpath -- "$(dirname -- "$out_file")")" == "$(realpath -- "$log_dir")" ]]; then
+    log "Slurm output file ${out_file@Q} is already in ${log_dir@Q}"
+  else
+    log "Slurm output file ${out_file@Q} will be copied to ${log_dir@Q}/slurm-output.log on exit"
+  fi
+  trap "save_slurm_job_info ${log_dir@Q}" EXIT
 }
 
 # ::: Signal handling :::
@@ -187,65 +275,12 @@ join_array() {
 handle_signal() {
   local sig="${1:-INT}"
   local pid="${2:-}"
-
   # Safely check and kill the explicit PID passed as $2
   if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
     log WARN Sending signal "$sig" to PID "$pid"
     kill "-$sig" "$pid" 2>/dev/null
     wait "$pid" 2>/dev/null
   fi
-}
-
-# ::: SLURM job helpers :::
-
-# log_slurm_job_vars: Log the main SLURM_* variables of the current job.
-log_slurm_job_vars() {
-  local var
-  local message="Run script executed as SLURM job, with:"
-
-  for var in SLURM_JOB_ID SLURM_JOB_NAME SLURM_JOB_PARTITION \
-    SLURM_JOB_NUM_NODES SLURM_JOB_NODELIST; do
-    [[ -v "$var" ]] || continue
-    message+=$'\n  '"${var}=${!var@Q}"
-  done
-
-  log "$message"
-}
-
-# save_slurm_job_info: EXIT trap. Saves slurm job details, as text for humans
-# and as JSON for scripts, and copies the slurm output file into log_dir if
-# needed. Anything slurm writes later is missing.
-save_slurm_job_info() {
-  scontrol show job "$SLURM_JOB_ID" >"$slurm_job_info_file" 2>&1 || true
-
-  # Full sacct record as JSON, for scripts. Left empty if '--json' fails.
-  sacct -j "$SLURM_JOB_ID" --json >"$slurm_job_info_json_file" 2>/dev/null || true
-
-  if [[ "$copy_slurm_out_file" == True ]]; then
-    cp "$slurm_out_file" "$log_dir/slurm-output.log"
-  fi
-}
-
-# setup_save_slurm_job_info: Sets globals for, and registers, the EXIT trap.
-setup_save_slurm_job_info() {
-  slurm_job_info_file="$log_dir/slurm-jobinfo.txt"
-  slurm_job_info_json_file="$log_dir/slurm-jobinfo.json"
-  slurm_out_file="$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -oP '^\s*StdOut=\K.*' || true)"
-  copy_slurm_out_file=False
-
-  log "Slurm job details will be stored at ${slurm_job_info_file@Q}" \
-    "and ${slurm_job_info_json_file@Q} on exit"
-
-  if [[ ! -f "$slurm_out_file" ]]; then
-    log WARN "Slurm output file not found, it will not be copied to ${log_dir@Q}"
-  elif [[ "$(realpath -- "$(dirname -- "$slurm_out_file")")" == "$(realpath -- "$log_dir")" ]]; then
-    log "Slurm output file ${slurm_out_file@Q} is already in ${log_dir@Q}"
-  else
-    copy_slurm_out_file=True
-    log "Slurm output file ${slurm_out_file@Q} will be copied to ${log_dir@Q}/slurm-output.log on exit"
-  fi
-
-  trap save_slurm_job_info EXIT
 }
 
 # ::: CLI arguments :::
@@ -331,6 +366,8 @@ while [[ "$#" -gt 0 ]]; do
     ;;
   --threads-per-worker)
     threads_per_worker=${2:?Missing value for --threads-per-worker}
+    [[ "$threads_per_worker" =~ ^[0-9]+$ ]] ||
+      usage_error "--threads-per-worker must be an integer, got: ${threads_per_worker@Q}"
     shift 2
     ;;
   --enable-monitor)
@@ -442,7 +479,7 @@ log "Run script invocation command: $(join_array invocation_args)"
 
 if [[ -n "${SLURM_JOB_ID:-}" ]]; then
   log_slurm_job_vars
-  setup_save_slurm_job_info
+  setup_save_slurm_job_info "$log_dir"
 fi
 
 # ::: Dask config :::
@@ -466,86 +503,59 @@ EOF
 # Generate and store batchlet's config
 batchlet_config_path="${temp_dir}/batchlet_config_inst.json"
 
-python3 - "${ms_paths[@]}" <<EOF
-import json
-import shlex
-import sys
+# The pipeline command, as an array, so that no value is split or expanded
+command=("$cmd" "$subcmd" --output "$output_dir" --no-unique-output-subdir)
+if [[ -n "$config_path" ]]; then
+  command+=(--config "$config_path")
+fi
+if [[ -n "$cache_dir" ]]; then
+  command+=(--set parameters.load_data.cache_directory "$cache_dir")
+fi
+if [[ -n "$sky_model" ]]; then
+  command+=(--set parameters.predict_vis.lsm_csv_path "$sky_model")
+fi
+if [[ -n "$sky_model_gleam" ]]; then
+  command+=(--set parameters.predict_vis.gleamfile "$sky_model_gleam")
+fi
+if [[ -n "$extra_cli_args" ]]; then
+  extra_args=()
+  split_args extra_args "$extra_cli_args" ||
+    usage_error "Could not split --extra-cli-args: ${extra_cli_args@Q}"
+  command+=("${extra_args[@]}")
+fi
+command+=("${ms_paths[@]}")
 
 
-batchlet_config = {}
+BATCHLET_CONFIG_PATH="$batchlet_config_path" \
+  DISABLE_DASK_CLUSTER="$disable_dask_cluster" ENABLE_MONITOR="$enable_monitor" \
+  THREADS_PER_WORKER="$threads_per_worker" MEMORY_PER_WORKER="$memory_per_worker" \
+  TEMP_DIR="$temp_dir" REPORT_DIR="$report_dir" \
+  python3 - "${command[@]}" <<'EOF'
+import json, os, sys
 
-command = [
-    "$cmd",
-    "$subcmd",
-    "--output",
-    "$output_dir",
-    "--no-unique-output-subdir",
-]
-
-if config_path := "$config_path":
-    command.extend(["--config", config_path])
-
-if cache_dir := "$cache_dir":
-    command.extend([
-        "--set",
-        "parameters.load_data.cache_directory",
-        "$cache_dir",
-    ])
-
-if sky_model := "$sky_model":
-    command.extend([
-        "--set",
-        "parameters.predict_vis.lsm_csv_path",
-        sky_model,
-    ])
-
-if sky_model_gleam := "$sky_model_gleam":
-    command.extend([
-        "--set",
-        "parameters.predict_vis.gleamfile",
-        sky_model_gleam,
-    ])
-
-if extra_cli_args := "$extra_cli_args":
-    command.extend(shlex.split(extra_cli_args))
-
-mspaths = sys.argv[1:]
-command.extend(mspaths)
-
-batchlet_config["command"] = command
-
-if not $disable_dask_cluster:
-    batchlet_config["dask_params"] = {
-        "threads_per_worker": $threads_per_worker,
-        "memory_per_worker": "$memory_per_worker",
-        "worker_scratch_directory": "$temp_dir",
+env = os.environ
+config = {"command": sys.argv[1:]}
+if env["DISABLE_DASK_CLUSTER"] != "True":
+    config["dask_params"] = {
+        "threads_per_worker": int(env["THREADS_PER_WORKER"]),
+        "memory_per_worker": env["MEMORY_PER_WORKER"],
+        "worker_scratch_directory": env["TEMP_DIR"],
         "use_entry_node": True,
         "dask_cli_option": "--dask-scheduler",
-        "dask_report_dir": "$report_dir",
+        "dask_report_dir": env["REPORT_DIR"],
     }
-
-if $enable_monitor:
-    batchlet_config["monitor"] = {
-        "resources": {
-            "level": 0,
-            "save_dir": "$report_dir",
-        }
-    }
-
-batchlet_config["generate_reports_on_failure"] = True
-
-batchlet_config_path = "$batchlet_config_path"
-
-with open(batchlet_config_path, "w") as bcf:
-    json.dump(batchlet_config, bcf, indent=2)
+if env["ENABLE_MONITOR"] == "True":
+    config["monitor"] = {"resources": {"level": 0, "save_dir": env["REPORT_DIR"]}}
+config["generate_reports_on_failure"] = True
+with open(env["BATCHLET_CONFIG_PATH"], "w") as f:
+    json.dump(config, f, indent=2)
 EOF
 
 log "Batchlet's JSON config is stored at: ${batchlet_config_path@Q}"
 
 log_command_paths "$cmd" batchlet
 
-mapfile -t exported_env_names < <(compgen -e | sort)
-log "Exported environment variables passed to subprocess: $(join_array exported_env_names ', ')"
+log_exported_env_names
 
 # ::: Run application :::
 

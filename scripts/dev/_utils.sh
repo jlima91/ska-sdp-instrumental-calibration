@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # _utils.sh — Shared bash utilities for dev runner scripts.
+#
+# NOTE: scripts/user/inst.sh keeps a copy of the functions it needs, so
+# that it is self-contained. Keep both copies in sync when changing them.
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
 # log
 #
-# Prints a colour-coded, structured log line to stderr in the format:
+# Prints a structured log line to stderr in the format:
 #   1|{timestamp}|{bash_source}|{function_name}#{line_number}|TYPE|message
+# The line is colour-coded only when stderr is a terminal, so that log files
+# stay plain.
 #
 # Args:
 #   $1 : type (optional) — one of INFO, WARN, ERROR. Defaults to INFO.
@@ -27,31 +32,85 @@ log() {
     ;;
   esac
   local message="$*"
-  local timestamp="$(date '+%Y-%m-%d %H:%M:%S')"
+  local timestamp
+  timestamp="$(date '+%Y-%m-%d %H:%M:%S')"
   local src="${BASH_SOURCE[1]:-${BASH_SOURCE[0]}}"
   src="${src##*/}"
   local func="${FUNCNAME[1]:-main}"
   local line="${BASH_LINENO[0]:-0}"
 
-  local reset=$'\033[0m'
-  local C_PROTO=$'\033[0;90m' # grey
-  local C_TIME=$'\033[0;36m'  # cyan
-  local C_SRC=$'\033[0;94m'   # bright blue
-  local C_LOC=$'\033[0;35m'   # magenta
-  local type_color
-  case "$type" in
-  INFO) type_color=$'\033[0;32m' ;;  # green
-  WARN) type_color=$'\033[0;33m' ;;  # yellow
-  ERROR) type_color=$'\033[0;31m' ;; # red
-  esac
+  local reset="" c_proto="" c_time="" c_src="" c_loc="" c_type=""
+  if [[ -t 2 ]]; then
+    reset=$'\033[0m'
+    c_proto=$'\033[0;90m' # grey
+    c_time=$'\033[0;36m'  # cyan
+    c_src=$'\033[0;94m'   # bright blue
+    c_loc=$'\033[0;35m'   # magenta
+    case "$type" in
+    INFO) c_type=$'\033[0;32m' ;;  # green
+    WARN) c_type=$'\033[0;33m' ;;  # yellow
+    ERROR) c_type=$'\033[0;31m' ;; # red
+    esac
+  fi
 
   printf '%s%s%s|%s%s%s|%s%s%s|%s%s#%s%s|%s%s%s|%s\n' \
-    "$C_PROTO" "1" "$reset" \
-    "$C_TIME" "$timestamp" "$reset" \
-    "$C_SRC" "$src" "$reset" \
-    "$C_LOC" "$func" "$line" "$reset" \
-    "$type_color" "$type" "$reset" \
+    "$c_proto" "1" "$reset" \
+    "$c_time" "$timestamp" "$reset" \
+    "$c_src" "$src" "$reset" \
+    "$c_loc" "$func" "$line" "$reset" \
+    "$c_type" "$type" "$reset" \
     "$message" >&2
+}
+
+# ---------------------------------------------------------------------------
+# print_help
+#
+# Prints the help text of the top-level script: the comment lines between
+# its two marker lines (32 or more '#'), with the leading '# ' removed.
+#
+# Example:
+#   print_help
+# ---------------------------------------------------------------------------
+print_help() {
+  # BASH_SOURCE[-1] is the script that was run, not this library.
+  sed -nE '/^#{32,}$/,/^#{32,}$/p' "${BASH_SOURCE[-1]}" |
+    sed '1d;$d;s/^# \{0,1\}//'
+}
+
+# ---------------------------------------------------------------------------
+# usage_paged
+#
+# Prints the help text (see print_help) through $PAGER (default: less -FX)
+# when stdout is a terminal, and directly otherwise.
+#
+# Example:
+#   usage_paged
+# ---------------------------------------------------------------------------
+usage_paged() {
+  if [[ -t 1 ]]; then
+    # PAGER may hold options, e.g. "less -R", so split it into words
+    # shellcheck disable=SC2086
+    print_help | ${PAGER:-less -FX}
+  else
+    print_help
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# usage_error
+#
+# Logs a command-line error, points to --help of the top-level script, and
+# exits with 1.
+#
+# Args:
+#   $@ : message — joined to form the error message.
+#
+# Example:
+#   usage_error "Unknown option: $1"
+# ---------------------------------------------------------------------------
+usage_error() {
+  log ERROR "$*"$'\n'"Run '$(basename "${BASH_SOURCE[-1]}") --help' for usage."
+  exit 1
 }
 
 # ---------------------------------------------------------------------------
@@ -73,15 +132,16 @@ log() {
 # ---------------------------------------------------------------------------
 unique_dir() {
   local -n unique_dir_ref="$1"
+  local suffix
 
   if [[ -e "$unique_dir_ref" ]]; then
     log WARN "Directory: ${unique_dir_ref@Q} already exists. Creating a new one."
-    for ((i = 1; ; i++)); do
-      if [[ ! -e "$unique_dir_ref-$i" ]]; then
+    for ((suffix = 1; ; suffix++)); do
+      if [[ ! -e "$unique_dir_ref-$suffix" ]]; then
         break
       fi
     done
-    unique_dir_ref="$unique_dir_ref-$i"
+    unique_dir_ref="$unique_dir_ref-$suffix"
     log "New directory: ${unique_dir_ref@Q}"
   fi
 }
@@ -109,6 +169,135 @@ log_command_paths() {
       log WARN "Command: ${command_name@Q} was not found in PATH"
     fi
   done
+}
+
+# ---------------------------------------------------------------------------
+# log_exported_env_names
+#
+# Logs the sorted names (not the values) of all exported environment
+# variables, i.e. the ones that subprocesses inherit.
+#
+# Example:
+#   log_exported_env_names
+# ---------------------------------------------------------------------------
+log_exported_env_names() {
+  local exported_env_names
+  # Read by join_array through a nameref, which shellcheck cannot follow.
+  # shellcheck disable=SC2034
+  mapfile -t exported_env_names < <(compgen -e | sort)
+  log "Exported environment variables passed to subprocess: $(join_array exported_env_names ', ')"
+}
+
+# ---------------------------------------------------------------------------
+# log_slurm_job_vars
+#
+# Logs the main SLURM_* variables of the current job, the ones that are set.
+#
+# Example:
+#   log_slurm_job_vars
+# ---------------------------------------------------------------------------
+log_slurm_job_vars() {
+  local var
+  local message="Run script executed as SLURM job, with:"
+
+  for var in SLURM_JOB_ID SLURM_JOB_NAME SLURM_JOB_PARTITION \
+    SLURM_JOB_NUM_NODES SLURM_JOB_NODELIST; do
+    [[ -v "$var" ]] || continue
+    message+=$'\n  '"${var}=${!var@Q}"
+  done
+
+  log "$message"
+}
+
+# ---------------------------------------------------------------------------
+# slurm_out_file
+#
+# Prints the path of the slurm output file (sbatch --output) of the current
+# job, or nothing if it cannot be found.
+#
+# Example:
+#   out_file="$(slurm_out_file)"
+# ---------------------------------------------------------------------------
+slurm_out_file() {
+  scontrol show job "$SLURM_JOB_ID" 2>/dev/null |
+    grep -oP '^\s*StdOut=\K.*' || true
+}
+
+# ---------------------------------------------------------------------------
+# save_slurm_job_info
+#
+# Saves the details of the current slurm job into a directory, as text for
+# humans ('slurm-jobinfo.txt') and as JSON for scripts ('slurm-jobinfo.json'),
+# and copies the slurm output file there ('slurm-output.log'), unless it is
+# missing or already in that directory. Anything slurm writes later is
+# missing, so call it as late as possible, e.g. from an EXIT trap (see
+# setup_save_slurm_job_info). Writes no logs, so it is safe in a trap.
+#
+# Args:
+#   $1 : log_dir — existing directory that receives the files.
+#
+# Example:
+#   save_slurm_job_info "$log_dir"
+# ---------------------------------------------------------------------------
+save_slurm_job_info() {
+  if [ "$#" -lt 1 ]; then
+    log ERROR "requires a log directory."
+    return 1
+  fi
+
+  local log_dir="$1"
+  local out_file
+
+  scontrol show job "$SLURM_JOB_ID" >"$log_dir/slurm-jobinfo.txt" 2>&1 || true
+
+  # Full sacct record as JSON, for scripts. Left empty if '--json' fails.
+  sacct -j "$SLURM_JOB_ID" --json >"$log_dir/slurm-jobinfo.json" 2>/dev/null || true
+
+  out_file="$(slurm_out_file)"
+  if [[ -f "$out_file" &&
+    "$(realpath -- "$(dirname -- "$out_file")")" != "$(realpath -- "$log_dir")" ]]; then
+    cp "$out_file" "$log_dir/slurm-output.log"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# setup_save_slurm_job_info
+#
+# Logs where save_slurm_job_info will write, and registers it as the EXIT
+# trap. Replaces any EXIT trap set before.
+#
+# Args:
+#   $1 : log_dir — directory passed on to save_slurm_job_info.
+#
+# Example:
+#   setup_save_slurm_job_info "$log_dir"
+# ---------------------------------------------------------------------------
+setup_save_slurm_job_info() {
+  if [ "$#" -lt 1 ]; then
+    log ERROR "requires a log directory."
+    return 1
+  fi
+
+  local log_dir="$1"
+  local out_file
+  out_file="$(slurm_out_file)"
+
+  local info_file="$log_dir/slurm-jobinfo.txt"
+  local info_json_file="$log_dir/slurm-jobinfo.json"
+  log "Slurm job details will be stored at ${info_file@Q}" \
+    "and ${info_json_file@Q} on exit"
+
+  if [[ ! -f "$out_file" ]]; then
+    log WARN "Slurm output file not found, it will not be copied to ${log_dir@Q}"
+  elif [[ "$(realpath -- "$(dirname -- "$out_file")")" == "$(realpath -- "$log_dir")" ]]; then
+    log "Slurm output file ${out_file@Q} is already in ${log_dir@Q}"
+  else
+    log "Slurm output file ${out_file@Q} will be copied to ${log_dir@Q}/slurm-output.log on exit"
+  fi
+
+  # Expand log_dir now: the trap runs after this function has returned.
+  # shellcheck disable=SC2064
+  trap "save_slurm_job_info ${log_dir@Q}" EXIT
 }
 
 # ---------------------------------------------------------------------------
@@ -222,16 +411,16 @@ ask_user_confirmation() {
 # ---------------------------------------------------------------------------
 # join_array
 #
-# Quotes each element of a bash array and joins them with
-# the given delimiter, trimming any trailing delimiter. Preserves elements
-# containing spaces/special characters, unlike "${arr[*]}" expansion.
+# Quotes each element of an array (with ${elem@Q}) and joins them with the
+# given delimiter.
 #
 # Args:
-#   $1 : array_name — name of the caller's array variable (passed by reference).
-#   $2 : delimiter (optional) — string to join elements with. Defaults to ' '.
+#   $1 : array_name — name of the caller's array variable, passed by
+#                     reference.
+#   $2 : delimiter (optional) — defaults to a single space.
 #
 # Output:
-#   Prints the joined, quoted string to stdout.
+#   Prints the joined string to stdout (no trailing newline).
 #
 # Example:
 #   modules=(py-foo py-bar)
@@ -253,6 +442,43 @@ join_array() {
   done
 
   printf '%s' "${joined%"$delimiter"}"
+}
+
+# ---------------------------------------------------------------------------
+# split_args
+#
+# Splits a string into words like a shell does, honouring quotes and
+# backslashes. Unlike eval, it does not run $(...) or `...`, nor expand
+# variables or globs.
+#
+# Args:
+#   $1 : array_name — name of the caller's array variable that receives the
+#                     words, passed by reference.
+#   $2 : string     — the string to split.
+#
+# Returns:
+#   1 if the string cannot be split, e.g. on an unmatched quote.
+#
+# Example:
+#   split_args extra_args "--set a.b 'x y'" ||
+#     usage_error "Could not split the arguments"
+# ---------------------------------------------------------------------------
+split_args() {
+  if [ "$#" -lt 2 ]; then
+    log ERROR "requires an array name and a string."
+    return 1
+  fi
+
+  local -n split_args_ref="$1"
+  local split_args_string="$2"
+
+  # xargs splits like a shell and prints each word NUL-terminated. It runs
+  # in a process substitution, so 'wait $!' gives its exit code.
+  # The caller reads the result through the nameref, which shellcheck
+  # cannot follow.
+  # shellcheck disable=SC2034
+  mapfile -d '' -t split_args_ref < <(xargs -r printf '%s\0' <<<"$split_args_string")
+  wait "$!"
 }
 
 # ---------------------------------------------------------------------------
@@ -283,11 +509,11 @@ load_spack_modules() {
   shift 2
   local modules=("$@")
 
-  eval $("${spack_root}/bin/spack" unload --sh --all)
-  eval $("${spack_root}/bin/spack" env activate --sh "$spack_env_path")
+  eval "$("${spack_root}/bin/spack" unload --sh --all)"
+  eval "$("${spack_root}/bin/spack" env activate --sh "$spack_env_path")"
 
   log INFO "Spack loading: $(join_array modules)"
-  eval $("${spack_root}/bin/spack" load --sh "${modules[@]}")
+  eval "$("${spack_root}/bin/spack" load --sh "${modules[@]}")"
 }
 
 # ---------------------------------------------------------------------------
@@ -321,12 +547,14 @@ load_env_modules() {
 # ---------------------------------------------------------------------------
 # activate_python_environment
 #
-# Sources the activate script for a given Python virtual environment and,
+# Deactivates any currently active Python virtual environment, then sources
+# the activate script for the given one.
 #
 # Args:
 #   $1 : venv_path — absolute path to the virtual environment root.
 #
 # Side effects:
+#   - Deactivates the previously active venv, if any.
 #   - Activates the venv (modifies PATH and VIRTUAL_ENV in the caller).
 #
 # Example:
@@ -339,6 +567,24 @@ activate_python_environment() {
   fi
 
   local venv_path="$1"
+
+  if [[ -n "${VIRTUAL_ENV:-}" ]]; then
+    log INFO "Deactivating: ${VIRTUAL_ENV@Q}"
+    if declare -F deactivate >/dev/null; then
+      deactivate
+    else
+      # venv was activated in a parent shell: the `deactivate` function is
+      # not inherited, so drop its bin dir from PATH and unset its vars.
+      local venv_bin="${VIRTUAL_ENV}/bin"
+      PATH=":${PATH}:"
+      PATH="${PATH//:${venv_bin}:/:}"
+      PATH="${PATH#:}"
+      PATH="${PATH%:}"
+      export PATH
+      unset VIRTUAL_ENV VIRTUAL_ENV_PROMPT
+      hash -r
+    fi
+  fi
 
   log INFO "Activating: ${venv_path@Q}"
   source "${venv_path}/bin/activate"
