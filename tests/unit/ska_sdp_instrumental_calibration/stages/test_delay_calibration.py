@@ -115,7 +115,7 @@ def test_should_perform_delay_calibration_using_gaintable(
     )
 
     run_solver_mock.assert_called_once_with(
-        vis=vis_mock,
+        ms_xdt=vis_mock,
         modelvis=modelvis,
         gaintable=gaintable_mock,
         solver=get_solver_mock.return_value,

@@ -44,12 +44,12 @@ class BaselineFilter(VisibilityFilter):
     _re_baseline = re.compile(_baseline_pattern)
 
     @classmethod
-    def _filter(cls, baselines: str, vis: xr.DataTree):
-        baseline_filter = BaselineFilter(baselines, _station_names(vis))
+    def _filter(cls, baselines: str, ms_xdt: xr.DataTree):
+        baseline_filter = BaselineFilter(baselines, _station_names(ms_xdt))
 
         return baseline_filter(
-            _baseline_antenna_pairs(vis),
-            vis.ds[get_data_group(vis)["flag"]],
+            _baseline_antenna_pairs(ms_xdt),
+            ms_xdt.ds[get_data_group(ms_xdt)["flag"]],
         )
 
     def __init__(self, baselines: str, station_names: xr.DataArray):
@@ -136,7 +136,7 @@ class BaselineFilter(VisibilityFilter):
         return flags | new_flags
 
 
-def _station_names(vis: xr.DataTree) -> xr.DataArray:
+def _station_names(ms_xdt: xr.DataTree) -> xr.DataArray:
     """
     Antenna names of an MSv4 node, in ``antenna_xds`` order, with an ``id``
     coordinate holding their index.
@@ -144,22 +144,22 @@ def _station_names(vis: xr.DataTree) -> xr.DataArray:
     Replaces ``Visibility.configuration.names``, as ``parse_antenna``
     resolves antenna names through that ``id`` coordinate.
     """
-    names = vis["antenna_xds"].ds.antenna_name.values
+    names = ms_xdt["antenna_xds"].ds.antenna_name.values
     return xr.DataArray(names, dims="id", coords={"id": np.arange(names.size)})
 
 
-def _baseline_antenna_pairs(vis: xr.DataTree) -> xr.DataArray:
+def _baseline_antenna_pairs(ms_xdt: xr.DataTree) -> xr.DataArray:
     """
     (antenna1, antenna2) index pairs of the baselines of an MSv4 node, in
     ``antenna_xds`` order and in the antenna order of the data.
 
     Replaces ``Visibility.baselines``, whose values are such pairs.
     """
-    antenna1, antenna2 = get_baseline_antenna_indices(vis)
+    antenna1, antenna2 = get_baseline_antenna_indices(ms_xdt)
     pairs = np.empty(antenna1.size, dtype=object)
     pairs[:] = list(zip(antenna1.tolist(), antenna2.tolist()))
     return xr.DataArray(
         pairs,
         dims="baseline_id",
-        coords={"baseline_id": vis.ds.baseline_id.values},
+        coords={"baseline_id": ms_xdt.ds.baseline_id.values},
     )

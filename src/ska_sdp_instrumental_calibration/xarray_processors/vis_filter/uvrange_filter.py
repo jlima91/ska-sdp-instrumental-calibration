@@ -40,17 +40,17 @@ class UVRangeFilter(VisibilityFilter):
     _re_ineq = re.compile(rf"^(!?)\s*(>|<)\s*({_num_re})\s*([a-z]*)$")
 
     @classmethod
-    def _filter(cls, uvdist: str, vis: xr.DataTree):
+    def _filter(cls, uvdist: str, ms_xdt: xr.DataTree):
         uvrange_filter = UVRangeFilter(uvdist)
-        data_group = get_data_group(vis)
+        data_group = get_data_group(ms_xdt)
         # Only the UV distance is used, so the UVW sign is irrelevant
-        uvw = vis.ds[data_group["uvw"]]
+        uvw = ms_xdt.ds[data_group["uvw"]]
 
         return uvrange_filter(
             uvw.sel(uvw_label="u", drop=True),
             uvw.sel(uvw_label="v", drop=True),
-            vis.ds[data_group["flag"]],
-            vis.ds.frequency,
+            ms_xdt.ds[data_group["flag"]],
+            ms_xdt.ds.frequency,
         )
 
     def __init__(self, uvranges):

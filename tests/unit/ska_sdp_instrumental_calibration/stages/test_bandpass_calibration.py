@@ -112,7 +112,7 @@ def test_should_perform_bandpass_calibration(
         crosspol=False,
     )
     run_solver_mock.assert_called_once_with(
-        vis=upstream_output.corrected_vis,
+        ms_xdt=upstream_output.corrected_vis,
         modelvis=upstream_output.modelvis,
         gaintable=initable,
         solver="jones_substitution",
@@ -361,7 +361,7 @@ def test_should_not_use_corrected_vis_when_config_is_false(
         crosspol=False,
     )
     run_solver_mock.assert_called_once_with(
-        vis=upstream_output.vis,
+        ms_xdt=upstream_output.vis,
         modelvis=upstream_output.modelvis,
         gaintable=initable,
         solver="jones_substitution",
@@ -427,7 +427,7 @@ def test_should_apply_uvrange_and_bandpass_filters_before_run_solver(
     )
 
     run_solver_mock.assert_called_once_with(
-        vis=visibility_filter_mock.filter.return_value,
+        ms_xdt=visibility_filter_mock.filter.return_value,
         modelvis=upstream_output.modelvis,
         gaintable=initable,
         solver="jones_substitution",

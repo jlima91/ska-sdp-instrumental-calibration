@@ -97,7 +97,7 @@ def complex_gain_calibration_stage(
         **run_solver_config, solver="gain_substitution", phase_only=True
     )
     gaintable = run_solver(
-        vis=vis,
+        ms_xdt=vis,
         modelvis=modelvis,
         gaintable=initial_gaintable,
         solver=solver,

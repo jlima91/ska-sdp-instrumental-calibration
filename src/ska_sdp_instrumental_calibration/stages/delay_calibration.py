@@ -91,7 +91,7 @@ def delay_calibration_stage(
             Updated upstream_output with gaintable
     """
 
-    vis = _upstream_output_.vis
+    ms_xdt = _upstream_output_.vis
     prefix = _upstream_output_.ms_prefix
     modelvis = _upstream_output_.modelvis
     gaintable = _upstream_output_.gaintable
@@ -104,7 +104,7 @@ def delay_calibration_stage(
 
     if extract_delays_from_vis:
         delaytable = create_delaytable_from_vis(
-            vis, gaintable, refant, oversample
+            ms_xdt, gaintable, refant, oversample
         )
 
     else:
@@ -115,7 +115,7 @@ def delay_calibration_stage(
         )
 
         gaintable = run_solver(
-            vis=vis,
+            ms_xdt=ms_xdt,
             modelvis=modelvis,
             gaintable=gaintable,
             solver=delay_solver,
@@ -133,7 +133,9 @@ def delay_calibration_stage(
 
     initialtable = reset_gaintable(gaintable)
     delay_corrections = apply_delay_to_gaintable(initialtable, delaytable)
-    vis = apply_gaintable_to_dataset(vis, delay_corrections, inverse=True)
+    ms_xdt = apply_gaintable_to_dataset(
+        ms_xdt, delay_corrections, inverse=True
+    )
     if plot_config.plot_table:
 
         path_prefix = get_plots_path(
@@ -153,7 +155,7 @@ def delay_calibration_stage(
 
         plot_station_delays(
             delaytable,
-            vis["antenna_xds"].ds.ANTENNA_POSITION.data,
+            ms_xdt["antenna_xds"].ds.ANTENNA_POSITION.data,
             path_prefix,
         )
 
@@ -173,7 +175,7 @@ def delay_calibration_stage(
 
         delayed(export_clock_to_h5parm)(delaytable, delaytable_file_path)
 
-    _upstream_output_["vis"] = vis
+    _upstream_output_["vis"] = ms_xdt
     _upstream_output_["delay"] = delay_corrections
     _upstream_output_["refant"] = refant
     _upstream_output_.add_calibration_table("delay")

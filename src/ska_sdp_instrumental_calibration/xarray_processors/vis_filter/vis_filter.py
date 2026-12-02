@@ -26,7 +26,7 @@ class VisibilityFilter(ABC):
 
     @classmethod
     @abstractmethod
-    def _filter(cls, filters: str, vis: xr.DataTree):
+    def _filter(cls, filters: str, ms_xdt: xr.DataTree):
         """
         Apply specific filtering logic to the dataset.
 
@@ -38,7 +38,7 @@ class VisibilityFilter(ABC):
         filters : str
             The filter expression or configuration string specific to this
             filter implementation.
-        vis : xr.DataTree
+        ms_xdt : xr.DataTree
             The MSv4 node to apply the filter on.
 
         Returns
@@ -49,7 +49,7 @@ class VisibilityFilter(ABC):
         raise NotImplementedError("Filter function not implemented")
 
     @classmethod
-    def filter(cls, filters: dict, vis: xr.DataTree):
+    def filter(cls, filters: dict, ms_xdt: xr.DataTree):
         """
         Apply a set of registered filters to the visibility dataset.
 
@@ -63,7 +63,7 @@ class VisibilityFilter(ABC):
             (defined via `_FILTER_NAME_` in subclasses) and values are the
             filter expressions or configurations to be passed to the specific
             filter implementation.
-        vis : xr.DataTree
+        ms_xdt : xr.DataTree
             The input MSv4 node containing the data to be filtered.
 
         Returns
@@ -93,8 +93,12 @@ class VisibilityFilter(ABC):
                 raise ValueError(f"Strategy for {key} filter not known")
 
             if filter_expr is not None:
-                vis = vis.assign(
-                    {"flag": cls._data_filters[key]._filter(filter_expr, vis)}
+                ms_xdt = ms_xdt.assign(
+                    {
+                        "flag": cls._data_filters[key]._filter(
+                            filter_expr, ms_xdt
+                        )
+                    }
                 )
 
-        return vis
+        return ms_xdt

@@ -151,9 +151,9 @@ def predict_visibilities(
     dict
         Updated upstream_output containing with modelvis.
     """
-    vis = _upstream_output_.vis
+    ms_xdt = _upstream_output_.vis
     gaintable = _upstream_output_.gaintable
-    phasecentre = get_phase_centre(vis)
+    phasecentre = get_phase_centre(ms_xdt)
 
     if sdm_path is not None:
         sdm = ScienceDataModel(sdm_path)
@@ -183,15 +183,15 @@ def predict_visibilities(
     if use_everybeam:
         logger.info("Using EveryBeam model in predict")
         beams_factory = BeamsFactory(
-            array_location=get_array_location(vis),
+            array_location=get_array_location(ms_xdt),
             direction=phasecentre,
             telescope=Telescope.for_visibilities(
-                vis, element_response_model, eb_ms
+                ms_xdt, element_response_model, eb_ms
             ),
         )
 
     modelvis = predict_vis(
-        vis,
+        ms_xdt,
         _upstream_output_["lsm"],
         gaintable.time.data,
         gaintable.soln_interval_slices,
@@ -203,12 +203,14 @@ def predict_visibilities(
             gaintable,
             beams_factory,
         )
-        vis = apply_gaintable_to_dataset(vis, central_beams, inverse=True)
+        ms_xdt = apply_gaintable_to_dataset(
+            ms_xdt, central_beams, inverse=True
+        )
         modelvis = apply_gaintable_to_dataset(
             modelvis, central_beams, inverse=True
         )
         _upstream_output_["central_beams"] = central_beams
-        _upstream_output_["vis"] = vis
+        _upstream_output_["vis"] = ms_xdt
 
     _upstream_output_["modelvis"] = modelvis
     _upstream_output_["beams_factory"] = beams_factory

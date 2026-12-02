@@ -276,13 +276,13 @@ def create_gaintable_from_msv4(
         If ``jones_type`` is unknown, or the polarizations are not
         ``XX XY YX YY`` or ``RR RL LR LL``.
     """
-    vis = ms_xdt.ds
+    ds = ms_xdt.ds
     return _create_gaintable(
-        time=msv4_time_to_mjd_seconds(vis.time.data),
-        frequency=vis.frequency.data,
-        polarization=_check_polarization(vis.polarization.data),
+        time=msv4_time_to_mjd_seconds(ds.time.data),
+        frequency=ds.frequency.data,
+        polarization=_check_polarization(ds.polarization.data),
         antenna_names=ms_xdt["antenna_xds"].ds.antenna_name.data,
-        frequency_chunks=vis.chunksizes.get("frequency"),
+        frequency_chunks=ds.chunksizes.get("frequency"),
         timeslice=timeslice,
         jones_type=jones_type,
         lower_precision=lower_precision,

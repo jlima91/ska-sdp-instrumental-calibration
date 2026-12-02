@@ -126,7 +126,7 @@ def generate_channel_rm_stage(
             Updated upstream_output with gaintable
     """
 
-    vis = _upstream_output_[visibility_key]
+    ms_xdt = _upstream_output_[visibility_key]
     prefix = _upstream_output_.ms_prefix
     logger.info(f"Using {visibility_key} for calibration.")
 
@@ -156,7 +156,7 @@ def generate_channel_rm_stage(
     station_rm_est = rotations["rm_est"].isel(time=0).data
 
     modelvis = predict_vis(
-        vis,
+        ms_xdt,
         _upstream_output_["lsm"],
         initialtable.time.data,
         initialtable.soln_interval_slices,
@@ -173,7 +173,7 @@ def generate_channel_rm_stage(
     empty_table = reset_gaintable(initialtable)
 
     gaintable = run_solver(
-        vis=vis,
+        ms_xdt=ms_xdt,
         modelvis=modelvis,
         gaintable=empty_table,
         solver=solver,

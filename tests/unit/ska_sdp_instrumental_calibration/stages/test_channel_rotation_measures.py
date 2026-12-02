@@ -182,7 +182,7 @@ def test_should_gen_channel_rm_using_predict_model_vis_when_beam_is_none(
     )
 
     run_solver_mock.assert_called_once_with(
-        vis=upstream_output["corrected_vis"],
+        ms_xdt=upstream_output["corrected_vis"],
         modelvis=new_model_vis_mock,
         gaintable=reset_gaintable_mock.return_value,
         solver="jones_substitution",
@@ -313,7 +313,7 @@ def test_should_apply_beam_to_model_vis_when_beam_is_not_none(
     )
 
     run_solver_mock.assert_called_once_with(
-        vis=upstream_output["corrected_vis"],
+        ms_xdt=upstream_output["corrected_vis"],
         modelvis=beam_model_vis,
         gaintable=reset_gaintable_mock.return_value,
         solver="jones_substitution",
@@ -786,7 +786,7 @@ def test_should_not_use_corrected_vis_in_run_solver_when_config_is_false(
     )
 
     run_solver_mock.assert_called_once_with(
-        vis=upstream_output["vis"],
+        ms_xdt=upstream_output["vis"],
         modelvis=new_model_vis_mock,
         gaintable=reset_gaintable_mock.return_value,
         solver="jones_substitution",

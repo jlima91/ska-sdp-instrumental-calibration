@@ -87,7 +87,7 @@ def bandpass_calibration_stage(
     initialtable = _upstream_output_.gaintable
     prefix = _upstream_output_.ms_prefix
 
-    vis = _upstream_output_[visibility_key]
+    ms_xdt = _upstream_output_[visibility_key]
     logger.info(f"Using {visibility_key} for calibration.")
 
     refant = run_solver_config.refant
@@ -102,11 +102,11 @@ def bandpass_calibration_stage(
         call_counter_suffix = f"_{call_count}"
 
     filtered_vis = VisibilityFilter.filter(
-        visibility_filters.model_dump(), vis
+        visibility_filters.model_dump(), ms_xdt
     )
 
     gaintable = run_solver(
-        vis=filtered_vis,
+        ms_xdt=filtered_vis,
         modelvis=modelvis,
         gaintable=initialtable,
         solver=solver,

@@ -68,13 +68,13 @@ def _wait_for_ps_write(ps_path, _written):
     logger.info("Exported visibilities to %s", ps_path)
 
 
-def _export(vis, path_prefix, node_name, export_format):
+def _export(ms_xdt, path_prefix, node_name, export_format):
     """
     Register the export of an MSv4 node in the requested formats.
 
     Parameters
     -----------
-        vis: xr.DataTree
+        ms_xdt: xr.DataTree
             MSv4 node to export.
         path_prefix: str
             Output path, without extension.
@@ -86,12 +86,12 @@ def _export(vis, path_prefix, node_name, export_format):
     if export_format in ("ps", "both"):
         ps_path = f"{path_prefix}.ps.zarr"
         delayed(_wait_for_ps_write)(
-            ps_path, export_msv4_to_ps(ps_path, vis, node_name)
+            ps_path, export_msv4_to_ps(ps_path, ms_xdt, node_name)
         )
 
     if export_format in ("ms", "both"):
         delayed(_export_visibility_to_ms)(
-            f"{path_prefix}.ms", [msv4_to_visibility(vis)]
+            f"{path_prefix}.ms", [msv4_to_visibility(ms_xdt)]
         )
 
 
@@ -152,7 +152,7 @@ def export_visibilities_stage(
         dict
             Upstream output with corrected vis and/or modelvis.
     """
-    vis = _upstream_output_["vis"]
+    ms_xdt = _upstream_output_["vis"]
     prefix = _upstream_output_.ms_prefix
 
     call_counter_suffix = ""
@@ -163,13 +163,13 @@ def export_visibilities_stage(
     if apply_gaintable_to_vis:
         vis_prefix = "corrected"
         gaintable = _upstream_output_["gaintable"]
-        vis = apply_gaintable_to_dataset(vis, gaintable, inverse=True)
-        _upstream_output_["corrected_vis"] = vis
+        ms_xdt = apply_gaintable_to_dataset(ms_xdt, gaintable, inverse=True)
+        _upstream_output_["corrected_vis"] = ms_xdt
 
     if data_to_export == "vis" or data_to_export == "all":
         name = f"{vis_prefix}{call_counter_suffix}"
         path_prefix = get_visibilities_path(_output_dir_, f"{prefix}/{name}")
-        _export(vis, path_prefix, f"{prefix}_{name}", export_format)
+        _export(ms_xdt, path_prefix, f"{prefix}_{name}", export_format)
 
     if data_to_export == "modelvis" or data_to_export == "all":
         modelvis = _upstream_output_["modelvis"]

@@ -57,7 +57,7 @@ def bandpass_initialisation_stage(
             Updated upstream_output with gaintable
     """
 
-    vis = _upstream_output_.vis
+    ms_xdt = _upstream_output_.vis
     modelvis = _upstream_output_.modelvis
     initialtable = _upstream_output_.gaintable
     prefix = _upstream_output_.ms_prefix
@@ -76,7 +76,7 @@ def bandpass_initialisation_stage(
         )
 
         gaintable = run_solver(
-            vis=vis,
+            ms_xdt=ms_xdt,
             modelvis=modelvis,
             gaintable=initialtable,
             solver=solver,

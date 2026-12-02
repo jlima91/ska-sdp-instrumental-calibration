@@ -100,7 +100,7 @@ def _run_solver_ufunc_with_broadcast_frequency(
 
 
 def _solver_inputs(
-    vis: xr.DataTree, modelvis: xr.DataTree
+    ms_xdt: xr.DataTree, modelvis: xr.DataTree
 ) -> tuple[xr.Dataset, np.ndarray, np.ndarray]:
     """
     Solver inputs of observed and model MSv4 nodes, with every baseline
@@ -117,12 +117,12 @@ def _solver_inputs(
 
     Parameters
     ----------
-    vis
+    ms_xdt
         MSv4 node with observed correlated data, flags and weights, holding
         a single data group.
     modelvis
         MSv4 node with model correlated data and flags, on the same
-        coordinates as ``vis``.
+        coordinates as ``ms_xdt``.
 
     Returns
     -------
@@ -135,13 +135,13 @@ def _solver_inputs(
         If there are reversed baselines and the polarizations are not
         XX XY YX YY or RR RL LR LL.
     """
-    vis_group = get_data_group(vis)
+    vis_group = get_data_group(ms_xdt)
     model_group = get_data_group(modelvis)
     inputs = xr.merge(
         [
-            get_correlated_data(vis).rename("vis"),
-            vis.ds[vis_group["flag"]].rename("flags"),
-            vis.ds[vis_group["weight"]].rename("weight"),
+            get_correlated_data(ms_xdt).rename("vis"),
+            ms_xdt.ds[vis_group["flag"]].rename("flags"),
+            ms_xdt.ds[vis_group["weight"]].rename("weight"),
             get_correlated_data(modelvis).rename("model_vis"),
             modelvis.ds[model_group["flag"]].rename("model_flags"),
         ],
@@ -149,7 +149,7 @@ def _solver_inputs(
         compat="override",
         combine_attrs="drop",
     )
-    antenna1, antenna2 = get_baseline_antenna_indices(vis)
+    antenna1, antenna2 = get_baseline_antenna_indices(ms_xdt)
 
     reversed_baselines = antenna1 > antenna2
     if reversed_baselines.any():
@@ -191,7 +191,7 @@ def _swap_baseline_antennas(
 
 
 def run_solver(
-    vis: xr.DataTree,
+    ms_xdt: xr.DataTree,
     modelvis: xr.DataTree,
     gaintable: GainCalibrationSetXds,
     solver: Solver,
@@ -203,17 +203,17 @@ def run_solver(
 
     Parameters
     ----------
-    vis
+    ms_xdt
         MSv4 node containing observed data, holding a single data group. If
         its backed by a dask array, then it can be chunked in time and
         frequency axis.
     modelvis
         MSv4 node containing model data, having similar shape, dtype and
-        chunksizes as ``vis``, e.g. from
+        chunksizes as ``ms_xdt``, e.g. from
         :func:`~.predict.predict_vis`.
     gaintable
         GainCalibrationSetXds containing initial solutions, created from
-        ``vis`` (same antennas, in ``antenna_xds`` order).
+        ``ms_xdt`` (same antennas, in ``antenna_xds`` order).
     solver
         An instance of solver, whose ``.solve()``
         method will be called, wrapped in :py:func:`xarray.apply_ufunc`
@@ -226,17 +226,17 @@ def run_solver(
     Raises
     ------
     ValueError
-        If the gaintable antennas differ from those of ``vis``.
+        If the gaintable antennas differ from those of ``ms_xdt``.
     """
     if not np.array_equal(
         gaintable.antenna_name.values,
-        vis["antenna_xds"].ds.antenna_name.values,
+        ms_xdt["antenna_xds"].ds.antenna_name.values,
     ):
         raise ValueError(
             "Gaintable antennas differ from the MSv4 antenna_xds antennas"
         )
 
-    inputs, antenna1, antenna2 = _solver_inputs(vis, modelvis)
+    inputs, antenna1, antenna2 = _solver_inputs(ms_xdt, modelvis)
 
     vis_chunks_per_solution = {"time": -1}
     gaintable = gaintable.rename(time="solution_time")

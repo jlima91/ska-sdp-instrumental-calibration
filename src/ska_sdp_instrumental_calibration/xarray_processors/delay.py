@@ -480,7 +480,7 @@ def _refant_baselines(
 
 
 def create_delaytable_from_vis(
-    vis: xr.DataTree,
+    ms_xdt: xr.DataTree,
     gaintable: GainCalibrationSetXds,
     refant: int,
     oversample: int,
@@ -496,11 +496,11 @@ def create_delaytable_from_vis(
 
     Parameters
     ----------
-    vis
+    ms_xdt
         MSv4 node holding a single data group. If backed by a dask array,
         can be chunked in time and frequency axis.
     gaintable
-        Gaintable containing solution intervals, created from ``vis``.
+        Gaintable containing solution intervals, created from ``ms_xdt``.
     refant
         Index of the reference antenna, in ``antenna_xds`` order.
     oversample
@@ -510,14 +510,14 @@ def create_delaytable_from_vis(
     -------
         Dataset of calculated delays
     """
-    baseline_index, conjugate, missing = _refant_baselines(vis, refant)
+    baseline_index, conjugate, missing = _refant_baselines(ms_xdt, refant)
     is_refant = np.arange(baseline_index.size) == refant
 
     def per_antenna(mask: np.ndarray) -> xr.DataArray:
         return xr.DataArray(mask, dims="antenna_name")
 
-    correlated_data = get_correlated_data(vis)
-    weight = vis.ds[get_data_group(vis)["weight"]]
+    correlated_data = get_correlated_data(ms_xdt)
+    weight = ms_xdt.ds[get_data_group(ms_xdt)["weight"]]
 
     gaintable = gaintable.rename(time="solution_time")
 

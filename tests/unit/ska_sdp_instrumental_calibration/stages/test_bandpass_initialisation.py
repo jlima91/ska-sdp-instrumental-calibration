@@ -72,7 +72,7 @@ def test_should_initialize_gains_for_bandpass(
         tol=tol,
     )
     run_solver_mock.assert_called_once_with(
-        vis=upstream_output.vis,
+        ms_xdt=upstream_output.vis,
         modelvis=upstream_output.modelvis,
         gaintable=initial_gaintable,
         solver="SOLVER",
