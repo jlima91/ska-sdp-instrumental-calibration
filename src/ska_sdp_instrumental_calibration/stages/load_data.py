@@ -5,7 +5,6 @@ from typing import Annotated, Literal, Optional, Union
 
 from pydantic import Field
 from ska_sdp_piper.piper import CLIArgument, ConfigurableStage
-from xradio.measurement_set import convert_msv2_to_processing_set
 
 from ..data_managers.chunking import (
     estimate_channels_per_chunk,
@@ -21,6 +20,7 @@ from ..data_managers.processing_set import (
     get_correlated_data,
     get_field_name,
     input_prefix,
+    open_msv2_selection,
     open_msv4_selection,
     read_msv2_selection_shape,
 )
@@ -34,7 +34,6 @@ logger = logging.getLogger(__name__)
 @Tags.BROADCASTER
 def load_data_stage(
     _upstream_output_,
-    _output_dir_,
     input_ms: Annotated[list[str], CLIArgument],
     field_id: Annotated[
         int,
@@ -85,7 +84,7 @@ def load_data_stage(
         Union[int, Literal["auto"]],
         Field(
             description="""Number of frequency channels per chunk, used
-            across the pipeline and when converting MSv2 inputs. If "auto",
+            across the pipeline and when reading MSv2 inputs. If "auto",
             it is estimated from the visibility size and the threads and
             memory of the dask cluster."""
         ),
@@ -95,12 +94,10 @@ def load_data_stage(
     Load visibilities as MSv4 datasets, one per input.
 
     The inputs are either MSv2 measurement sets or xradio
-    Processing Sets. Each MSv2 is converted to a Processing Set in the
-    'processing_sets' sub-directory of the output directory, overwriting
-    any previous conversion, keeping only the selected FIELD_ID and
-    DATA_DESC_ID, and written with the chunks used across the pipeline.
-    Processing Sets are read in place, selecting a field and spectral
-    window by name.
+    Processing Sets, both read lazily in place. Each MSv2 is read as MSv4
+    with xarray-ms, selecting a FIELD_ID and DATA_DESC_ID, with the chunks
+    used across the pipeline. Processing Sets are read with xradio,
+    selecting a field and spectral window by name.
 
     Each input yields one UpstreamOutput, holding a single field, spectral
     window and data group.
@@ -109,8 +106,6 @@ def load_data_stage(
     ----------
     _upstream_output_: dict
         Output from the upstream stage
-    _output_dir_: str
-        Piper builtin. Stores the output directory path.
     input_ms: CLIArgument
         Input MSv2 measurement sets or Processing Sets.
     field_id: int
@@ -151,7 +146,6 @@ def load_data_stage(
 
     return [
         _load_data(
-            _output_dir_,
             input_path,
             input_type,
             field_id,
@@ -167,7 +161,6 @@ def load_data_stage(
 
 
 def _load_data(
-    _output_dir_: str,
     input_path: str,
     input_type: InputType,
     field_id: int,
@@ -179,7 +172,7 @@ def _load_data(
     nchannels_per_chunk: Union[int, Literal["auto"]],
 ) -> UpstreamOutput:
     """
-    Load one input as an MSv4 node, converting it first if it is an MSv2.
+    Load one input as an MSv4 node.
     """
     _upstream_output_ = UpstreamOutput()
     prefix = input_prefix(input_path)
@@ -189,38 +182,22 @@ def _load_data(
             nchannels_per_chunk = _estimate_nchannels_per_chunk(
                 read_msv2_selection_shape(input_path, field_id, ddi_id)
             )
-        ps_path = os.path.join(
-            _output_dir_, "processing_sets", f"{prefix}.ps.zarr"
-        )
-        logger.info(
-            "Converting %s (FIELD_ID %d, DATA_DESC_ID %d) to %s",
+        ms_xdt = open_msv2_selection(
             input_path,
             field_id,
             ddi_id,
-            ps_path,
+            nchannels_per_chunk,
+            scan_intents=scan_intents,
+            data_group=data_group,
         )
-        convert_msv2_to_processing_set(
-            in_file=input_path,
-            out_file=ps_path,
-            partition_scheme=["FIELD_ID"],
-            partition_filter=lambda partition: (
-                field_id in partition["FIELD_ID"]
-                and ddi_id in partition["DATA_DESC_ID"]
-            ),
-            main_chunksize={"frequency": nchannels_per_chunk},
-            persistence_mode="w",
-        )
-        field_name = spw_name = None
     else:
-        ps_path = input_path
-
-    ms_xdt = open_msv4_selection(
-        ps_path,
-        field_name=field_name,
-        spw_name=spw_name,
-        scan_intents=scan_intents,
-        data_group=data_group,
-    )
+        ms_xdt = open_msv4_selection(
+            input_path,
+            field_name=field_name,
+            spw_name=spw_name,
+            scan_intents=scan_intents,
+            data_group=data_group,
+        )
 
     if nchannels_per_chunk == "auto":
         nchannels_per_chunk = _estimate_nchannels_per_chunk(

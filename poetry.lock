@@ -5406,6 +5406,18 @@ files = [
 cffi = {version = "*", markers = "implementation_name == \"pypy\""}
 
 [[package]]
+name = "rarg-python-patterns"
+version = "0.0.5"
+description = "A collection of reusable Python patterns (starting with a Multiton with TTL-based cache expiry)"
+optional = false
+python-versions = ">=3.11"
+groups = ["main"]
+files = [
+    {file = "rarg_python_patterns-0.0.5-py3-none-any.whl", hash = "sha256:1f892845f2f26afa0b6309dd766965ac17764bef486407ada974fba468c0cb0a"},
+    {file = "rarg_python_patterns-0.0.5.tar.gz", hash = "sha256:3b488b547969a8527cfe1b740759ed3cf1c2aa3c9a716f8526360f3914b0fc94"},
+]
+
+[[package]]
 name = "referencing"
 version = "0.37.0"
 description = "JSON Referencing + Python"
@@ -7057,6 +7069,24 @@ types = ["pandas-stubs", "scipy-stubs", "types-PyYAML", "types-Pygments", "types
 viz = ["cartopy (>=0.24)", "matplotlib (>=3.10)", "nc-time-axis", "seaborn"]
 
 [[package]]
+name = "xarray-ms"
+version = "0.5.15"
+description = "xarray MSv4 views over MSv2 Measurement Sets"
+optional = false
+python-versions = ">=3.11"
+groups = ["main"]
+files = [
+    {file = "xarray_ms-0.5.15-py3-none-any.whl", hash = "sha256:a5534cdef5906babfe369c08d8eda824b0b11f0b722fd851b2ba32139439453c"},
+    {file = "xarray_ms-0.5.15.tar.gz", hash = "sha256:38077527f688dfe12b070511100e51dee2dc6c0aa95adbe9127a66b7bb94f126"},
+]
+
+[package.dependencies]
+arcae = ">=0.5.8,<0.6.0"
+rarg-python-patterns = ">=0.0.5"
+typing-extensions = ">=4.12.2"
+xarray = ">=2025.0"
+
+[[package]]
 name = "xlrd"
 version = "2.0.2"
 description = "Library for developers to extract data from Microsoft Excel (tm) .xls spreadsheet files"
@@ -7385,4 +7415,4 @@ ska-sdp-func = ["ska-sdp-func"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<3.14"
-content-hash = "13cfe78232a178bd82ed7790a721cc08d83452a3349042ea041cdd132762a306"
+content-hash = "554b0bb0de471bc43b4055f67de5c7429f759060fdea72fdcdd8646ebc12ea43"

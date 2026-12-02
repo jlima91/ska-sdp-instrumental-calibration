@@ -45,6 +45,7 @@ ska-sdp-datamodels = ">=3.1"
 ska-sdp-func-python = ">=2"
 ska-sdp-func = { version = ">=1.2", optional = true }
 ska-sdp-dataproduct-metadata = { version = ">=1.0", optional = true }
+xarray-ms = "^0.5.8"
 
 [tool.poetry.extras]
 dp3 = ["dp3"]
