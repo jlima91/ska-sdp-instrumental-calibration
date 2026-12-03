@@ -24,17 +24,16 @@ def flag_gain_stage(
     ],
     soltype: Annotated[
         Literal["phase", "amplitude", "amp-phase", "real-imag"],
-        Field(
-            description=(
-                "Solution type. There is a potential edge case "
-                "where cyclic phases my get flagged as outliers. "
-                "eg -180 and 180"
-            )
-        ),
+        Field(description="Solution type."),
     ] = "amplitude",
     order: Annotated[
         int,
-        Field(description="Order of the function fitted during detrending."),
+        Field(
+            description=(
+                "Order of the complex polynomial envelope of the phasor "
+                "model fitted during detrending."
+            )
+        ),
     ] = 3,
     apply_flag: Annotated[
         bool,
@@ -51,15 +50,16 @@ def flag_gain_stage(
     n_sigma: Annotated[
         float,
         Field(
-            description="""Flag values greated than n_simga * sigma_hat.
-            Where sigma_hat is 1.4826 * MeanAbsoluteDeviation."""
+            description="""Flag values greater than n_sigma * sigma_hat.
+            Where sigma_hat is 1.4826 * MedianAbsoluteDeviation."""
         ),
     ] = 12.0,
     n_sigma_rolling: Annotated[
         float,
         Field(
             description="""Do a running rms and then flag those regions
-            that have a rms higher than n_sigma_rolling*MAD(rmses)."""
+            that have a rms higher than
+            n_sigma_rolling * 1.4826 * median(rmses). Disabled when 0."""
         ),
     ] = 0.0,
     window_size: Annotated[
@@ -69,7 +69,10 @@ def flag_gain_stage(
     normalize_gains: Annotated[
         bool,
         Field(
-            description="Normailize the amplitude and phase before flagging."
+            description=(
+                "Normalize the amplitudes in the curve fit plot. "
+                "Does not affect flagging."
+            )
         ),
     ] = False,
     export_gaintable: Annotated[
@@ -91,12 +94,9 @@ def flag_gain_stage(
         soltype: str
             Solution type to flag.
             Can be "real-imag", "phase", "amplitude" or "amp-phase".
-            There is a potential edge case
-            where cyclic phases my get flagged as outliers. eg -180 and 180
         order : int
-            Order of the function fitted during detrending.
-            If mode=smooth these are the window of the running
-            median (0=all axis).
+            Order of the complex polynomial envelope of the phasor
+            model fitted during detrending.
         apply_flag: bool
             Weights are applied to the gains.
         skip_cross_pol: bool
@@ -104,17 +104,18 @@ def flag_gain_stage(
         max_ncycles: int, optional
             Max number of independent flagging cycles, by default 5.
         n_sigma: float, optional
-            Flag values greated than n_simga * sigma_hat.
-            Where sigma_hat is 1.4826 * MeanAbsoluteDeviation
-            Defaulted to 10
+            Flag values greater than n_sigma * sigma_hat.
+            Where sigma_hat is 1.4826 * MedianAbsoluteDeviation
+            Defaulted to 12
         n_sigma_rolling: float, optional
             Do a running rms and then flag those regions that have a rms
-            higher than n_sigma_rolling*MAD(rmses).
-            Defaulted to 5
+            higher than n_sigma_rolling * 1.4826 * median(rmses).
+            Defaulted to 0 (disabled)
         window_size: int, optional
             Window size for the running rms, by default 11.
         normalize_gains: bool
-            Normailize the amplitude and phase before flagging.
+            Normalize the amplitudes in the curve fit plot.
+            Does not affect flagging.
         export_gaintable: bool
             Export intermediate gain solution.
 
@@ -139,7 +140,6 @@ def flag_gain_stage(
         n_sigma,
         n_sigma_rolling,
         window_size,
-        normalize_gains,
         skip_cross_pol,
         apply_flag,
     )

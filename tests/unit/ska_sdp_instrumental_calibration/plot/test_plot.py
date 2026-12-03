@@ -148,8 +148,15 @@ def test_plot_curve_fit_amp_phase_normalized(
     absolute_mock.assert_called_once_with(antenna_gain)
     angle_mock.assert_called_once_with(antenna_gain, deg=True)
 
+    # The data is normalized, and the fit is scaled by the data's norm
     normalize_data_mock.assert_has_calls(
-        [call(amp_data_mock.__getitem__.return_value.values)]
+        [
+            call(amp_data_mock.__getitem__.return_value.values),
+            call(
+                ANY,
+                reference=amp_data_mock.__getitem__.return_value.values,
+            ),
+        ]
     )
     bottom_ax_mock.scatter.assert_has_calls(
         [

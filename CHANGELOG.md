@@ -3,6 +3,17 @@
 ## main
 
 1. `clean-with-gains` also accepts `--help`, like the other utility tools.
+2. Fix the `flag_gain` stage:
+    - A fully flagged antenna no longer crashes the stage.
+    - `soltype: real-imag` no longer fails with "assignment destination is read-only". It now uses the same phasor fit as the other soltypes instead of a 3-channel running median, which flagged most channels of clean gains with a delay.
+    - NaN or infinite gains are flagged instead of crashing the fit.
+    - Negative delays are fitted correctly; the initial guess used to drop their sign.
+    - Phase residuals are wrapped, so phases either side of ±180° are no longer flagged as outliers.
+    - The phasor model is fitted on a centred, scaled frequency axis, so the fit no longer runs out of function evaluations.
+    - The rolling RMS ignores flagged channels instead of blanking out their neighbours.
+    - The flagging statistics count flags in every polarization, not only XX.
+    - With `normalize_gains`, the curve fit plot scales the fit like the data.
+3. `normalize_gains` in `flag_gain` only affects the curve fit plot, and is removed from `flag_on_gains`.
 
 ## 2.0.0
 

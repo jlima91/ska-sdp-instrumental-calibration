@@ -110,7 +110,6 @@ def test_should_perform_flagging_on_gains(
         n_sigma,
         n_sigma_rolling,
         window_size,
-        normalize_gains,
         skip_cross_pol,
         apply_flag,
     )

@@ -157,7 +157,7 @@ def plot_curve_fit(
     normalize_func = (
         normalize_data
         if (normalize_gains and soltype != "real-imag")
-        else lambda x: x
+        else lambda x, reference=None: x
     )
 
     if soltype == "real-imag":
@@ -265,9 +265,10 @@ def plot_curve_fit(
                         label=pol,
                         **scatter_kwargs,
                     )
+                    y1_values = y1_data[:, pol_idx].values
                     bottom_ax.scatter(
                         channel,
-                        normalize_func(y1_data[:, pol_idx].values),
+                        normalize_func(y1_values),
                         color=pol_colors[pol],
                         label=pol,
                         **scatter_kwargs,
@@ -279,9 +280,13 @@ def plot_curve_fit(
                         label=pol,
                         **plot_kwargs,
                     )
+                    # Scale the fit by the data's norm, so both share
+                    # the same axis when normalized
                     bottom_ax.plot(
                         channel,
-                        y1_fit_data[:, pol_idx],
+                        normalize_func(
+                            y1_fit_data[:, pol_idx], reference=y1_values
+                        ),
                         color=pol_colors[pol],
                         label=pol,
                         **plot_kwargs,

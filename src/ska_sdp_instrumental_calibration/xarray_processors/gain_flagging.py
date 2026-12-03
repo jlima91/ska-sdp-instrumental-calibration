@@ -4,7 +4,6 @@ import warnings
 import numpy as np
 import xarray as xr
 from numpy.exceptions import ComplexWarning
-from scipy.ndimage import generic_filter
 from scipy.optimize import curve_fit
 
 from ..data_managers.schema.calibration_set import GainCalibrationSetXds
@@ -15,6 +14,14 @@ from ._utils import with_chunks
 
 logger = logging.getLogger()
 
+# Scale factor converting a median absolute deviation into an estimate of
+# the standard deviation of normally distributed data.
+MAD_TO_SIGMA = 1.4826
+
+# NaN in both real and imaginary parts. np.nan cast to complex is nan+0j,
+# whose imaginary part would look like a valid value of 0.
+NAN_COMPLEX = complex(np.nan, np.nan)
+
 
 def log_flaging_statistics(
     weights: xr.DataArray, initial_weights: xr.DataArray
@@ -22,20 +29,24 @@ def log_flaging_statistics(
     """
     Calculate and log the percentage of flagged data.
 
+    A (time, frequency) sample of an antenna counts as newly flagged when
+    the weight of any of its polarizations changed.
+
     Parameters
     ----------
     weights
         A dask-backed dataarray holding new weight values post flagging
-        Dims: (time, antenna, frequency, polarization)
+        Dims: (time, antenna_name, frequency, polarization)
     initial_weights
         A dask-backed dataarray holding original weights pre flagging
-        Dims: (time, antenna, frequency, polarization)
+        Dims: (time, antenna_name, frequency, polarization)
     """
-    current_flagged = (weights[:, :, :, 0] != initial_weights[:, :, :, 0]).sum(
-        dim=["time", "frequency"]
-    )
+    newly_flagged = (weights != initial_weights).any(dim="polarization")
+    current_flagged = newly_flagged.sum(dim=["time", "frequency"])
 
-    total_elements = weights[:, 0, :, 0].size
+    total_elements = (
+        newly_flagged.sizes["time"] * newly_flagged.sizes["frequency"]
+    )
     antna_percent_flagged = (current_flagged / total_elements) * 100
 
     @delayed
@@ -54,67 +65,43 @@ def log_flaging_statistics(
     return log_stats(antna_percent_flagged)
 
 
-class SmoothingFit:
-    def __init__(self, order, component):
-        """
-        Performs Smooth fit on the gains.
+def _is_usable_sigma(sigma) -> bool:
+    """
+    Whether a noise estimate can be used as a flagging threshold.
 
-        Parameters
-        ----------
-            order: int
-                Order/size of the fitter.
-            component: dict
-                soltype function.
-        """
-        self.order = order
-        self.component = component
-
-    def fit(self, gains, flags):
-        """
-        Fits a smooth curve on the gains.
-
-        Parameters
-        ----------
-            gains: Array
-                Gains.
-            flags: Array
-                Flags for the gains.
-        Returns
-        -------
-            Dict of fits.
-        """
-        fits = {}
-        components = self.component(gains)
-
-        for name, arr in components.items():
-            vals = np.copy(arr)
-            np.putmask(vals, flags, np.nan)
-
-            fits[name] = generic_filter(
-                vals,
-                np.nanmedian,
-                size=self.order,
-                mode="constant",
-                cval=np.nan,
-            )
-
-        return fits
+    A zero or non-finite sigma means the noise could not be estimated
+    (e.g. constant data), and thresholding on it would flag arbitrary points.
+    """
+    return bool(np.isfinite(sigma) and sigma > 0)
 
 
 class PhasorPolyFit:
     def __init__(self, order, freq):
         """
-        Performs poly fit on the gains.
+        Fits a phasor with a complex polynomial envelope to the gains.
 
         Parameters
         ----------
             order: int
-                Order/size of the fitter.
+                Order of the polynomial envelope.
             freq: Array
-                Frequency.
+                Frequency axis (Hz).
         """
         self.order = order
         self.freq = freq
+
+        # The model is fitted on a centred and scaled axis, t in [-1, 1].
+        # Raw frequencies (~1e8 Hz) raised to the polynomial order make
+        # the least-squares problem so ill-conditioned that the fit can
+        # run out of function evaluations. Centring also decorrelates
+        # the delay from the constant phase.
+        self._centre = (np.max(freq) + np.min(freq)) / 2
+        half_span = (np.max(freq) - np.min(freq)) / 2
+        self._scale = half_span if half_span > 0 else 1.0
+
+    def _to_fit_axis(self, x):
+        """Map frequencies onto the centred, scaled fitting axis."""
+        return (x - self._centre) / self._scale
 
     def fit(self, gains, flags, freq_guess):
         """
@@ -123,19 +110,23 @@ class PhasorPolyFit:
         Parameters
         ----------
             gains: Array
-                Gains.
+                Complex gains. Values at flagged channels are ignored.
             flags: Array
                 Flags for the gains.
-            freq_guess: float
-                Initial frequency to begin.
+            freq_guess: float or None
+                Initial guess for the phasor frequency, in cycles per
+                unit of the frequency axis (i.e. the delay, in seconds,
+                for a frequency axis in Hz). Estimated from an FFT of the
+                gains if None.
 
         Returns
         -------
-            Fitted model.
+            Tuple of the fitted model, evaluated at every channel, and
+            the initial phasor frequency guess that was used.
         """
         mask = ~flags
         if mask.sum() < self.order + 2:
-            return np.full_like(gains, np.nan, dtype=complex), freq_guess
+            return np.full_like(gains, NAN_COMPLEX, dtype=complex), freq_guess
 
         x = self.freq[mask]
         y = gains[mask]
@@ -144,10 +135,16 @@ class PhasorPolyFit:
             dx = np.median(np.diff(x))
             fft_freqs = np.fft.fftfreq(len(x), dx)
             fft_power = np.abs(np.fft.fft(y - y.mean()))
-            freq_guess = np.abs(fft_freqs[fft_power.argmax()])
+            # Keep the sign: the model uses exp(+i 2 pi f x), which peaks
+            # at +f in np.fft.fft, so a negative delay needs a negative f.
+            freq_guess = fft_freqs[fft_power.argmax()]
 
-        env_mean = np.mean(y * np.exp(-1j * 2 * np.pi * freq_guess * x))
-        p0 = [freq_guess, env_mean.real, env_mean.imag]
+        # Same phasor, in cycles per unit of the fitting axis
+        t = self._to_fit_axis(x)
+        t_freq_guess = freq_guess * self._scale
+
+        env_mean = np.mean(y * np.exp(-1j * 2 * np.pi * t_freq_guess * t))
+        p0 = [t_freq_guess, env_mean.real, env_mean.imag]
 
         for _ in range(self.order):
             p0.extend([0.0, 0.0])
@@ -157,17 +154,19 @@ class PhasorPolyFit:
         try:
             params, _ = curve_fit(
                 self.real_wrapper,
-                x,
+                t,
                 y_real,
                 p0=p0,
                 maxfev=10000,
             )
-            model = self.phasor_envelope_model(self.freq, *params)
+            model = self.phasor_envelope_model(
+                self._to_fit_axis(self.freq), *params
+            )
             return model, freq_guess
 
         except RuntimeError:
             logger.warning("Phasor fit failed, returning NaNs")
-            return np.full_like(gains, np.nan, dtype=complex), freq_guess
+            return np.full_like(gains, NAN_COMPLEX, dtype=complex), freq_guess
 
     def phasor_envelope_model(self, x_arr, freq, *params):
         """
@@ -176,11 +175,12 @@ class PhasorPolyFit:
         Parameters
         ----------
             x_arr: Array
-                gains
-            freq: Array
-                Frequency
+                Axis to evaluate the model on.
+            freq: float
+                Phasor frequency, in cycles per unit of x_arr.
             *params: (tuple[float])
-                Polynomial coefficients.
+                Real and imaginary parts of the polynomial coefficients,
+                interleaved, lowest order first.
         Returns
         -------
             Phasor model array.
@@ -201,7 +201,7 @@ class PhasorPolyFit:
         Parameters
         ----------
             x_arr: Array
-                gains
+                Axis to evaluate the model on.
             *params: (tuple[float])
                 Fitting parameters.
         Returns
@@ -215,13 +215,13 @@ class PhasorPolyFit:
 class MADFlagger:
     def __init__(self, n_sigma):
         """
-        Performs RMS flagging.
+        Flags outliers using the Median Absolute Deviation (MAD).
 
         Parameters
         ----------
             n_sigma: float
-                Flag values greated than n_simga * sigma_hat.
-                Where sigma_hat is 1.4826 * MeanAbsoluteDeviation
+                Flag values greater than n_sigma * sigma_hat.
+                Where sigma_hat is 1.4826 * MedianAbsoluteDeviation
         """
         self.n_sigma = n_sigma
 
@@ -233,51 +233,69 @@ class MADFlagger:
         ----------
             arr : ndarray
                 Input array containing the data to be flagged.
+                Not modified.
             flags : ndarray
                 Boolean mask indicating which elements are flagged.
 
         Returns
         -------
             ndarray
-                Boolean mask where True indicates an outlier based on n_sigma.
+                Boolean mask where True indicates a new outlier based on
+                n_sigma. Already flagged elements are never returned.
         """
         valid = ~flags
-        arr[flags] = np.nan
+        no_flags = np.zeros_like(flags, dtype=bool)
         if not np.any(valid):
-            return np.zeros_like(flags, dtype=bool)
+            return no_flags
 
         med = np.nanmedian(arr[valid])
-        sigma = 1.4826 * np.nanmedian(np.abs(arr[valid] - med))
-        return np.abs(arr - med) > (self.n_sigma * sigma)
+        sigma = MAD_TO_SIGMA * np.nanmedian(np.abs(arr[valid] - med))
+        if not _is_usable_sigma(sigma):
+            return no_flags
+
+        return valid & (np.abs(arr - med) > (self.n_sigma * sigma))
 
     def flag(self, arr, flags):
         """
-        Does flagging using rms.
+        Flag outliers of detrended data (residuals, assumed zero-centred).
 
         Parameters
         ----------
             arr: Array
-                Diff of fit and gains.
+                Diff of fit and gains. Not modified.
             flags: Array
                 Boolean mask indicating which elements are flagged.
 
         Returns
         -------
-            Array of flags
+            Tuple of the new flags (already flagged elements are never
+            returned) and the estimated sigma.
         """
         valid = ~flags
-        arr[flags] = np.nan
+        no_flags = np.zeros_like(flags, dtype=bool)
         if not np.any(valid):
-            return np.zeros_like(flags, dtype=bool), np.nan
+            return no_flags, np.nan
 
-        sigma = 1.4826 * np.nanmedian(np.abs(arr[valid]))
-        flags = np.abs(arr) > (self.n_sigma * sigma)
+        sigma = MAD_TO_SIGMA * np.nanmedian(np.abs(arr[valid]))
+        if not _is_usable_sigma(sigma):
+            return no_flags, sigma
 
-        return flags, sigma
+        return valid & (np.abs(arr) > (self.n_sigma * sigma)), sigma
 
 
 class RollingRMSFlagger:
     def __init__(self, n_sigma, window):
+        """
+        Flags regions of high rolling RMS.
+
+        Parameters
+        ----------
+            n_sigma: float
+                Flag channels whose rolling RMS is greater than
+                n_sigma * 1.4826 * median(rolling RMS).
+            window: int
+                Odd window size of the rolling RMS.
+        """
         if window % 2 != 1:
             raise ValueError("window_size must be odd")
         self.n_sigma = n_sigma
@@ -287,6 +305,10 @@ class RollingRMSFlagger:
         """
         Calculate the rolling Root Mean Square (RMS) of the input data.
 
+        NaN values are ignored: each window averages over its finite
+        samples only, so a flagged channel does not blank out its
+        neighbours.
+
         Parameters
         ----------
             data : ndarray
@@ -295,36 +317,25 @@ class RollingRMSFlagger:
         Returns
         -------
             The rolling RMS values, padded to match the original data length.
+            NaN where a window holds no finite sample.
         """
-        pad = np.pad(data, self.window // 2, mode="reflect")
-        return np.sqrt(
-            np.convolve(pad**2, np.ones(self.window), "valid") / self.window
+        half = self.window // 2
+        kernel = np.ones(self.window)
+        finite = np.isfinite(data)
+
+        sum_sq = np.convolve(
+            np.pad(np.where(finite, data, 0.0) ** 2, half, mode="reflect"),
+            kernel,
+            "valid",
+        )
+        count = np.convolve(
+            np.pad(finite.astype(float), half, mode="reflect"),
+            kernel,
+            "valid",
         )
 
-    def pre_flag(self, arr, flags):
-        """
-        Flag outliers based on the rolling RMS and MAD-derived threshold.
-
-        Parameters
-        ----------
-            arr : ndarray
-                Input array to be analyzed.
-            flags : ndarray
-                Boolean mask indicating which elements are flagged.
-
-        Returns
-        -------
-            Boolean mask identifying elements exceeding the n_sigma threshold.
-        """
-        valid = ~flags
-        arr[flags] = np.nan
-
-        rms = self._rms(arr)
-
-        med = np.nanmedian(rms[valid])
-        sigma = 1.4826 * np.nanmedian(np.abs(rms[valid] - med))
-
-        return np.abs(rms - med) > (self.n_sigma * sigma)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.where(count > 0, np.sqrt(sum_sq / count), np.nan)
 
     def flag(self, arr, flags):
         """
@@ -332,33 +343,30 @@ class RollingRMSFlagger:
 
         Parameters
         ----------
-            deterend: Array
-                Diff of fit and gains.
+            arr: Array
+                Diff of fit and gains. Not modified.
             flags : ndarray
                 Boolean mask indicating which elements are flagged.
         Returns
         -------
-            Array of flags
+            Tuple of the new flags (already flagged elements are never
+            returned) and the estimated sigma.
         """
         valid = ~flags
-        arr[flags] = np.nan
+        no_flags = np.zeros_like(flags, dtype=bool)
+        if not np.any(valid):
+            return no_flags, np.nan
 
-        rms = self._rms(arr)
+        rms = self._rms(np.where(flags, np.nan, arr))
 
-        sigma = 1.4826 * np.nanmedian(np.abs(rms[valid]))
-        flags = np.abs(rms) > (self.n_sigma * sigma)
+        sigma = MAD_TO_SIGMA * np.nanmedian(rms[valid])
+        if not _is_usable_sigma(sigma):
+            return no_flags, sigma
 
-        return flags, sigma
+        return valid & (rms > (self.n_sigma * sigma)), sigma
 
 
 class GainFlagger:
-    MODE = {
-        "amplitude": "poly",
-        "phase": "poly",
-        "amp-phase": "poly",
-        "real-imag": "smooth",
-    }
-
     SOLTYPE = {
         "amplitude": lambda a: {"amp_fit": np.abs(a)},
         "phase": lambda a: {"phase_fit": np.angle(a)},
@@ -371,6 +379,9 @@ class GainFlagger:
             "imag_fit": a.imag,
         },
     }
+
+    # Components that are angles, whose residuals must be wrapped
+    ANGULAR_COMPONENTS = {"phase_fit"}
 
     def __init__(
         self,
@@ -388,45 +399,62 @@ class GainFlagger:
         Parameters
         ----------
         soltype
-            Solution type to flag. Can be "phase", "amplitude"
-            or "both".
+            Solution type to flag. Can be "amplitude", "phase",
+            "amp-phase" or "real-imag".
         order
-            Order of the function fitted during detrending.
-            If mode=smooth these are the window of the running
-            median (0=all axis).
+            Order of the complex polynomial envelope of the phasor
+            model fitted during detrending.
         max_ncycles
             Max number of independent flagging cycles, by default 5.
         n_sigma
-            Flag values greated than n_simga * sigma_hat.
-            Where sigma_hat is 1.4826 * MeanAbsoluteDeviation
+            Flag values greater than n_sigma * sigma_hat.
+            Where sigma_hat is 1.4826 * MedianAbsoluteDeviation
         n_sigma_rolling
             Do a running rms and then flag those regions that have a rms
-            higher than n_sigma_rolling*MAD(rmses).
+            higher than n_sigma_rolling * 1.4826 * median(rmses).
+            Disabled when 0.
         window_size
             Window size for the running rms, by default 11.
         freq
             Frequency axis.
         """
 
+        if n_sigma <= 0:
+            raise ValueError("n_sigma must be greater than zero")
+
+        if order < 0:
+            raise ValueError("order must be zero or greater")
+
         self.freq = freq
-        self.mode = self.MODE[soltype]
         self.order = order
         self.max_ncycles = max_ncycles
         self.soltype_name = soltype
         self.soltype = self.SOLTYPE[soltype]
-
-        self.flaggers = []
-
-        if n_sigma <= 0:
-            raise ValueError("n_sigma must be greater than zero")
+        self.fitter = PhasorPolyFit(order, freq)
 
         self.preflagger = MADFlagger(n_sigma)
-        self.flaggers.append(MADFlagger(n_sigma))
+        self.flaggers = [MADFlagger(n_sigma)]
 
         if n_sigma_rolling:
             self.flaggers.append(
                 RollingRMSFlagger(n_sigma_rolling, window_size)
             )
+
+    def _residuals(self, data_components, fit_components):
+        """
+        Residuals of the data components about the fitted components.
+
+        Angular residuals are wrapped to [-pi, pi], so that a channel and
+        its fit on either side of the +/-pi boundary are not seen as
+        2 pi apart.
+        """
+        residuals = {}
+        for key, fit in fit_components.items():
+            diff = data_components[key] - fit
+            if key in self.ANGULAR_COMPONENTS:
+                diff = np.angle(np.exp(1j * diff))
+            residuals[key] = diff
+        return residuals
 
     def flag_dimension(
         self,
@@ -443,7 +471,7 @@ class GainFlagger:
         Parameters
         ----------
         gains
-            Gain solutions. Shape: (freq,)
+            Gain solutions. Shape: (freq,). Not modified.
         weights
             Weight of gains. Shape: (freq,)
         antenna_name
@@ -455,19 +483,21 @@ class GainFlagger:
 
         Returns
         -------
-            A tuple of updated weights, and final fits of soltype.
+            A tuple of the flags, and final fits of soltype.
         """
-        flags = np.zeros_like(weights, dtype=bool)
-        flags[weights == 0] = True
+        # Zero weights and non-finite values can't be fitted: flag them
+        flags = (weights == 0) | ~np.isfinite(weights) | ~np.isfinite(gains)
 
         freq_guess = None
-        last_fit_components = np.full_like(gains, np.nan, dtype=complex)
+        # Placeholder (all NaN) fits, returned if no fit is ever made
+        last_fit_components = self.soltype(
+            np.full_like(gains, NAN_COMPLEX, dtype=complex)
+        )
 
         data_components = self.soltype(gains)
 
         for arr in data_components.values():
-            temp_flags = self.preflagger.pre_flag(arr, flags)
-            flags |= temp_flags
+            flags |= self.preflagger.pre_flag(arr, flags)
 
         for cycle in range(self.max_ncycles):
 
@@ -477,30 +507,13 @@ class GainFlagger:
 
             cycle_flags = np.zeros_like(flags, dtype=bool)
             cycle_sigma = None
-            components = {}
 
-            if self.mode == "poly":
-                fitter = PhasorPolyFit(self.order, self.freq)
-                fit, freq_guess = fitter.fit(gains, flags, freq_guess)
+            fit, freq_guess = self.fitter.fit(gains, flags, freq_guess)
+            fit_components = self.soltype(fit)
+            residuals = self._residuals(data_components, fit_components)
+            last_fit_components = fit_components
 
-                data_components = self.soltype(gains)
-                fit_components = self.soltype(fit)
-                components = {
-                    key: data_components[key] - fit_components[key]
-                    for key in fit_components
-                }
-
-                last_fit_components = fit_components
-
-            elif self.mode == "smooth":
-                fitter = SmoothingFit(self.order, self.soltype)
-                fits = fitter.fit(gains, flags)
-
-                data_components = self.soltype(gains)
-                components = {k: data_components[k] - fits[k] for k in fits}
-                last_fit_components = fits
-
-            for arr in components.values():
+            for arr in residuals.values():
                 for flagger in self.flaggers:
                     temp_flags, sigma = flagger.flag(arr, flags)
                     cycle_flags |= temp_flags
@@ -509,28 +522,25 @@ class GainFlagger:
 
             flags |= cycle_flags
 
-            total_flagged = np.count_nonzero(flags)
+            percent_flagged = 100.0 * np.count_nonzero(flags) / flags.size
 
             if not np.any(cycle_flags):
                 logger.info(
                     "Converged at cycle %d: antenna=%s receptors=[%s,%s] "
-                    "MAD=%.5f flagged=%d soltype=%s mode=%s",
+                    "MAD=%.5f flagged=%.2f%% soltype=%s",
                     cycle + 1,
                     antenna_name,
                     receptor1_name,
                     receptor2_name,
                     cycle_sigma if cycle_sigma is not None else float("nan"),
-                    total_flagged,
+                    percent_flagged,
                     self.soltype_name,
-                    self.mode,
                 )
                 break
 
-            percent_flagged = 100.0 * np.count_nonzero(flags) / flags.size
-
             logger.info(
                 "Gain flagging cycle %d: antenna=%s receptors=[%s,%s] "
-                "MAD=%.5f flagged=%.2f%% soltype=%s mode=%s",
+                "MAD=%.5f flagged=%.2f%% soltype=%s",
                 cycle + 1,
                 antenna_name,
                 receptor1_name,
@@ -538,7 +548,6 @@ class GainFlagger:
                 cycle_sigma if cycle_sigma is not None else float("nan"),
                 percent_flagged,
                 self.soltype_name,
-                self.mode,
             )
 
         return flags, last_fit_components
@@ -615,7 +624,6 @@ def flag_on_gains(
     n_sigma: float,
     n_sigma_rolling: float,
     window_size: int,
-    normalize_gains: bool,
     skip_cross_pol: bool,
     apply_flag: bool,
 ) -> tuple[GainCalibrationSetXds, dict[str, xr.DataArray]]:
@@ -631,21 +639,19 @@ def flag_on_gains(
             Solution type to flag.
             Can be "real-imag", "phase", "amplitude" or "amp-phase".
         order : int
-            Order of the function fitted during detrending.
-            If mode=smooth these are the window of the running
-            median (0=all axis).
+            Order of the complex polynomial envelope of the phasor
+            model fitted during detrending.
         max_ncycles: int
             Max number of independent flagging cycles, by default 5.
         n_sigma: float
-            Flag values greated than n_simga * sigma_hat.
-            Where sigma_hat is 1.4826 * MeanAbsoluteDeviation
+            Flag values greater than n_sigma * sigma_hat.
+            Where sigma_hat is 1.4826 * MedianAbsoluteDeviation
         n_sigma_rolling: float, optional
             Do a running rms and then flag those regions that have a rms
-            higher than n_sigma_rolling*MAD(rmses).
+            higher than n_sigma_rolling * 1.4826 * median(rmses).
+            Disabled when 0.
         window_size: int
             Window size for the running rms, by default 11.
-        normalize_gains: bool
-            Normailize the amplitude and phase before flagging.
         skip_cross_pol: bool
             Cross polarizations is skipped when flagging.
         apply_flag: bool
