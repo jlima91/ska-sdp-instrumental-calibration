@@ -357,6 +357,43 @@ def plot_station_delays(delaytable, station_xyz, path_prefix):
     plt.close()
 
 
+def _jones_relative_to_refant(gains, stn, refant):
+    """
+    Jones matrices of a station relative to the reference antenna, per
+    channel of the first solution interval.
+
+    Channels where the reference antenna's Jones matrix cannot be inverted
+    (singular, e.g. gains zeroed by ``flag_gain`` with ``apply_flag``, or
+    non-finite) are NaN, instead of failing the whole inversion.
+
+    Parameters
+    ----------
+    gains: numpy.ndarray
+        Gains of shape (time, antenna, frequency, polarization).
+    stn: int
+        Station index.
+    refant: int
+        Reference antenna index.
+
+    Returns
+    -------
+    numpy.ndarray
+        Relative Jones matrices of shape (frequency, 2, 2).
+    """
+    gains = np.asarray(gains)
+    jones = pol_to_jones(gains[0, stn])
+    ref_jones = pol_to_jones(gains[0, refant])
+
+    # det is NaN when any entry is non-finite, and 0 when singular.
+    det = np.linalg.det(ref_jones)
+    invertible = np.isfinite(det) & (det != 0)
+
+    ref_inverse = np.full_like(ref_jones, np.nan)
+    ref_inverse[invertible] = np.linalg.inv(ref_jones[invertible])
+
+    return jones @ ref_inverse
+
+
 @delayed
 @safe
 def plot_bandpass_stages(
@@ -387,10 +424,8 @@ def plot_bandpass_stages(
 
     for k, stn in enumerate(stns):
         stn_name = station_names[stn]
-        J = pol_to_jones(
-            initialtable.CALPARAM_GAIN.data[0, stn]
-        ) @ np.linalg.inv(
-            pol_to_jones(initialtable.CALPARAM_GAIN.data[0, refant])
+        J = _jones_relative_to_refant(
+            initialtable.CALPARAM_GAIN.data, stn, refant
         )
         ax = axs[k, 0]
         for pol in range(4):
@@ -416,8 +451,8 @@ def plot_bandpass_stages(
         ax.grid()
         ax.legend()
 
-        J = pol_to_jones(gaintable.CALPARAM_GAIN.data[0, stn]) @ np.linalg.inv(
-            pol_to_jones(gaintable.CALPARAM_GAIN.data[0, refant])
+        J = _jones_relative_to_refant(
+            gaintable.CALPARAM_GAIN.data, stn, refant
         )
         ax = axs[k, 2]
         for pol in range(4):

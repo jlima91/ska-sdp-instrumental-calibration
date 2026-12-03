@@ -3,7 +3,11 @@ from unittest.mock import ANY, MagicMock, Mock, call, patch
 import numpy as np
 import pytest
 
-from ska_sdp_instrumental_calibration.plot.plot import plot_curve_fit
+from ska_sdp_instrumental_calibration.plot.plot import (
+    _jones_relative_to_refant,
+    plot_bandpass_stages,
+    plot_curve_fit,
+)
 from ska_sdp_instrumental_calibration.scheduler import DeferredTask
 
 
@@ -336,3 +340,51 @@ def test_plot_curve_fit_real_imag_scatter_and_plot_args_exact(
     )
 
     close_mock.assert_called_once()
+
+
+def _identity_gains(nant=4, nchan=8):
+    # (time, antenna, frequency, polarization) identity Jones per channel
+    gains = np.zeros((1, nant, nchan, 4), dtype=complex)
+    gains[..., 0] = 1.0
+    gains[..., 3] = 1.0
+    return gains
+
+
+def test_jones_relative_to_refant_should_blank_singular_channels():
+    gains = _identity_gains()
+    gains[0, 1] *= 2.0
+    # Channel 2 of the refant is flagged and zeroed, channel 5 is NaN
+    gains[0, 0, 2] = 0.0
+    gains[0, 0, 5, 0] = np.nan
+
+    jones = _jones_relative_to_refant(gains, stn=1, refant=0)
+
+    assert jones.shape == (8, 2, 2)
+    assert np.isnan(jones[[2, 5]]).all()
+    valid = [0, 1, 3, 4, 6, 7]
+    np.testing.assert_allclose(
+        jones[valid], np.broadcast_to(2.0 * np.eye(2), (len(valid), 2, 2))
+    )
+
+
+def test_plot_bandpass_stages_should_plot_with_flagged_refant(tmp_path):
+    nant, nchan = 4, 8
+    gains = _identity_gains(nant, nchan)
+    # Zeroed by flag_gain with apply_flag: singular Jones for the refant
+    gains[0, 0, 3] = 0.0
+    gaintable = Mock(name="gaintable")
+    gaintable.frequency.data = np.linspace(100e6, 110e6, nchan)
+    gaintable.antenna_name.data = np.array([f"S{i}" for i in range(nant)])
+    gaintable.CALPARAM_GAIN.data = gains
+
+    deferred_task: DeferredTask = plot_bandpass_stages(
+        gaintable,
+        gaintable,
+        np.array([0.0, 0.5, 1.0, 1.5]),
+        0,
+        plot_path_prefix=str(tmp_path / "channel_rm"),
+    )
+    deferred_task()
+
+    # plot_bandpass_stages is @safe: a failure only logs, so check the file
+    assert (tmp_path / "channel_rm-bandpass_stages.png").exists()
