@@ -101,7 +101,7 @@ log() {
   local message="$*"
   local timestamp
   timestamp="$(date '+%Y-%m-%d %H:%M:%S')"
-  local src="${BASH_SOURCE[1]:-${BASH_SOURCE[0]}}"
+  local src="${BASH_SOURCE[1]:-inline}"
   src="${src##*/}"
   local func="${FUNCNAME[1]:-main}"
   local line="${BASH_LINENO[0]:-0}"

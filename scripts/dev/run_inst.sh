@@ -19,7 +19,7 @@
 # 1. Edit configuration section below as needed
 # 2. Execute as bash (NEVER use sbatch):
 #    ```
-#    bash scripts/dev/run.sh
+#    bash scripts/dev/run_inst.sh
 #    ```
 #
 # The script will print the full command before executing, and you must confirm
