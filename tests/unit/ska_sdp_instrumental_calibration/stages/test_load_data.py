@@ -15,6 +15,12 @@ from ska_sdp_instrumental_calibration.stages.load_data import (
 # and their station IDs
 STATION_NAMES = ["S8-1", "S8-2"]
 STATION_IDS = ["0", "1"]
+STATION_XYZ = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
+
+RECORDED_STATIONS = {
+    "S8-1": {"name": "0", "position": [1.0, 2.0, 3.0]},
+    "S8-2": {"name": "1", "position": [4.0, 5.0, 6.0]},
+}
 
 
 def _mock_vis(timestamps=(1.0, 2.0)):
@@ -25,6 +31,7 @@ def _mock_vis(timestamps=(1.0, 2.0)):
     vis.time.data = np.array(timestamps)
     vis.configuration.names.data = np.array(STATION_NAMES)
     vis.configuration.stations.data = np.array(STATION_IDS)
+    vis.configuration.xyz.data = np.array(STATION_XYZ)
     return vis
 
 
@@ -156,9 +163,12 @@ def test_should_load_data_from_existing_cached_zarr_file(
         ManifestSchema.METADATA_SUMMARY.TIMESTAMPS
     ) == {"vis": [10.0, 20.0, 30.0]}
     # MS station ID keyed by station name, in configuration order
-    assert field_metadata.get_data_for(
-        ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION
-    ) == {"S8-1": "0", "S8-2": "1"}
+    assert (
+        field_metadata.get_data_for(
+            ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION
+        )
+        == RECORDED_STATIONS
+    )
     assert field_metadata.get_data_for(
         ManifestSchema.FLAGGING.PRE_FLAGGING
     ) == {"vis": pre_flagging_data_path}
@@ -512,9 +522,12 @@ def test_should_record_run_metadata_of_each_ms_of_a_field(
         ManifestSchema.METADATA_SUMMARY.TIMESTAMPS
     ) == {"vis_a": [1.0, 2.0], "vis_b": [3.0, 4.0]}
     # MSs of a field share stations: recorded once for the field
-    assert field_metadata.get_data_for(
-        ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION
-    ) == {"S8-1": "0", "S8-2": "1"}
+    assert (
+        field_metadata.get_data_for(
+            ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION
+        )
+        == RECORDED_STATIONS
+    )
     # Pre-flagging data is stored per MS prefix
     assert field_metadata.get_data_for(
         ManifestSchema.FLAGGING.PRE_FLAGGING

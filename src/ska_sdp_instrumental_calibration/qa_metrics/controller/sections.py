@@ -33,7 +33,10 @@ from ..repository.gaintable import (
 )
 from ..repository.pre_flagging import get_pre_flagging_paths, read_pre_flagging
 from ..service.bandpass_fit import bandpass_fit_quality, check_for_threshold
+from ..service.bandpass_plots import get_bandpass_plots
 from ..service.cable_delays import get_cable_delays
+from ..service.delay_plots import get_delay_plots
+from ..service.flagging_plots import get_flagging_plots
 from ..service.flagging_statistics import get_flagged_from_gaintable
 from ..service.metadata_summary import (
     get_channels,
@@ -48,6 +51,7 @@ from ..view.sections import (
     CableDelaysSection,
     FlaggingStatisticsSection,
     MetadataSection,
+    PlotsSection,
 )
 from ..view.tables import (
     CABLE_DELAYS_COLUMNS,
@@ -62,7 +66,7 @@ section_registry = SectionRegistry()
 
 @section_registry(FlaggingStatisticsSection)
 def flagging_statistics_section(
-    field_metadata: FieldMetadata, **kwargs
+    field_metadata: FieldMetadata, *, report_folder: str, **kwargs
 ) -> FlaggingStatisticsSection:
     """
     Build the flagging statistics section of a field.
@@ -113,6 +117,10 @@ def flagging_statistics_section(
             flagging_statistics,
         ),
         totals=flagging_statistics.totals,
+        plots=PlotsSection(
+            "Gain Flagging Plots",
+            get_flagging_plots(field_metadata, report_folder),
+        ),
     )
 
 
@@ -156,7 +164,7 @@ def metadata_section(
 
 @section_registry(CableDelaysSection)
 def cable_delays_section(
-    field_metadata: FieldMetadata, **kwargs
+    field_metadata: FieldMetadata, *, report_folder: str, **kwargs
 ) -> CableDelaysSection:
     """
     Build the cable delays section of a field.
@@ -170,12 +178,15 @@ def cable_delays_section(
     ----------
     field_metadata : FieldMetadata
         Run metadata of the field, with its stations and the delay table
-        of each of its measurement sets.
+        of each of its measurement sets, and what the delay plots need
+    report_folder : str
+        Report folder of the measurement set, the delay plots are saved
+        in.
 
     Returns
     -------
     CableDelaysSection
-        Cable delays of the field.
+        Cable delays of the field, with its delay plots.
 
     Raises
     ------
@@ -193,6 +204,9 @@ def cable_delays_section(
             get_station_configuration(field_metadata),
             cable_delays,
         ),
+        plots=PlotsSection(
+            "Delay Plots", get_delay_plots(field_metadata, report_folder)
+        ),
     )
 
 
@@ -202,6 +216,7 @@ def bandpass_fit_section(
     *,
     phase_fit_threshold,
     gain_fit_threshold,
+    report_folder: str,
     **kwargs,
 ) -> BandpassFitSection:
     """
@@ -222,6 +237,9 @@ def bandpass_fit_section(
         Phase fit quality below which a station fails QA.
     gain_fit_threshold : float
         Gain amplitude fit quality below which a station fails QA.
+    report_folder : str
+        Report folder of the measurement set, the bandpass plots are saved
+        in.
 
     Returns
     -------
@@ -252,6 +270,9 @@ def bandpass_fit_section(
         rows=build_station_rows(
             get_station_configuration(field_metadata),
             bandpass_fit,
+        ),
+        plots=PlotsSection(
+            "Bandpass Plots", get_bandpass_plots(field_metadata, report_folder)
         ),
         exit_status=exit_status,
     )

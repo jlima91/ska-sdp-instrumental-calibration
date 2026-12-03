@@ -3,6 +3,9 @@ import numpy as np
 from ska_sdp_instrumental_calibration.qa_metrics.view.qa_metric_report import (
     template_env,
 )
+from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
+    PlotsSection,
+)
 from ska_sdp_instrumental_calibration.qa_metrics.view.tables import (
     CABLE_DELAYS_COLUMNS,
     get_bandpass_fit_metrics_columns,
@@ -61,3 +64,13 @@ def test_should_not_mark_columns_without_threshold():
     assert "below-threshold" not in html
     assert "not-a-number" not in html
     assert "Acceptable threshold" not in html
+
+
+def test_should_open_plots_page_with_plots_button():
+    html = template_env.from_string(
+        '{% from "components.html" import plots_button %}'
+        "{{ plots_button(plots) }}"
+    ).render(plots=PlotsSection("Bandpass Plots"))
+
+    assert ">Plots</button>" in html
+    assert 'data-href="bandpass-plots.html"' in html

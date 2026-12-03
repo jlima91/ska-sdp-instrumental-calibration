@@ -217,3 +217,33 @@ def get_bandpass_gaintable_paths(field_metadata: FieldMetadata) -> list[str]:
         field_metadata.get_data_for(ManifestSchema.BANDPASS.GAINTABLE) or {}
     )
     return list(gaintables.values())
+
+
+def get_delay_gaintable_paths(
+    field_metadata: FieldMetadata,
+) -> list[str]:
+    """
+    Get the delay corrections gaintable of each measurement set of a field
+    from its run metadata, for the plots, which are drawn per measurement
+    set.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with one delay gaintable recorded per
+        MS prefix.
+
+    Returns
+    -------
+    list[str]
+        Delay gaintable of each measurement set of the field.
+
+    Raises
+    ------
+    RunMetadataError
+        If no delay gaintable is recorded.
+    """
+    gaintables = field_metadata.get_data_for(ManifestSchema.DELAY.GAINTABLE)
+    if not gaintables:
+        raise RunMetadataError("No delay gaintable recorded")
+    return list(gaintables.values())

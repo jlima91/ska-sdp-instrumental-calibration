@@ -7,9 +7,13 @@ products.
     Schema of the run manifest, the manifest of a run and its records for
     one field.
 ``metadata``
-    Looks up the stations and measurement sets of a field.
+    Looks up the stations, their positions and the measurement sets of a
+    field.
+``refant``
+    Looks up the reference antenna of a calibration stage.
 ``gaintable``
-    Looks up the final and bandpass gaintables of a field and reads them.
+    Looks up the final, bandpass and delay gaintables of a field and
+    reads them.
 ``delaytable``
     Looks up the delay tables of a field and reads them.
 ``pre_flagging``
@@ -21,5 +25,6 @@ products.
 A lookup returns an empty list where a product with one path per
 measurement set is not recorded: its reader raises a ``RunMetadataError``
 for it. A missing single product, such as the final gaintable, is raised
-by its lookup.
+by its lookup, as are the ``*_by_prefix`` lookups of the plots, which read
+each measurement set on its own.
 """

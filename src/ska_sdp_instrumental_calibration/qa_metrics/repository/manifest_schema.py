@@ -11,7 +11,7 @@ import typing
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum, StrEnum
-from typing import Any, TypeAlias
+from typing import Any, TypeAlias, TypedDict
 
 from ..exceptions import RunMetadataError
 
@@ -254,6 +254,13 @@ class QASectionLabel(StrEnum):
         return section.get(self, {}).get(prefix)
 
 
+class StationEntry(TypedDict):
+    """One station of a field, keyed by its MS antenna name."""
+
+    name: str
+    position: list[float]
+
+
 class ManifestSchema:
     """
     Namespace of the QA sections in the run metadata, e.g.
@@ -270,7 +277,7 @@ class ManifestSchema:
         # Can be overwritten, as its source of truth does not change
         CHANNELS = "channels", LabelSpec(Level.FIELD_SINGLE, int)
         STATION_CONFIGURATION = "stations", LabelSpec(
-            Level.FIELD_SINGLE, dict[str, str]
+            Level.FIELD_SINGLE, dict[str, StationEntry]
         )
 
     class FLAGGING(QASectionLabel):
@@ -285,9 +292,11 @@ class ManifestSchema:
         """Data labels of the ``bandpass`` QA section."""
 
         GAINTABLE = "gaintable", LabelSpec(Level.PREFIX_SINGLE, str)
+        REFANT = "refant", LabelSpec(Level.FIELD_SINGLE, int)
 
     class DELAY(QASectionLabel):
         """Data labels of the ``delay`` QA section."""
 
         GAINTABLE = "gaintable", LabelSpec(Level.PREFIX_SINGLE, str)
         DELAYTABLE = "delaytable", LabelSpec(Level.PREFIX_SINGLE, str)
+        REFANT = "refant", LabelSpec(Level.FIELD_SINGLE, int)

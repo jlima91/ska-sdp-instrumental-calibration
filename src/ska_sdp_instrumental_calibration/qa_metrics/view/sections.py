@@ -20,6 +20,30 @@ from .tables import Column, ColumnGroup
 
 
 @dataclass
+class PlotsSection:
+    """
+    Plots of a section, shown on their own page, opened by the plots
+    button of that section.
+
+    Parameters
+    ----------
+    title : str
+        Header of the plots page, e.g. ``Delay Plots``.
+    plots : list[str]
+        Paths of the plots shown on the page.
+    """
+
+    template: ClassVar[str] = "qa_metric_plots.html"
+    title: str
+    plots: list[str] = field(default_factory=list)
+
+    @property
+    def page_name(self) -> str:
+        """File name of the plots page, e.g. ``delay-plots.html``."""
+        return f"{self.title.lower().replace(' ', '-')}.html"
+
+
+@dataclass
 class Section:
     """
     A collapsible section of the QA metric report.
@@ -32,11 +56,16 @@ class Section:
     template : str
         Template that draws the content of the section. Class variable of
         each subclass.
+    plots : PlotsSection or None
+        Plots page of the section, linked by a button on the section.
+        None for a section without plots. Set only by the sections that
+        take it as an ``__init__`` argument, e.g. TableSection.
     """
 
     title: str = field(init=False)
     template: ClassVar[str]
     exit_status: str | None = field(init=False, default=None)
+    plots: PlotsSection | None = field(init=False, default=None)
 
 
 @dataclass
@@ -88,6 +117,8 @@ class TableSection(Section):
     ----------
     title : str
         Header of the section.
+    plots : PlotsSection, optional
+        Plots page of the section. None for a section without plots.
     columns : list[Column | ColumnGroup]
         Columns of the table.
     rows : list[dict], optional
@@ -98,6 +129,7 @@ class TableSection(Section):
 
     template: ClassVar[str] = "sections/table.html"
     title: str = field(init=True)
+    plots: PlotsSection | None = None
     columns: list[Column | ColumnGroup] = field(default_factory=list)
     rows: list[dict] | None = None
     item_name: str = "stations"
@@ -132,6 +164,8 @@ class CableDelaysSection(TableSection):
 
     Parameters
     ----------
+    plots : PlotsSection, optional
+        Delay plots of the measurement set.
     columns : list[Column | ColumnGroup]
         Columns of the table.
     rows : list[dict], optional

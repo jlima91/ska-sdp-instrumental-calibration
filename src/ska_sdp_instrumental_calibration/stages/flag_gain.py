@@ -190,6 +190,7 @@ def flag_gain_stage(
         # interpret the fits; values must be JSON-serialisable for zarr.
         delayed(export_gain_fits_to_zarr)(
             fits,
+            gaintable,
             fits_file_path,
             attrs={
                 "soltype": soltype,

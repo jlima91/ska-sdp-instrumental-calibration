@@ -1,7 +1,7 @@
 """
-Metadata of a field recorded by load_data: its stations, its measurement
-sets, their timestamps and its number of channels, looked up in its run
-metadata.
+Metadata of a field recorded by load_data: its stations, their positions,
+its measurement sets, their timestamps and its number of channels, looked
+up in its run metadata.
 """
 
 from ..domain.metadata import FileInformation, StationConfiguration
@@ -40,6 +40,7 @@ def get_station_configuration(
     )
     if not stations:
         return None
+    stations = {key: value["name"] for key, value in stations.items()}
     return StationConfiguration(stations)
 
 
@@ -69,6 +70,37 @@ def get_ms_prefixes(
     if not input_ms:
         return []
     return list(input_ms.keys())
+
+
+def get_station_xyz(
+    field_metadata: FieldMetadata,
+) -> dict[str, list[float]]:
+    """
+    Get the station positions of a field from its run metadata.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with its station positions as recorded
+        by load_data.
+
+    Returns
+    -------
+    dict[str, list[float]]
+        ECEF xyz position, in metres, keyed by MS station name.
+
+    Raises
+    ------
+    RunMetadataError
+        If no station positions are recorded for the field.
+    """
+    positions = field_metadata.get_data_for(
+        ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION
+    )
+    if not positions:
+        return None
+    stations = {key: value["position"] for key, value in positions.items()}
+    return stations
 
 
 def get_file_information(

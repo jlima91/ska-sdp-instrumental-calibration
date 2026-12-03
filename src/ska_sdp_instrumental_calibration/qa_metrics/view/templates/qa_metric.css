@@ -22,6 +22,9 @@ header {
 }
 h1 { grid-column: 2; margin: 0; font-size: 26px; text-align: center; }
 .toolbar { grid-column: 3; justify-self: end; display: flex; gap: 12px; }
+.toolbar-start {
+  grid-column: 1; grid-row: 1; justify-self: start; display: flex; gap: 12px;
+}
 button {
   padding: 12px 24px; font: inherit; font-size: 15px; font-weight: 600;
   cursor: pointer; color: var(--ska-navy); background: var(--card);
@@ -52,6 +55,20 @@ summary::before {
 }
 details[open] > summary::before { transform: rotate(90deg); }
 details > div { padding: 32px 48px; }
+/* Buttons of a section, e.g. to its plots page, on its top right */
+.section-actions { display: flex; justify-content: flex-end; margin-bottom: 24px; }
+
+/* Plots page: one card per plot, scaled to the page width */
+.plots { display: grid; gap: 32px; }
+.plot {
+  margin: 0; padding: 24px; background: var(--card);
+  box-shadow: 0 1px 4px rgba(7, 0, 104, 0.12);
+}
+.plot img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.plot figcaption {
+  margin-top: 12px; font-family: monospace; font-size: 14px;
+  color: var(--label); overflow-wrap: anywhere;
+}
 .subsection { padding-bottom: 24px; margin-bottom: 24px; }
 .subsection + .subsection { border-top: 1px solid var(--line); padding-top: 8px; }
 h3 {

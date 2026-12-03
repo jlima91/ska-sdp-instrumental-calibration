@@ -11,6 +11,17 @@
 <p class="error-message" role="alert">{{ message }}</p>
 {%- endmacro %}
 
+{% macro page_button(label, page) -%}
+<button type="button" data-href="{{ page }}"
+        onclick="window.location.href = this.dataset.href">{{ label }}</button>
+{%- endmacro %}
+
+{% macro plots_button(plots) -%}
+<div class="section-actions">
+  {{ page_button("Plots", plots.page_name) }}
+</div>
+{%- endmacro %}
+
 {% macro truncated_path(path) -%}
 <span class="truncate-start" title="{{ path }}"><bdi>{{ path }}</bdi></span>
 {%- endmacro %}

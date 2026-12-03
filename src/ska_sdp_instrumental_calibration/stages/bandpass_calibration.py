@@ -140,6 +140,12 @@ def bandpass_calibration_stage(
             prefix=prefix,
         )
 
+        _upstream_output_.run_metadata.add_for_field(
+            _upstream_output_.field_id,
+            ManifestSchema.BANDPASS.REFANT,
+            int(run_solver_config.refant),
+        )
+
         delayed(export_gaintable_to_h5parm)(gaintable, gaintable_file_path)
 
     _upstream_output_["gaintable"] = gaintable

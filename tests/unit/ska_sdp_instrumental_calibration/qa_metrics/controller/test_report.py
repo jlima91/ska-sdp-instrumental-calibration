@@ -35,6 +35,15 @@ THRESHOLDS = {"phase_fit_threshold": 0.75, "gain_fit_threshold": 0.75}
 LOGGER = "ska_sdp_instrumental_calibration.qa_metrics.controller.report.logger"
 
 
+def _field_report(report_folder, field_name):
+    ms_prefix = f"ms_{field_name}"
+    return (
+        report_folder
+        / ms_prefix
+        / f"inst-{field_name}_{ms_prefix}-qa-metric.html"
+    )
+
+
 def _write_run_metadata(qa_dir, field_names):
     """
     Run metadata of fields with only their measurement set recorded: their
@@ -72,8 +81,8 @@ def test_should_write_one_report_per_field(tmp_path):
 
     generate_qa_metric(str(tmp_path), **THRESHOLDS)
 
-    assert (tmp_path / "inst-field_a_ms_field_a-qa-metric.html").exists()
-    assert (tmp_path / "inst-field_b_ms_field_b-qa-metric.html").exists()
+    assert _field_report(tmp_path, "field_a").exists()
+    assert _field_report(tmp_path, "field_b").exists()
     assert not (tmp_path / ERROR_REPORT).exists()
 
 
@@ -84,7 +93,7 @@ def test_should_show_missing_products_in_their_sections(tmp_path):
 
     generate_qa_metric(str(tmp_path), title="Test QA Metrics", **THRESHOLDS)
 
-    page = (tmp_path / "inst-field_a_ms_field_a-qa-metric.html").read_text()
+    page = _field_report(tmp_path, "field_a").read_text()
     assert "Test QA Metrics" in page
     assert "Source: <strong>field_a</strong>" in page
     for section_type in REPORT_SECTIONS:
@@ -124,7 +133,7 @@ def test_should_write_reports_to_report_folder(tmp_path):
 
     generate_qa_metric(str(tmp_path), str(report_folder), **THRESHOLDS)
 
-    assert (report_folder / "inst-field_a_ms_field_a-qa-metric.html").exists()
+    assert _field_report(report_folder, "field_a").exists()
 
 
 def test_should_write_error_report_to_report_folder(tmp_path):
@@ -142,7 +151,7 @@ def test_should_not_overwrite_report_of_a_field_named_null(tmp_path):
 
     generate_qa_metric(str(tmp_path), **THRESHOLDS)
 
-    page = (tmp_path / "inst-NULL_ms_NULL-qa-metric.html").read_text()
+    page = _field_report(tmp_path, "NULL").read_text()
     assert "Source: <strong>NULL</strong>" in page
     assert not (tmp_path / ERROR_REPORT).exists()
 
@@ -190,8 +199,8 @@ def test_should_report_other_fields_if_one_fails(tmp_path):
     ), patch(LOGGER) as logger_mock:
         generate_qa_metric(str(tmp_path), **THRESHOLDS)
 
-    assert not (tmp_path / "inst-field_a_ms_field_a-qa-metric.html").exists()
-    assert (tmp_path / "inst-field_b_ms_field_b-qa-metric.html").exists()
+    assert not _field_report(tmp_path, "field_a").exists()
+    assert _field_report(tmp_path, "field_b").exists()
     logger_mock.exception.assert_called_once_with(
         "QA metric report of field %s cannot be written", "field_a"
     )
@@ -213,7 +222,7 @@ def test_should_raise_after_writing_reports_if_a_section_has_exit_status(
     ), pytest.raises(QAValidationError, match="field_a .* Station s1 fails"):
         generate_qa_metric(str(tmp_path), **THRESHOLDS)
 
-    assert (tmp_path / "inst-field_a_ms_field_a-qa-metric.html").exists()
+    assert _field_report(tmp_path, "field_a").exists()
 
 
 def test_should_write_error_report_if_no_field_is_recorded(tmp_path):
@@ -231,3 +240,21 @@ def test_should_write_error_report_if_no_field_is_recorded(tmp_path):
     assert str(logged_error) == (
         f"No field recorded in the run metadata of {tmp_path}"
     )
+
+
+@patch(BUILD, wraps=section_registry.build)
+def test_should_build_sections_with_report_folder_of_their_ms(
+    build_mock, tmp_path
+):
+    _write_run_metadata(tmp_path, ["field_a", "field_b"])
+
+    generate_qa_metric(str(tmp_path), **THRESHOLDS)
+
+    report_folders = {
+        (args[1].field_name, kwargs["report_folder"])
+        for args, kwargs in build_mock.call_args_list
+    }
+    assert report_folders == {
+        ("field_a", str(tmp_path / "ms_field_a")),
+        ("field_b", str(tmp_path / "ms_field_b")),
+    }

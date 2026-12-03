@@ -1,3 +1,4 @@
+{% from "components.html" import plots_button %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -24,6 +25,7 @@
 
   {% for section in sections %}
   <details open><summary>{{ section.title }}</summary><div>
+    {% if section.plots is not none %}{{ plots_button(section.plots) }}{% endif %}
     {% include section.template %}
   </div></details>
   {% endfor %}

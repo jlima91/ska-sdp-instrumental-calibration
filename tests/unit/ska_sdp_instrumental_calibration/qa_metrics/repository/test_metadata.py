@@ -16,7 +16,10 @@ from ska_sdp_instrumental_calibration.qa_metrics.repository.metadata import (
 
 def test_should_get_station_configuration_of_a_field():
     # As load_data records them: MS station ID keyed by MS station name
-    stations = {"station_a": "0", "station_b": "1"}
+    stations = {
+        "station_a": {"name": "0", "position": [1.0, 2.0, 3.0]},
+        "station_b": {"name": "1", "position": [4.0, 5.0, 6.0]},
+    }
     field_metadata = FieldMetadata(
         "field_a",
         "/qa/dir",
@@ -24,7 +27,7 @@ def test_should_get_station_configuration_of_a_field():
     )
 
     assert get_station_configuration(field_metadata) == StationConfiguration(
-        stations
+        {"station_a": "0", "station_b": "1"}
     )
 
 

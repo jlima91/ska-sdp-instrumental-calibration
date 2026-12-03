@@ -178,15 +178,18 @@ def load_data_stage(
             upstream_output.input_ms,
             prefix=upstream_output.ms_prefix,
         )
+        configuration = upstream_output.vis.configuration
         run_metadata.add_for_field(
             upstream_output.field_id,
             ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION,
-            dict(
-                zip(
-                    upstream_output.vis.configuration.names.data.tolist(),
-                    upstream_output.vis.configuration.stations.data.tolist(),
+            {
+                name: {"name": station, "position": xyz}
+                for name, station, xyz in zip(
+                    configuration.names.data.tolist(),
+                    configuration.stations.data.tolist(),
+                    configuration.xyz.data.tolist(),
                 )
-            ),
+            },
         )
 
         run_metadata.add_for_field(

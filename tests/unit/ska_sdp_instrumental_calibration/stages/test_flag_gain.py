@@ -267,15 +267,18 @@ def test_should_export_gaintable_with_proper_suffix(
     }
 
     expected_fits_attrs = {"soltype": soltype, "normalize_gains": 0}
+
     export_fits_mock.assert_has_calls(
         [
             call(
                 fits,
+                gaintable_mock,
                 "/output/path/derived/gain_fit_flag.zarr",
                 attrs=expected_fits_attrs,
             ),
             call(
                 fits,
+                gaintable_mock,
                 "/output/path/derived/gain_fit_flag_1.zarr",
                 attrs=expected_fits_attrs,
             ),

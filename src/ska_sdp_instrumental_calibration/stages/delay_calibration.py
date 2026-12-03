@@ -200,6 +200,12 @@ def delay_calibration_stage(
             prefix=prefix,
         )
 
+        _upstream_output_.run_metadata.add_for_field(
+            _upstream_output_.field_id,
+            ManifestSchema.DELAY.REFANT,
+            int(refant),
+        )
+
     _upstream_output_["vis"] = vis
     _upstream_output_["delay"] = delay_corrections
     _upstream_output_["refant"] = refant

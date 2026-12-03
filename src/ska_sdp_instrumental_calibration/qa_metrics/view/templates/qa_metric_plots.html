@@ -1,0 +1,39 @@
+{% from "components.html" import error_message, page_button %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+{% include "qa_metric.css" %}
+</style>
+</head>
+<body>
+<header>
+<div class="toolbar-start">
+  {{ page_button("Back to report", report_page) }}
+</div>
+<h1>{{ title }}</h1>
+</header>
+<main>
+  {% if field_name is not none %}
+  <p class="source">Source: <strong>{{ field_name }}</strong></p>
+  {% endif %}
+
+  {#- Plots that cannot be drawn are left out and logged by the QA metric #}
+  {% if plots %}
+  <div class="plots">
+    {% for plot in plots %}
+    <figure class="plot">
+      <img src="{{ plot }}" alt="{{ plot }}" loading="lazy">
+      <figcaption>{{ plot.rsplit("/", 1)[-1] }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% else %}
+  {{ error_message("No " ~ title|lower ~ " could be drawn: see the QA metric log for the reason.") }}
+  {% endif %}
+</main>
+</body>
+</html>
