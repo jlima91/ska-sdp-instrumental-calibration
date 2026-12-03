@@ -1,4 +1,5 @@
 import logging
+import time
 from functools import wraps
 from typing import Any, Callable, ParamSpec
 
@@ -235,7 +236,24 @@ class InstrumentalDaskRunner(DaskRunner):
         """
 
         output = UpstreamOutput()
+
+        logger.info("Dask graph build started")
+        start_time = time.perf_counter()
+
         for stage in self.pipeline.executable_stages:
             output = self._execute_stage(stage, output)
 
+        logger.info(
+            "Dask graph build finished in %.3f seconds",
+            time.perf_counter() - start_time,
+        )
+
+        logger.info("Dask compute started")
+        start_time = time.perf_counter()
+
         task_manager.compute()
+
+        logger.info(
+            "Dask compute finished in %.3f seconds",
+            time.perf_counter() - start_time,
+        )

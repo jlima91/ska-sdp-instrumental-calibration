@@ -223,7 +223,7 @@ def _load_data(
 
     if cache_exists:
         logger.info(
-            "Reading cached visibilities from path %s", vis_cache_directory
+            "Will read cached visibilities from path %s", vis_cache_directory
         )
     else:
         logger.info(
