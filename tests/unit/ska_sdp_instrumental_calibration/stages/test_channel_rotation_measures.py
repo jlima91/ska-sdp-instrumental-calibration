@@ -23,6 +23,18 @@ def run_solver_config():
     )
 
 
+@pytest.fixture(autouse=True)
+def carry_over_flags_mock():
+    # The stage's gaintables are mocks here, so pass the solution through.
+    # carry_over_flags itself is tested in test_gaintable.py.
+    with patch(
+        "ska_sdp_instrumental_calibration.stages."
+        "channel_rotation_measures.carry_over_flags",
+        side_effect=lambda gaintable, reference: gaintable,
+    ) as mock:
+        yield mock
+
+
 @pytest.fixture
 def plot_rm_config():
     return PlotRMConfig(
@@ -116,6 +128,7 @@ def test_should_gen_channel_rm_using_predict_model_vis_when_beam_is_none(
     normalised_modelvis,
     run_solver_config,
     plot_rm_config,
+    carry_over_flags_mock,
 ):
     upstream_output = UpstreamOutput()
     upstream_output["ms_prefix"] = "ms_prefix"
@@ -204,6 +217,11 @@ def test_should_gen_channel_rm_using_predict_model_vis_when_beam_is_none(
         modelvis=new_model_vis_mock,
         gaintable=reset_gaintable_mock.return_value,
         solver="jones_substitution",
+    )
+
+    # Upstream flags of the input table are restored on the new solution
+    carry_over_flags_mock.assert_called_once_with(
+        solved_gaintable_mock, initial_table_mock
     )
 
     apply_gaintable_mock.assert_not_called()

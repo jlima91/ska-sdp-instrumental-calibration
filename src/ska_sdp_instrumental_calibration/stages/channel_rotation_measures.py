@@ -5,7 +5,7 @@ from pydantic import Field
 from ska_sdp_piper.piper import ConfigurableStage
 
 from ..data_managers.data_export import export_gaintable_to_h5parm
-from ..data_managers.gaintable import reset_gaintable
+from ..data_managers.gaintable import carry_over_flags, reset_gaintable
 from ..numpy_processors.solvers import Solver
 from ..plot import (
     PlotGaintableFrequency,
@@ -243,6 +243,9 @@ def generate_channel_rm_stage(
         gaintable=empty_table,
         solver=solver,
     )
+    # The solve starts from a reset table, so restore upstream flags
+    # (bandpass solver, flag_gain) that it would otherwise drop.
+    gaintable = carry_over_flags(gaintable, initialtable)
 
     if plot_rm_config.plot_rm:
         path_prefix = get_plots_path(

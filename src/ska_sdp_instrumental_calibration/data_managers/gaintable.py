@@ -2,6 +2,7 @@ from typing import Literal, Union
 
 import dask.array as da
 import numpy as np
+import xarray as xr
 from ska_sdp_datamodels.visibility import Visibility
 
 from .h5parm import read_h5parm_gains
@@ -215,6 +216,49 @@ def reset_gaintable(gaintable: GainCalibrationSetXds) -> GainCalibrationSetXds:
     new_gaintable.CALPARAM_RESIDUAL.data = residual
 
     return new_gaintable
+
+
+def carry_over_flags(
+    gaintable: GainCalibrationSetXds, reference: GainCalibrationSetXds
+) -> GainCalibrationSetXds:
+    """
+    Keep the solutions flagged in ``reference`` flagged in ``gaintable``.
+
+    A stage that solves into a :py:func:`reset_gaintable` starts with
+    every weight at 1, which drops the flags set upstream by the solver
+    or by gain flagging. Where ``reference`` has zero weight, this sets
+    the weight in ``gaintable`` to 0 and restores the gain of
+    ``reference``, so a flagged solution passes through unchanged (for
+    example, zeroed by ``flag_gain`` with ``apply_flag``).
+
+    Parameters
+    ----------
+    gaintable
+        Gaintable to update, e.g. a fresh solution.
+    reference
+        Gaintable whose zero weights mark the flagged solutions. Must
+        have the same dimensions and coordinates as ``gaintable``.
+
+    Returns
+    -------
+        New gaintable with the flags of ``reference`` applied.
+    """
+    flagged = reference.CALPARAM_WEIGHT == 0
+
+    return gaintable.assign(
+        CALPARAM_GAIN=xr.where(
+            flagged,
+            reference.CALPARAM_GAIN,
+            gaintable.CALPARAM_GAIN,
+            keep_attrs=True,
+        ),
+        CALPARAM_WEIGHT=xr.where(
+            flagged,
+            0.0,
+            gaintable.CALPARAM_WEIGHT,
+            keep_attrs=True,
+        ).astype(gaintable.CALPARAM_WEIGHT.dtype),
+    )
 
 
 def divide_bandpass_by_ref_ant_preserve_phase(

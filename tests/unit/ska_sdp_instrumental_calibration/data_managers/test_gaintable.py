@@ -5,6 +5,7 @@ from mock import MagicMock, patch
 
 from ska_sdp_instrumental_calibration.data_managers.gaintable import (
     _check_antennas,
+    carry_over_flags,
     create_gaintable_from_h5parm,
     create_gaintable_from_visibility,
     divide_bandpass_by_ref_ant_preserve_phase,
@@ -180,6 +181,40 @@ def test_should_divide_bandpass_by_ref_ant_and_preserve_phase(generate_vis):
     assert np.allclose(x_angle[np.isfinite(x_angle)], 0)
     assert np.allclose(y_angle[np.isfinite(y_angle)], 0)
     assert np.allclose(actual_amp, expected_amp)
+
+
+def test_carry_over_flags_should_keep_reference_flags(generate_vis):
+    vis, _ = generate_vis
+    reference = create_gaintable_from_visibility(
+        vis.chunk(frequency=1), jones_type="B"
+    )
+    weight = reference.CALPARAM_WEIGHT.values.copy()
+    gain = reference.CALPARAM_GAIN.values.copy()
+    # Flag one solution, as flag_gain with apply_flag does
+    weight[0, 1, 0, 3] = 0.0
+    gain[0, 1, 0, 3] = 0.0
+    reference = reference.assign(
+        CALPARAM_WEIGHT=reference.CALPARAM_WEIGHT.copy(data=weight),
+        CALPARAM_GAIN=reference.CALPARAM_GAIN.copy(data=gain),
+    )
+    # A fresh solution, as from run_solver on a reset table
+    solved = reset_gaintable(reference)
+    solved["CALPARAM_GAIN"] = solved.CALPARAM_GAIN * 2.0
+
+    result = carry_over_flags(solved, reference).compute()
+
+    flagged = np.zeros(weight.shape, dtype=bool)
+    flagged[0, 1, 0, 3] = True
+    assert result.CALPARAM_WEIGHT.dtype == solved.CALPARAM_WEIGHT.dtype
+    np.testing.assert_array_equal(result.CALPARAM_WEIGHT.values[flagged], 0)
+    np.testing.assert_array_equal(result.CALPARAM_WEIGHT.values[~flagged], 1)
+    # Flagged entries keep the reference gain, the rest keep the solution
+    np.testing.assert_array_equal(result.CALPARAM_GAIN.values[flagged], 0)
+    np.testing.assert_array_equal(
+        result.CALPARAM_GAIN.values[~flagged],
+        solved.CALPARAM_GAIN.values[~flagged],
+    )
+    assert result.attrs == solved.attrs
 
 
 def test_check_antennas_should_pass_for_matching_antennas():
