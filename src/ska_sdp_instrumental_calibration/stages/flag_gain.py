@@ -37,7 +37,11 @@ def flag_gain_stage(
     ] = 3,
     apply_flag: Annotated[
         bool,
-        Field(description="Weights are applied to the gains"),
+        Field(
+            description=(
+                "Set flagged gains to 0. Their weights are always set to 0."
+            )
+        ),
     ] = True,
     skip_cross_pol: Annotated[
         bool,
@@ -98,7 +102,7 @@ def flag_gain_stage(
             Order of the complex polynomial envelope of the phasor
             model fitted during detrending.
         apply_flag: bool
-            Weights are applied to the gains.
+            Set flagged gains to 0. Their weights are always set to 0.
         skip_cross_pol: bool
             Cross polarizations is skipped when flagging.
         max_ncycles: int, optional

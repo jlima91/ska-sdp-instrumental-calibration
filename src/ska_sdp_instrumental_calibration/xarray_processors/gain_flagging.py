@@ -707,7 +707,7 @@ def flag_on_gains(
         skip_cross_pol: bool
             Cross polarizations is skipped when flagging.
         apply_flag: bool
-            Weights are applied to the gains.
+            Set flagged gains to 0. Their weights are always set to 0.
 
     Returns
     -------

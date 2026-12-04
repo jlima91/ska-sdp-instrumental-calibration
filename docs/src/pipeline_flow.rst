@@ -189,7 +189,7 @@ The components flagged are set by ``soltype``: ``amplitude``, ``phase``, ``amp-p
 #. **Fit.** The trend of the gains is fitted with a phasor model: a delay, with an envelope that is a complex polynomial of order ``order``. This fit is used for every ``soltype``.
 #. **Flag.** The residuals of each component about the fit are flagged. Phase residuals are wrapped to [-180, 180] degrees. With ``n_sigma_rolling`` (0, the default, turns it off), the regions whose running RMS over ``window_size`` channels is higher than ``n_sigma_rolling`` times 1.4826 times the median RMS are also flagged. The running RMS ignores flagged channels.
 
-The fit and flag steps repeat, without the flagged channels, until no new channel is flagged or for ``max_ncycles`` cycles. The flags always set the weights of the gain table to zero. With ``apply_flag`` (the default), the flagged gains are also set to zero. ``normalize_gains`` only changes the curve fit plot, not the flagging. The percentage of flagged channels per station, over every polarisation, is logged.
+The fit and flag steps repeat, without the flagged channels, until no new channel is flagged or for ``max_ncycles`` cycles. The flags always set the weights of the gain table to zero. With ``apply_flag`` (the default), the flagged gains are also set to zero. ``normalize_gains`` only changes the curve fit plot, not the flagging. The minimum, median and maximum over the stations of the percentage of channels newly flagged by the stage (in any polarisation) are logged.
 
 generate_channel_rm
 ^^^^^^^^^^^^^^^^^^^
