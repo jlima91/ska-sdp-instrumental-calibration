@@ -37,14 +37,6 @@ def test_should_set_plots_of_a_table_section(section_type):
     assert section_type(plots=plots).plots is plots
 
 
-@pytest.mark.parametrize(
-    "section_type",
-    [CableDelaysSection, BandpassFitSection, FlaggingStatisticsSection],
-)
-def test_should_have_no_plots_page_unless_set(section_type):
-    assert section_type().plots is None
-
-
 def test_should_not_set_plots_of_a_section_without_table():
 
     error_section = ErrorSection("Cable Delays", QAReportException("error"))

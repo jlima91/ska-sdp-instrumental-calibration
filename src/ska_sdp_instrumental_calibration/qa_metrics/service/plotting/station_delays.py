@@ -37,9 +37,9 @@ def plot_station_delays(delaytable, station_xyz, path_prefix) -> str:
 
     latitude, longitude, _ = ecef_to_lla(*station_xyz.T)
     calibration_delay = delaytable.delay.data / 1e-9
-    fig, ax = plt.subplots(2, 2, figsize=(10, 8))
+    fig, ax = plt.subplots(2, 2, figsize=(10, 10))
 
-    fig, subfigs = plt.subplots(figsize=(20, 10), ncols=2, nrows=2)
+    fig, subfigs = plt.subplots(figsize=(20, 15), ncols=2, nrows=2)
     station_name = delaytable.antenna_name.data
     fig.suptitle("Station Delays")
     for idx, ax in enumerate(subfigs[0]):

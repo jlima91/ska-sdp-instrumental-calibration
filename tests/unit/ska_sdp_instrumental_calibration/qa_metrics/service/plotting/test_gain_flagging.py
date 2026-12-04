@@ -46,7 +46,7 @@ def _names(paths):
     return [os.path.basename(path) for path in paths]
 
 
-def test_should_save_weights_plots_of_16_stations_per_page(tmp_path):
+def test_should_save_weights_plots_of_all_stations_on_one_page(tmp_path):
     gain_fits = _gain_fits(nstations=17)
 
     paths = plot_flag_gain(
@@ -55,14 +55,11 @@ def test_should_save_weights_plots_of_16_stations_per_page(tmp_path):
         figure_title="Gain Flagging",
     )
 
-    assert _names(paths) == [
-        "gain_flagging-weights_freq-s00-s15.png",
-        "gain_flagging-weights_freq-s16-s16.png",
-    ]
+    assert _names(paths) == ["gain_flagging-weights_freq-s00-s16.png"]
     assert all(os.path.exists(path) for path in paths)
 
 
-def test_should_save_curve_fit_plots_of_4_stations_per_page(tmp_path):
+def test_should_save_curve_fit_plots_of_all_stations_on_one_page(tmp_path):
     gain_fits = _gain_fits(nstations=5)
 
     paths = plot_curve_fit(
@@ -73,10 +70,7 @@ def test_should_save_curve_fit_plots_of_4_stations_per_page(tmp_path):
         figure_title="Curve fit",
     )
 
-    assert _names(paths) == [
-        "curve_fit_gain-curve-amp-phase_freq-s00-s03.png",
-        "curve_fit_gain-curve-amp-phase_freq-s04-s04.png",
-    ]
+    assert _names(paths) == ["curve_fit_gain-curve-amp-phase_freq-s00-s04.png"]
     assert all(os.path.exists(path) for path in paths)
 
 

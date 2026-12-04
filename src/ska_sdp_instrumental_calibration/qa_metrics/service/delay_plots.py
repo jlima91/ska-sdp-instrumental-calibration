@@ -51,7 +51,7 @@ def get_delay_plots(
     """
     return draw_plots(
         field_metadata,
-        [_delay_gain_plots, _station_delays_plot],
+        [_station_delays_plot, _delay_gain_plots],
         report_folder,
     )
 

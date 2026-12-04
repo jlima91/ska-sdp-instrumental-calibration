@@ -84,13 +84,13 @@ class PlotGaintable:
             x=None,
             hue="Jones_Solutions",
             col="Station",
-            col_wrap=5,
+            col_wrap=4,
             add_legend=True,
             add_colorbar=False,
             sharex=True,
             sharey=True,
             edgecolors="none",
-            aspect=1.5,
+            aspect=1,
             s=8,
         )
 
@@ -254,7 +254,7 @@ class PlotGaintable:
         plt.close()
 
         if plot_all_stations and jones_term == _BANDPASS_PLOTS__.GAINS:
-            paths.append(self._plot_all_stations(gaintable))
+            paths = [self._plot_all_stations(gaintable)] + paths
 
         logger.info(f"Gaintable plots saved with prefix {self._path_prefix}.")
         return paths

@@ -27,7 +27,6 @@
     {% for plot in plots %}
     <figure class="plot">
       <img src="{{ plot }}" alt="{{ plot }}" loading="lazy">
-      <figcaption>{{ plot.rsplit("/", 1)[-1] }}</figcaption>
     </figure>
     {% endfor %}
   </div>

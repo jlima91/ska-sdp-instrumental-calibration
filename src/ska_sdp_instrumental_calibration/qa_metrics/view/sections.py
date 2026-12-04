@@ -129,10 +129,10 @@ class TableSection(Section):
 
     template: ClassVar[str] = "sections/table.html"
     title: str = field(init=True)
-    plots: PlotsSection | None = None
     columns: list[Column | ColumnGroup] = field(default_factory=list)
     rows: list[dict] | None = None
     item_name: str = "stations"
+    plots: PlotsSection = field(default_factory=PlotsSection)
 
 
 @dataclass

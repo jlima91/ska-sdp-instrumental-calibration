@@ -31,6 +31,7 @@ button {
   border: 1px solid var(--ska-grey); border-radius: 6px;
 }
 button:hover { color: var(--ska-magenta); border-color: var(--ska-magenta); }
+.button-icon { width: 1.1em; height: 1.1em; margin-right: 8px; vertical-align: -0.2em; }
 main { max-width: 1320px; margin: 0 auto; padding: 32px 64px; }
 .source { margin: 8px 0 40px; font-size: 22px; color: var(--label); }
 .source strong { color: var(--ska-navy); }

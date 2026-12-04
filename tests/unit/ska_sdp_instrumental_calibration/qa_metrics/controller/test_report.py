@@ -22,6 +22,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     CableDelaysSection,
     FlaggingStatisticsSection,
     MetadataSection,
+    PlotsSection,
 )
 
 # Report of the whole run, written when no field report can be built: it
@@ -213,7 +214,10 @@ def test_should_raise_after_writing_reports_if_a_section_has_exit_status(
 
     def _failing_bandpass_section(field_metadata, **kwargs):
         return BandpassFitSection(
-            columns=[], rows=[], exit_status="Station s1 fails"
+            columns=[],
+            rows=[],
+            exit_status="Station s1 fails",
+            plots=PlotsSection("Bandpass Plots"),
         )
 
     with patch.dict(

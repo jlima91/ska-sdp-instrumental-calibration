@@ -9,6 +9,8 @@ deferred task, raises its errors instead of logging them, and returns the
 paths of the images it saves.
 """
 
+from math import ceil
+
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
@@ -57,9 +59,11 @@ def plot_flag_gain(
     gaintable = gaintable.assign_coords({"pol": polstrs})
     stations = gaintable.antenna_name
 
-    n_rows = 4
     n_cols = 4
-    plots_per_group = n_rows * n_cols
+    n_rows = ceil(stations.size / n_cols)
+
+    plots_per_group = int(n_rows * n_cols)
+
     plot_groups = np.split(
         stations,
         range(plots_per_group, stations.size, plots_per_group),
@@ -68,7 +72,7 @@ def plot_flag_gain(
     paths = []
     for stations in plot_groups:
         station_names = stations.values
-        fig = plt.figure(layout="constrained", figsize=(18, 18))
+        fig = plt.figure(layout="constrained", figsize=(18, 4.5 * n_rows))
         subfigs = fig.subfigures(n_rows, n_cols).reshape(-1)
         primary_axes = None
 
@@ -141,8 +145,8 @@ def plot_curve_fit(
 
     gaintable = gaintable.assign_coords({"pol": polstrs})
     stations = gaintable.antenna_name
-    n_rows = 2
     n_cols = 2
+    n_rows = ceil(stations.size / n_cols)
     plots_per_group = n_rows * n_cols
     plot_groups = np.split(
         stations,
@@ -198,7 +202,7 @@ def plot_curve_fit(
         cmap = plt.get_cmap("tab10")
         pol_colors = {pol: cmap(i) for i, pol in enumerate(pol_labels)}
 
-        fig = plt.figure(layout="constrained", figsize=(24, 18))
+        fig = plt.figure(layout="constrained", figsize=(24, 9 * n_rows))
         subfigs = fig.subfigures(n_rows, n_cols).reshape(-1)
 
         scatter_kwargs = dict(alpha=0.4, s=15)
