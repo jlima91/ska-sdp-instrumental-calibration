@@ -1,12 +1,12 @@
 """
 Metadata of a field recorded by load_data: its stations, their positions,
-its measurement sets, their timestamps and its number of channels, looked
-up in its run metadata.
+its measurement sets, their timestamps, its number of channels and its
+phase centre, looked up in its run metadata.
 """
 
 from ..domain.metadata import FileInformation, StationConfiguration
 from .field_metadata import FieldMetadata
-from .manifest_schema import ManifestSchema
+from .manifest_schema import ManifestSchema, PhaseCentre
 
 
 def get_station_configuration(
@@ -183,4 +183,25 @@ def get_channels(field_metadata: FieldMetadata) -> int | None:
     """
     return field_metadata.get_data_for(
         ManifestSchema.METADATA_SUMMARY.CHANNELS
+    )
+
+
+def get_phase_centre(field_metadata: FieldMetadata) -> PhaseCentre | None:
+    """
+    Get the phase centre of a field from its run metadata.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with its phase centre as recorded by
+        load_data.
+
+    Returns
+    -------
+    PhaseCentre or None
+        Right ascension ``ra`` and declination ``dec``, in degrees, or
+        None if not recorded.
+    """
+    return field_metadata.get_data_for(
+        ManifestSchema.METADATA_SUMMARY.PHASE_CENTRE
     )

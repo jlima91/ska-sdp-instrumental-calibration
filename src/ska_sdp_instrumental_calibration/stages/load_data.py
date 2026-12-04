@@ -191,6 +191,15 @@ def load_data_stage(
                 )
             },
         )
+        phasecentre = upstream_output.vis.phasecentre
+        run_metadata.add_for_field(
+            upstream_output.field_id,
+            ManifestSchema.METADATA_SUMMARY.PHASE_CENTRE,
+            {
+                "ra": float(phasecentre.ra.deg),
+                "dec": float(phasecentre.dec.deg),
+            },
+        )
 
         run_metadata.add_for_field(
             upstream_output.field_id,

@@ -1,4 +1,4 @@
-{% from "components.html" import station_pill, truncated_path %}
+{% from "components.html" import error_message, station_pill, truncated_path %}
 {% set metadata = section %}
 <section class="subsection">
   <h3>File Information</h3>
@@ -22,12 +22,17 @@
 </section>
 
 <section class="subsection">
-  <h3>Array Configuration</h3>
+  <h3 class="array-configuration-title">Array Configuration</h3>
   <div class="array-configuration">
     <ul class="stations">
       {% for station_id, station_name in metadata.station_configuration.station_names.items() %}
       {{ station_pill(station_id, station_name) }}
       {% endfor %}
     </ul>
+    {% for plot in metadata.uv_coverage_plots %}
+    <img class="uv-coverage" src="{{ plot }}" alt="UV coverage">
+    {% else %}
+    {{ error_message("No UV coverage plot could be drawn: see QA metric log for the reason.") }}
+    {% endfor %}
   </div>
 </section>

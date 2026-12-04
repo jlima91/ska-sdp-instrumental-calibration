@@ -24,6 +24,8 @@ them by name, and private ones would look unused. Call them through
 sections.
 """
 
+import os
+
 from ..repository.delaytable import get_delaytable_paths, read_delaytable
 from ..repository.field_metadata import FieldMetadata
 from ..repository.gaintable import (
@@ -38,6 +40,7 @@ from ..service.cable_delays import get_cable_delays
 from ..service.delay_plots import get_delay_plots
 from ..service.flagging_plots import get_flagging_plots
 from ..service.flagging_statistics import get_flagged_from_gaintable
+from ..service.metadata_plots import get_metadata_plots
 from ..service.metadata_summary import (
     get_channels,
     get_file_information,
@@ -126,7 +129,7 @@ def flagging_statistics_section(
 
 @section_registry(MetadataSection)
 def metadata_section(
-    field_metadata: FieldMetadata, **kwargs
+    field_metadata: FieldMetadata, *, report_folder: str, **kwargs
 ) -> MetadataSection:
     """
     Build the metadata summary section of a field.
@@ -139,13 +142,16 @@ def metadata_section(
     ----------
     field_metadata : FieldMetadata
         Run metadata of the field, with its measurement sets, their
-        timestamps, its stations and, optionally, its channels.
+        timestamps, its stations, optionally its channels.
+    report_folder : str
+        Report folder of the measurement set; the metadata plots are
+        saved in its plots directory.
 
     Returns
     -------
     MetadataSection
         File information, observation parameters and stations of the
-        field.
+        field, with its UV coverage plot.
 
     Raises
     ------
@@ -159,6 +165,10 @@ def metadata_section(
             get_timestamps(field_metadata), get_channels(field_metadata)
         ),
         station_configuration=get_station_configuration(field_metadata),
+        uv_coverage_plots=[
+            os.path.relpath(plot, report_folder)
+            for plot in get_metadata_plots(field_metadata, report_folder)
+        ],
     )
 
 

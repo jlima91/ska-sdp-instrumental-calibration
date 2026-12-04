@@ -261,6 +261,13 @@ class StationEntry(TypedDict):
     position: list[float]
 
 
+class PhaseCentre(TypedDict):
+    """Phase centre of a field, in degrees."""
+
+    ra: float
+    dec: float
+
+
 class ManifestSchema:
     """
     Namespace of the QA sections in the run metadata, e.g.
@@ -278,6 +285,9 @@ class ManifestSchema:
         CHANNELS = "channels", LabelSpec(Level.FIELD_SINGLE, int)
         STATION_CONFIGURATION = "stations", LabelSpec(
             Level.FIELD_SINGLE, dict[str, StationEntry]
+        )
+        PHASE_CENTRE = "phase_centre", LabelSpec(
+            Level.FIELD_SINGLE, PhaseCentre
         )
 
     class FLAGGING(QASectionLabel):

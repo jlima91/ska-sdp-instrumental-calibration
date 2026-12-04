@@ -1,10 +1,11 @@
 """
-Metadata of a field for the QA report: its files, observation parameters
-and stations.
+Metadata of a field for the QA report: its files, observation parameters,
+stations and UV coverage.
 """
 
 from dataclasses import dataclass
 
+import numpy as np
 from astropy.time import Time
 
 
@@ -76,3 +77,21 @@ class StationConfiguration:
     """
 
     station_names: dict[str, str]
+
+
+@dataclass
+class UVCoverage:
+    """
+    UV coverage of a field: the u and v coordinates of each baseline at
+    each timestamp, towards its phase centre.
+
+    Parameters
+    ----------
+    u : np.ndarray
+        u coordinates, in metres, of dimensions (time, baseline).
+    v : np.ndarray
+        v coordinates, in metres, of dimensions (time, baseline).
+    """
+
+    u: np.ndarray
+    v: np.ndarray

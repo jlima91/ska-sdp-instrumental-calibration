@@ -109,16 +109,21 @@ dd { margin: 0; font-weight: 600; min-width: 0; }
 }
 .truncate-start bdi { direction: ltr; unicode-bidi: isolate; }
 
-/* Array configuration: stations, then room for the UV coverage plot */
+/* Array configuration: stations, then the UV coverage plot */
+.array-configuration-title { width: var(--stations-width); }
 .array-configuration {
   display: grid; grid-template-columns: var(--stations-width) 1fr;
   gap: var(--array-configuration-gap); align-items: start;
 }
 .stations {
   display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+  align-content: start; box-sizing: border-box;
   max-height: 200px; overflow-y: auto;
   margin: 0; padding: 16px; list-style: none;
   border: 1px solid var(--ska-navy); border-radius: 12px;
+}
+.array-configuration:has(.uv-coverage) .stations {
+  height: 0; min-height: 100%; max-height: none;
 }
 .station-pill {
   display: flex; gap: 8px; padding: 6px 12px; font-size: 14px;
@@ -126,6 +131,7 @@ dd { margin: 0; font-weight: 600; min-width: 0; }
 }
 .pill-id { font-weight: 700; }
 .pill-name { font-family: monospace; color: var(--label); }
+.uv-coverage { display: block; max-width: 100%; height: auto; }
 
 /* Tables: sortable headers and pagination footer */
 .table-card { border: 1px solid var(--line); border-radius: 4px; }

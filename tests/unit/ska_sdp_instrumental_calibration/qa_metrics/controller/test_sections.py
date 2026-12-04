@@ -70,14 +70,20 @@ STATION_NAMES = {"station_a": "0", "station_b": "1"}
 def plot_services():
     with patch(f"{CONTROLLER}.get_delay_plots") as delay, patch(
         f"{CONTROLLER}.get_bandpass_plots"
-    ) as bandpass, patch(f"{CONTROLLER}.get_flagging_plots") as flagging:
+    ) as bandpass, patch(
+        f"{CONTROLLER}.get_flagging_plots"
+    ) as flagging, patch(
+        f"{CONTROLLER}.get_metadata_plots"
+    ) as metadata:
         delay.return_value = ["/qa/report/ms_a/plots/delay.png"]
         bandpass.return_value = ["/qa/report/ms_a/plots/bandpass.png"]
         flagging.return_value = ["/qa/report/ms_a/plots/gain_flagging.png"]
+        metadata.return_value = ["/qa/report/ms_a/plots/uv_coverage.png"]
         yield {
             CableDelaysSection: delay,
             BandpassFitSection: bandpass,
             FlaggingStatisticsSection: flagging,
+            MetadataSection: metadata,
         }
 
 
@@ -132,7 +138,7 @@ def test_should_get_metadata_section_of_a_field(read_gaintable_mock):
     )
 
     assert section_registry.build(
-        MetadataSection, field_metadata
+        MetadataSection, field_metadata, **BUILD_KWARGS
     ) == MetadataSection(
         file_information=FileInformation(
             input_ms=["/data/a.ms"], output_path="/qa/dir"
@@ -145,6 +151,7 @@ def test_should_get_metadata_section_of_a_field(read_gaintable_mock):
         ),
         # Stations as recorded by load_data
         station_configuration=StationConfiguration(STATION_NAMES),
+        uv_coverage_plots=["plots/uv_coverage.png"],
     )
     # Stations are recorded by load_data: no gaintable is read
     read_gaintable_mock.assert_not_called()
@@ -161,7 +168,9 @@ def test_should_join_observation_parameters_of_all_ms_along_time():
         }
     )
 
-    qa_metadata = section_registry.build(MetadataSection, field_metadata)
+    qa_metadata = section_registry.build(
+        MetadataSection, field_metadata, **BUILD_KWARGS
+    )
 
     assert qa_metadata.observation_parameters == ObservationParameters(
         start_time=5.0,
@@ -185,7 +194,9 @@ def test_should_leave_channels_unset_if_not_recorded():
         }
     )
 
-    qa_metadata = section_registry.build(MetadataSection, field_metadata)
+    qa_metadata = section_registry.build(
+        MetadataSection, field_metadata, **BUILD_KWARGS
+    )
 
     assert qa_metadata.observation_parameters.channels is None
 
@@ -233,7 +244,9 @@ def test_should_get_error_section_if_qa_metadata_is_missing(
 ):
     field_metadata = _field_metadata(metadata_summary)
 
-    section = section_registry.build(MetadataSection, field_metadata)
+    section = section_registry.build(
+        MetadataSection, field_metadata, **BUILD_KWARGS
+    )
 
     _assert_metadata_error_section(section, cause_match="field_a")
     read_gaintable_mock.assert_not_called()

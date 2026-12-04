@@ -99,6 +99,9 @@ class MetadataSection(Section):
         Observation parameters of the field.
     station_configuration : StationConfiguration
         Stations of the field.
+    uv_coverage_plots : list[str]
+        Paths of the UV coverage plot, relative to the report folder,
+        shown next to the stations. Empty if it could not be drawn.
     """
 
     title: str = field(default="Metadata summary", init=False)
@@ -106,6 +109,7 @@ class MetadataSection(Section):
     file_information: FileInformation
     observation_parameters: ObservationParameters
     station_configuration: StationConfiguration
+    uv_coverage_plots: list[str] = field(default_factory=list)
 
 
 @dataclass

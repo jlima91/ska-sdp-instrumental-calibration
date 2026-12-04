@@ -1,5 +1,6 @@
 import numpy as np
 import xarray as xr
+from astropy.coordinates import SkyCoord
 from mock import MagicMock, call, patch
 
 from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema import (  # noqa: E501
@@ -32,6 +33,7 @@ def _mock_vis(timestamps=(1.0, 2.0)):
     vis.configuration.names.data = np.array(STATION_NAMES)
     vis.configuration.stations.data = np.array(STATION_IDS)
     vis.configuration.xyz.data = np.array(STATION_XYZ)
+    vis.phasecentre = SkyCoord(ra=90.0, dec=-30.0, unit="deg")
     return vis
 
 
@@ -169,6 +171,9 @@ def test_should_load_data_from_existing_cached_zarr_file(
         )
         == RECORDED_STATIONS
     )
+    assert field_metadata.get_data_for(
+        ManifestSchema.METADATA_SUMMARY.PHASE_CENTRE
+    ) == {"ra": 90.0, "dec": -30.0}
     assert field_metadata.get_data_for(
         ManifestSchema.FLAGGING.PRE_FLAGGING
     ) == {"vis": pre_flagging_data_path}
