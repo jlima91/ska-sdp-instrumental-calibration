@@ -183,14 +183,14 @@ def test_should_divide_bandpass_by_ref_ant_and_preserve_phase(generate_vis):
     assert np.allclose(actual_amp, expected_amp)
 
 
-def test_carry_over_flags_should_keep_reference_flags(generate_vis):
+def test_carry_over_flags_should_flag_whole_jones(generate_vis):
     vis, _ = generate_vis
     reference = create_gaintable_from_visibility(
         vis.chunk(frequency=1), jones_type="B"
     )
     weight = reference.CALPARAM_WEIGHT.values.copy()
     gain = reference.CALPARAM_GAIN.values.copy()
-    # Flag one solution, as flag_gain with apply_flag does
+    # Flag only YY of one solution, as flag_gain with apply_flag does
     weight[0, 1, 0, 3] = 0.0
     gain[0, 1, 0, 3] = 0.0
     reference = reference.assign(
@@ -203,13 +203,18 @@ def test_carry_over_flags_should_keep_reference_flags(generate_vis):
 
     result = carry_over_flags(solved, reference).compute()
 
+    # The whole Jones (all four polarizations) of that solution is flagged
     flagged = np.zeros(weight.shape, dtype=bool)
-    flagged[0, 1, 0, 3] = True
+    flagged[0, 1, 0, :] = True
+    assert result.CALPARAM_WEIGHT.dims == solved.CALPARAM_WEIGHT.dims
+    assert result.CALPARAM_GAIN.dims == solved.CALPARAM_GAIN.dims
     assert result.CALPARAM_WEIGHT.dtype == solved.CALPARAM_WEIGHT.dtype
     np.testing.assert_array_equal(result.CALPARAM_WEIGHT.values[flagged], 0)
     np.testing.assert_array_equal(result.CALPARAM_WEIGHT.values[~flagged], 1)
-    # Flagged entries keep the reference gain, the rest keep the solution
-    np.testing.assert_array_equal(result.CALPARAM_GAIN.values[flagged], 0)
+    # The flagged Jones keeps the reference gains, the rest the solution
+    np.testing.assert_array_equal(
+        result.CALPARAM_GAIN.values[flagged], gain[flagged]
+    )
     np.testing.assert_array_equal(
         result.CALPARAM_GAIN.values[~flagged],
         solved.CALPARAM_GAIN.values[~flagged],

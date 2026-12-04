@@ -14,7 +14,7 @@
     - The flagging statistics count flags in every polarization, not only XX.
     - With `normalize_gains`, the curve fit plot scales the fit like the data.
 3. `normalize_gains` in `flag_gain` only affects the curve fit plot, and is removed from `flag_on_gains`.
-4. `generate_channel_rm` keeps the flags of its input gaintable. It re-solves from a reset table, which used to drop every flag set by the bandpass solver and `flag_gain`, so the exported gaintable had none. Flagged solutions now keep zero weight and their input gain.
+4. `generate_channel_rm` keeps the flags of its input gaintable. It re-solves from a reset table, which used to drop every flag set by the bandpass solver and `flag_gain`, so the exported gaintable had none. Flags are applied per Jones matrix: if any polarization is flagged, all four get zero weight and keep their input gains, so no partly flagged Jones (e.g. flagged diagonals with unflagged cross-pols carrying the rotation) is exported.
 5. The `generate_channel_rm` bandpass stages plot is written again when the reference antenna has flagged (zeroed) gains. Those channels are left blank instead of failing the plot with "Singular matrix".
 
 ## 2.0.0

@@ -226,9 +226,14 @@ def carry_over_flags(
 
     A stage that solves into a :py:func:`reset_gaintable` starts with
     every weight at 1, which drops the flags set upstream by the solver
-    or by gain flagging. Where ``reference`` has zero weight, this sets
-    the weight in ``gaintable`` to 0 and restores the gain of
-    ``reference``, so a flagged solution passes through unchanged (for
+    or by gain flagging.
+
+    Flags are applied per Jones matrix: where any polarization of
+    ``reference`` has zero weight, every polarization of that time,
+    antenna and frequency is flagged. A partly flagged Jones matrix is
+    not a usable solution, and its cross-pols carry the Faraday rotation
+    after the RM stage. Flagged entries get weight 0 and the gains of
+    ``reference``, so a flagged Jones passes through unchanged (for
     example, zeroed by ``flag_gain`` with ``apply_flag``).
 
     Parameters
@@ -243,21 +248,25 @@ def carry_over_flags(
     -------
         New gaintable with the flags of ``reference`` applied.
     """
-    flagged = reference.CALPARAM_WEIGHT == 0
+    # One flag per Jones matrix, broadcast back over polarization by where
+    flagged = (reference.CALPARAM_WEIGHT == 0).any(dim="polarization")
+
+    gain = xr.where(
+        flagged,
+        reference.CALPARAM_GAIN,
+        gaintable.CALPARAM_GAIN,
+        keep_attrs=True,
+    )
+    weight = xr.where(
+        flagged,
+        0.0,
+        gaintable.CALPARAM_WEIGHT,
+        keep_attrs=True,
+    ).astype(gaintable.CALPARAM_WEIGHT.dtype)
 
     return gaintable.assign(
-        CALPARAM_GAIN=xr.where(
-            flagged,
-            reference.CALPARAM_GAIN,
-            gaintable.CALPARAM_GAIN,
-            keep_attrs=True,
-        ),
-        CALPARAM_WEIGHT=xr.where(
-            flagged,
-            0.0,
-            gaintable.CALPARAM_WEIGHT,
-            keep_attrs=True,
-        ).astype(gaintable.CALPARAM_WEIGHT.dtype),
+        CALPARAM_GAIN=gain.transpose(*gaintable.CALPARAM_GAIN.dims),
+        CALPARAM_WEIGHT=weight.transpose(*gaintable.CALPARAM_WEIGHT.dims),
     )
 
 
