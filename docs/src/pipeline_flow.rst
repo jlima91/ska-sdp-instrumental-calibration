@@ -181,12 +181,22 @@ The solve is set with ``run_solver_config``: the ``solver`` algorithm (``gain_su
 flag_gain
 ^^^^^^^^^
 
-``flag_gain`` is off by default. It flags outliers in the gain table, without using the visibilities. For each station, it removes the trend of the gains (``soltype``: ``amplitude``, ``phase``, ``amp-phase`` or ``real-imag``) across frequency with a fit of order ``order``, and flags the values further than ``n_sigma`` times the median absolute deviation. With ``n_sigma_rolling``, it also flags the regions whose running RMS (over ``window_size`` channels) is too high. The flagging repeats up to ``max_ncycles`` times. With ``apply_flag``, the flags are written to the weights of the gain table.
+``flag_gain`` is off by default. It flags outliers in the gain table, without using the visibilities. Each station and polarisation is flagged on its own, along frequency; the cross polarisations are skipped unless ``skip_cross_pol`` is false. Gains that already have zero weight, or that are not finite, are flagged and left out of every step.
+
+The components flagged are set by ``soltype``: ``amplitude``, ``phase``, ``amp-phase`` or ``real-imag``. A value is an outlier when it is further than ``n_sigma`` times sigma from the trend, where sigma is 1.4826 times the median absolute deviation (MAD). The steps are:
+
+#. **Pre-flag.** Gross outliers are flagged on the raw values, before any fit, so they cannot pull the fit. Phases are measured about their circular median, with the deviations wrapped to [-180, 180] degrees, so phases either side of ±180 degrees are not seen as outliers. ``real-imag`` gains are pre-flagged on their amplitude.
+#. **Fit.** The trend of the gains is fitted with a phasor model: a delay, with an envelope that is a complex polynomial of order ``order``. This fit is used for every ``soltype``.
+#. **Flag.** The residuals of each component about the fit are flagged. Phase residuals are wrapped to [-180, 180] degrees. With ``n_sigma_rolling`` (0, the default, turns it off), the regions whose running RMS over ``window_size`` channels is higher than ``n_sigma_rolling`` times 1.4826 times the median RMS are also flagged. The running RMS ignores flagged channels.
+
+The fit and flag steps repeat, without the flagged channels, until no new channel is flagged or for ``max_ncycles`` cycles. The flags always set the weights of the gain table to zero. With ``apply_flag`` (the default), the flagged gains are also set to zero. ``normalize_gains`` only changes the curve fit plot, not the flagging. The percentage of flagged channels per station, over every polarisation, is logged.
 
 generate_channel_rm
 ^^^^^^^^^^^^^^^^^^^
 
 ``generate_channel_rm`` is off by default. It fits a rotation measure per station to the current gain table, re-predicts ``modelvis`` with these rotation measures, and solves for the gains again, on the **un-normalised** ``vis`` (or ``corrected_vis``) and the re-predicted ``modelvis``. When ``beam_normalised_modelvis`` is produced, it is updated from the new ``modelvis``, so a later initial solve stays consistent.
+
+The solve starts from a reset gain table, so the flags of the input gain table (from the solver or ``flag_gain``) are carried over to the new one. They are carried per Jones matrix: if any polarisation of a station and channel is flagged, all four get zero weight and keep their input gains. A partly flagged Jones matrix, for example with flagged diagonals and unflagged cross polarisations, is never exported.
 
 smooth_gain_solution
 ^^^^^^^^^^^^^^^^^^^^
