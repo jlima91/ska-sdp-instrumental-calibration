@@ -716,6 +716,38 @@ def test_should_not_flag_clean_phases_wrapping_across_pi(seed):
     assert not flags.any()
 
 
+@pytest.mark.parametrize("soltype", ["phase", "amp-phase"])
+@pytest.mark.parametrize("centre", [np.pi, np.pi - 0.05, -np.pi + 0.05])
+@pytest.mark.parametrize("seed", range(3))
+def test_should_not_flag_clean_phases_centred_on_pi(soltype, centre, seed):
+    # Phase near +/-pi with no delay: about half the channels sit on each
+    # side of the wrap. A linear median put the pre-flag centre on one side
+    # and flagged most of the other (about 50%).
+    rng = np.random.default_rng(seed)
+    gains = np.exp(1j * (centre + 0.05 * rng.standard_normal(FREQ.size)))
+
+    flags, _ = _flagger(soltype).flag_dimension(
+        gains, np.ones(FREQ.size), "a1", "X", "X"
+    )
+
+    assert not flags.any()
+
+
+def test_pre_flag_should_wrap_angles_about_circular_median():
+    rng = np.random.default_rng(0)
+    phase = np.angle(np.exp(1j * (np.pi + 0.05 * rng.standard_normal(256))))
+    outliers = [10, 200]
+    phase[outliers] = 0.0  # pi away from the centre
+    flags = np.zeros(256, dtype=bool)
+    flagger = MADFlagger(12.0)
+
+    new_flags = flagger.pre_flag(phase, flags, angular=True)
+
+    np.testing.assert_array_equal(np.where(new_flags)[0], outliers)
+    # Treated as plain numbers, the wrapped half looks 2 pi away
+    assert flagger.pre_flag(phase, flags).sum() > 50
+
+
 def test_phase_residuals_are_wrapped():
     residuals = _flagger("phase")._residuals(
         {"phase_fit": np.array([3.1])}, {"phase_fit": np.array([-3.1])}
@@ -735,6 +767,52 @@ def test_should_flag_only_the_outlier_for_real_imag(delay, noise):
     )
 
     np.testing.assert_array_equal(np.where(flags)[0], [100])
+
+
+def test_should_pre_flag_real_imag_on_amplitude_only():
+    gains = _bandpass_gains(0.0)
+    flagger = _flagger("real-imag")
+
+    with patch.object(
+        flagger.preflagger,
+        "pre_flag",
+        wraps=flagger.preflagger.pre_flag,
+    ) as pre_flag_mock:
+        flagger.flag_dimension(gains, np.ones(FREQ.size), "a1", "X", "X")
+
+    pre_flag_mock.assert_called_once()
+    np.testing.assert_allclose(pre_flag_mock.call_args.args[0], np.abs(gains))
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_should_not_flag_clean_near_constant_gains_for_real_imag(seed):
+    rng = np.random.default_rng(seed)
+    noise = rng.standard_normal(FREQ.size) + 1j * rng.standard_normal(
+        FREQ.size
+    )
+    gains = np.exp(0.3j) * (1 + 0.01 * noise)
+
+    flags, _ = _flagger("real-imag").flag_dimension(
+        gains, np.ones(FREQ.size), "a1", "X", "X"
+    )
+
+    assert not flags.any()
+
+
+@pytest.mark.parametrize("seed", range(5))
+@pytest.mark.parametrize("size", [1e2, 1e4])
+def test_should_flag_only_a_gross_outlier_for_real_imag(seed, size):
+    # Without a pre-flag the outlier drags the first fit, and the clean
+    # channels it pulls away are flagged for good
+    gains = _bandpass_gains(100e-9, seed=seed)
+    outlier = np.random.default_rng(seed).integers(FREQ.size)
+    gains[outlier] = size * (1 + 1j)
+
+    flags, _ = _flagger("real-imag").flag_dimension(
+        gains, np.ones(FREQ.size), "a1", "X", "X"
+    )
+
+    np.testing.assert_array_equal(np.where(flags)[0], [outlier])
 
 
 def test_mad_flagger_does_not_flag_when_sigma_is_zero():

@@ -6,9 +6,10 @@
 2. Fix the `flag_gain` stage:
     - A fully flagged antenna no longer crashes the stage.
     - `soltype: real-imag` no longer fails with "assignment destination is read-only". It now uses the same phasor fit as the other soltypes instead of a 3-channel running median, which flagged most channels of clean gains with a delay.
+    - `soltype: real-imag` is pre-flagged on the gain amplitude instead of the real and imag parts separately, which doubled the false flags on clean, near-constant gains.
     - NaN or infinite gains are flagged instead of crashing the fit.
     - Negative delays are fitted correctly; the initial guess used to drop their sign.
-    - Phase residuals are wrapped, so phases either side of ±180° are no longer flagged as outliers.
+    - Phases either side of ±180° are no longer flagged as outliers. Residuals are wrapped, and the pre-flag measures phases about their circular median with wrapped deviations; its linear median flagged about half of the clean channels of a phase centred on ±180°.
     - The phasor model is fitted on a centred, scaled frequency axis, so the fit no longer runs out of function evaluations.
     - The rolling RMS ignores flagged channels instead of blanking out their neighbours.
     - The flagging statistics count flags in every polarization, not only XX.

@@ -212,6 +212,37 @@ class PhasorPolyFit:
         return np.concatenate([result.real, result.imag])
 
 
+def _wrap(angle):
+    """Wrap angles in radians to [-pi, pi]."""
+    return np.angle(np.exp(1j * angle))
+
+
+def _circular_deviation(angle, valid):
+    """
+    Deviation of angles from their circular median, wrapped to [-pi, pi].
+
+    A linear median of angles that straddle +/-pi lands on one side of the
+    wrap, so the other side looks 2 pi away. The centre is instead taken as
+    the direction of the mean phasor, refined by the median of the wrapped
+    deviations about it, which is robust to outliers.
+
+    Parameters
+    ----------
+        angle : ndarray
+            Angles in radians.
+        valid : ndarray
+            Boolean mask of the angles to take the centre from.
+
+    Returns
+    -------
+        ndarray
+            Wrapped deviation of every angle from the centre.
+    """
+    centre = np.angle(np.nanmean(np.exp(1j * angle[valid])))
+    centre += np.nanmedian(_wrap(angle[valid] - centre))
+    return _wrap(angle - centre)
+
+
 class MADFlagger:
     def __init__(self, n_sigma):
         """
@@ -225,7 +256,7 @@ class MADFlagger:
         """
         self.n_sigma = n_sigma
 
-    def pre_flag(self, arr, flags):
+    def pre_flag(self, arr, flags, angular=False):
         """
         Flag outliers using Median Absolute Deviation (MAD).
 
@@ -236,6 +267,10 @@ class MADFlagger:
                 Not modified.
             flags : ndarray
                 Boolean mask indicating which elements are flagged.
+            angular : bool
+                If True, ``arr`` holds angles in radians. Deviations are
+                then wrapped to [-pi, pi] about a circular median, so
+                angles either side of +/-pi are not seen as 2 pi apart.
 
         Returns
         -------
@@ -248,12 +283,16 @@ class MADFlagger:
         if not np.any(valid):
             return no_flags
 
-        med = np.nanmedian(arr[valid])
-        sigma = MAD_TO_SIGMA * np.nanmedian(np.abs(arr[valid] - med))
+        if angular:
+            deviation = _circular_deviation(arr, valid)
+        else:
+            deviation = arr - np.nanmedian(arr[valid])
+
+        sigma = MAD_TO_SIGMA * np.nanmedian(np.abs(deviation[valid]))
         if not _is_usable_sigma(sigma):
             return no_flags
 
-        return valid & (np.abs(arr - med) > (self.n_sigma * sigma))
+        return valid & (np.abs(deviation) > (self.n_sigma * sigma))
 
     def flag(self, arr, flags):
         """
@@ -383,6 +422,12 @@ class GainFlagger:
     # Components that are angles, whose residuals must be wrapped
     ANGULAR_COMPONENTS = {"phase_fit"}
 
+    # Soltypes pre-flagged on the gain amplitude instead of their own
+    # components. Testing the real and imag parts separately doubled the
+    # false flags on clean, near-constant gains. Skipping the pre-flag let a
+    # gross outlier (e.g. RFI) drag the first fit and flag clean channels.
+    PRE_FLAG_ON_AMPLITUDE = {"real-imag"}
+
     def __init__(
         self,
         soltype: str,
@@ -452,7 +497,7 @@ class GainFlagger:
         for key, fit in fit_components.items():
             diff = data_components[key] - fit
             if key in self.ANGULAR_COMPONENTS:
-                diff = np.angle(np.exp(1j * diff))
+                diff = _wrap(diff)
             residuals[key] = diff
         return residuals
 
@@ -496,8 +541,15 @@ class GainFlagger:
 
         data_components = self.soltype(gains)
 
-        for arr in data_components.values():
-            flags |= self.preflagger.pre_flag(arr, flags)
+        if self.soltype_name in self.PRE_FLAG_ON_AMPLITUDE:
+            pre_flag_components = {"amp_fit": np.abs(gains)}
+        else:
+            pre_flag_components = data_components
+
+        for key, arr in pre_flag_components.items():
+            flags |= self.preflagger.pre_flag(
+                arr, flags, angular=key in self.ANGULAR_COMPONENTS
+            )
 
         for cycle in range(self.max_ncycles):
 
