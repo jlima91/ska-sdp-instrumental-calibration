@@ -42,6 +42,18 @@ def _flagger(soltype, **kwargs):
     return GainFlagger(**cfg)
 
 
+def _stack_pols(per_pol, pols=("XX", "XY", "YX", "YY")):
+    """
+    Stack per-pol (time, antenna_name, frequency) arrays the way
+    apply_ufunc returns them: core dims (polarization, frequency) last.
+    """
+    return (
+        xr.concat(per_pol, dim="polarization")
+        .assign_coords(polarization=list(pols))
+        .transpose("time", "antenna_name", "polarization", "frequency")
+    )
+
+
 def test_should_flag_gains_for_amplitude():
     soltype = "amplitude"
     order = 2
@@ -70,7 +82,7 @@ def test_should_flag_gains_for_amplitude():
         freq=frequencies,
     )
 
-    flags, fits = flagger_obj.flag_dimension(gains, weights, None, None, None)
+    flags, fits = flagger_obj.flag_dimension(gains, weights, None, None)
 
     updated_weights = weights.copy()
     updated_weights[flags] = 0
@@ -111,7 +123,7 @@ def test_should_flag_gains_for_both_phase_and_amplitude():
         freq=frequencies,
     )
 
-    flags, fits = flagger_obj.flag_dimension(gains, weights, None, None, None)
+    flags, fits = flagger_obj.flag_dimension(gains, weights, None, None)
 
     updated_weights = weights.copy()
     updated_weights[flags] = 0
@@ -161,8 +173,7 @@ def test_should_flag_gains_for_real_imag():
         gains,
         weights,
         antenna_name="a1",
-        receptor1_name="X",
-        receptor2_name="Y",
+        polarization="XY",
     )
 
     updated_weights = weights.copy()
@@ -316,10 +327,14 @@ def test_should_perform_gain_flagging(apply_ufunc_mock):
         coords=coords2,
     )
 
-    apply_ufunc_mock.side_effect = [
-        (weight_flag_1, amp_fit_1),
-        (weight_flag_2, amp_fit_2),
-    ]
+    # One call for all pols. Cross pols are skipped by the ufunc, which
+    # returns False flags and zero fits for them.
+    no_flag = xr.zeros_like(weight_flag_1)
+    no_fit = xr.zeros_like(amp_fit_1)
+    apply_ufunc_mock.return_value = (
+        _stack_pols([weight_flag_1, no_flag, no_flag, weight_flag_2]),
+        _stack_pols([amp_fit_1, no_fit, no_fit, amp_fit_2]),
+    )
 
     result_gaintable, fits = flag_on_gains(
         gaintable,
@@ -333,7 +348,15 @@ def test_should_perform_gain_flagging(apply_ufunc_mock):
         apply_flag=True,
     )
 
-    assert apply_ufunc_mock.call_count == 2
+    apply_ufunc_mock.assert_called_once()
+    call_kwargs = apply_ufunc_mock.call_args.kwargs
+    assert call_kwargs["input_core_dims"] == [
+        ["polarization", "frequency"],
+        ["polarization", "frequency"],
+        [],
+    ]
+    assert call_kwargs["kwargs"]["polarizations"] == ["XX", "XY", "YX", "YY"]
+    assert call_kwargs["kwargs"]["skip_cross_pol"] is True
 
     assert "amp_fit" in fits
     assert "phase_fit" not in fits
@@ -426,88 +449,28 @@ def test_should_perform_gain_flagging_without_apply(
         "frequency": freq_coords,
     }
 
-    apply_ufunc_mock.side_effect = [
-        (
-            xr.DataArray(
-                np.array(
-                    [[0, 1, 1, 1, 1], [0, 1, 1, 1, 1]],
-                    dtype=bool,
-                ).reshape(1, nstations, nfreq),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-            xr.DataArray(
-                np.zeros((1, nstations, nfreq)),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-            xr.DataArray(
-                np.zeros((1, nstations, nfreq)),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-        ),
-        (
-            xr.DataArray(
-                np.array(
-                    [[1, 0, 1, 1, 1], [1, 0, 1, 1, 1]],
-                    dtype=bool,
-                ).reshape(1, nstations, nfreq),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-            xr.DataArray(
-                np.zeros((1, nstations, nfreq)),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-            xr.DataArray(
-                np.zeros((1, nstations, nfreq)),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-        ),
-        (
-            xr.DataArray(
-                np.array(
-                    [[1, 1, 0, 1, 1], [1, 1, 0, 1, 1]],
-                    dtype=bool,
-                ).reshape(1, nstations, nfreq),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-            xr.DataArray(
-                np.zeros((1, nstations, nfreq)),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-            xr.DataArray(
-                np.zeros((1, nstations, nfreq)),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-        ),
-        (
-            xr.DataArray(
-                np.array(
-                    [[1, 1, 1, 0, 1], [1, 1, 1, 0, 1]],
-                    dtype=bool,
-                ).reshape(1, nstations, nfreq),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-            xr.DataArray(
-                np.zeros((1, nstations, nfreq)),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-            xr.DataArray(
-                np.zeros((1, nstations, nfreq)),
-                dims=dims_flag,
-                coords=coords_flag,
-            ),
-        ),
+    # Flags per pol, for both stations: one channel unflagged per pol
+    flags_per_pol = [
+        xr.DataArray(
+            np.array([row, row], dtype=bool).reshape(1, nstations, nfreq),
+            dims=dims_flag,
+            coords=coords_flag,
+        )
+        for row in (
+            [0, 1, 1, 1, 1],
+            [1, 0, 1, 1, 1],
+            [1, 1, 0, 1, 1],
+            [1, 1, 1, 0, 1],
+        )
     ]
+    zero_fit = xr.DataArray(
+        np.zeros((1, nstations, nfreq)), dims=dims_flag, coords=coords_flag
+    )
+    apply_ufunc_mock.return_value = (
+        _stack_pols(flags_per_pol),
+        _stack_pols([zero_fit] * 4),
+        _stack_pols([zero_fit] * 4),
+    )
 
     gaintable, fits = flag_on_gains(
         gaintable,
@@ -521,7 +484,10 @@ def test_should_perform_gain_flagging_without_apply(
         apply_flag=False,
     )
 
-    assert apply_ufunc_mock.call_count == 4
+    apply_ufunc_mock.assert_called_once()
+    assert (
+        apply_ufunc_mock.call_args.kwargs["kwargs"]["skip_cross_pol"] is False
+    )
 
     expected_weights = np.array(
         [
@@ -609,7 +575,7 @@ def test_real_imag_fit_is_finite_on_every_channel():
     gains = _bandpass_gains(20e-9)
 
     _, fits = _flagger("real-imag").flag_dimension(
-        gains, np.ones(FREQ.size), "a1", "X", "Y"
+        gains, np.ones(FREQ.size), "a1", "XY"
     )
 
     assert set(fits) == {"real_fit", "imag_fit"}
@@ -620,7 +586,7 @@ def test_real_imag_fit_is_finite_on_every_channel():
 @pytest.mark.parametrize("soltype", SOLTYPES)
 def test_should_return_nan_fits_when_all_channels_are_flagged(soltype):
     flags, fits = _flagger(soltype).flag_dimension(
-        np.ones(FREQ.size, dtype=complex), np.zeros(FREQ.size), "a1", "X", "X"
+        np.ones(FREQ.size, dtype=complex), np.zeros(FREQ.size), "a1", "XX"
     )
 
     assert flags.all()
@@ -640,17 +606,18 @@ def test_flag_wrapper_handles_fully_flagged_antenna():
     )
 
     outputs = _flag_wrapper_ufunc_(
-        np.ones(FREQ.size, dtype=complex),
-        np.zeros(FREQ.size),
+        np.ones((1, FREQ.size), dtype=complex),
+        np.zeros((1, FREQ.size)),
         "a1",
         FREQ,
         cfg,
-        "X",
-        "X",
+        polarizations=["XX"],
+        skip_cross_pol=False,
     )
 
     # flags, then one array per fit (amp_fit, phase_fit)
     assert len(outputs) == 3
+    assert all(output.shape == (1, FREQ.size) for output in outputs)
     assert outputs[0].all()
 
 
@@ -663,7 +630,7 @@ def test_should_not_modify_input_gains(soltype):
     weights = np.ones(FREQ.size)
     weights[5] = 0
 
-    flags, _ = _flagger(soltype).flag_dimension(gains, weights, "a1", "X", "X")
+    flags, _ = _flagger(soltype).flag_dimension(gains, weights, "a1", "XX")
 
     np.testing.assert_array_equal(gains, expected)
     assert flags[5]
@@ -675,7 +642,7 @@ def test_should_flag_non_finite_gains():
     gains[20] = np.inf
 
     flags, _ = _flagger("amplitude").flag_dimension(
-        gains, np.ones(FREQ.size), "a1", "X", "X"
+        gains, np.ones(FREQ.size), "a1", "XX"
     )
 
     np.testing.assert_array_equal(np.where(flags)[0], [10, 20])
@@ -689,7 +656,7 @@ def test_should_catch_outliers_for_positive_and_negative_delays(delay):
     gains[outliers] *= 1.4
 
     flags, _ = _flagger("amplitude").flag_dimension(
-        gains, np.ones(FREQ.size), "a1", "X", "X"
+        gains, np.ones(FREQ.size), "a1", "XX"
     )
 
     np.testing.assert_array_equal(np.where(flags)[0], outliers)
@@ -710,7 +677,7 @@ def test_should_not_flag_clean_phases_wrapping_across_pi(seed):
     gains = _bandpass_gains(100e-9, noise=0.05, seed=seed)
 
     flags, _ = _flagger("phase").flag_dimension(
-        gains, np.ones(FREQ.size), "a1", "X", "X"
+        gains, np.ones(FREQ.size), "a1", "XX"
     )
 
     assert not flags.any()
@@ -727,7 +694,7 @@ def test_should_not_flag_clean_phases_centred_on_pi(soltype, centre, seed):
     gains = np.exp(1j * (centre + 0.05 * rng.standard_normal(FREQ.size)))
 
     flags, _ = _flagger(soltype).flag_dimension(
-        gains, np.ones(FREQ.size), "a1", "X", "X"
+        gains, np.ones(FREQ.size), "a1", "XX"
     )
 
     assert not flags.any()
@@ -763,7 +730,7 @@ def test_should_flag_only_the_outlier_for_real_imag(delay, noise):
     gains[100] += 30 * noise
 
     flags, _ = _flagger("real-imag").flag_dimension(
-        gains, np.ones(FREQ.size), "a1", "X", "X"
+        gains, np.ones(FREQ.size), "a1", "XX"
     )
 
     np.testing.assert_array_equal(np.where(flags)[0], [100])
@@ -778,7 +745,7 @@ def test_should_pre_flag_real_imag_on_amplitude_only():
         "pre_flag",
         wraps=flagger.preflagger.pre_flag,
     ) as pre_flag_mock:
-        flagger.flag_dimension(gains, np.ones(FREQ.size), "a1", "X", "X")
+        flagger.flag_dimension(gains, np.ones(FREQ.size), "a1", "XX")
 
     pre_flag_mock.assert_called_once()
     np.testing.assert_allclose(pre_flag_mock.call_args.args[0], np.abs(gains))
@@ -793,7 +760,7 @@ def test_should_not_flag_clean_near_constant_gains_for_real_imag(seed):
     gains = np.exp(0.3j) * (1 + 0.01 * noise)
 
     flags, _ = _flagger("real-imag").flag_dimension(
-        gains, np.ones(FREQ.size), "a1", "X", "X"
+        gains, np.ones(FREQ.size), "a1", "XX"
     )
 
     assert not flags.any()
@@ -809,7 +776,7 @@ def test_should_flag_only_a_gross_outlier_for_real_imag(seed, size):
     gains[outlier] = size * (1 + 1j)
 
     flags, _ = _flagger("real-imag").flag_dimension(
-        gains, np.ones(FREQ.size), "a1", "X", "X"
+        gains, np.ones(FREQ.size), "a1", "XX"
     )
 
     np.testing.assert_array_equal(np.where(flags)[0], [outlier])
@@ -903,6 +870,55 @@ def test_flag_on_gains_runs_end_to_end_on_dask_data(soltype):
         # The fully flagged antenna has no fit
         assert np.isnan(fit.values[0, 0, :, 0]).all()
         assert np.isfinite(fit.values[0, 1, :, 0]).all()
+
+
+@pytest.mark.parametrize("skip_cross_pol", [True, False])
+def test_flag_on_gains_should_skip_cross_pols_only_when_asked(skip_cross_pol):
+    gains = _bandpass_gains(20e-9)
+    gain_data = np.tile(gains[np.newaxis, np.newaxis, :, np.newaxis], 4)
+    gain_data = gain_data.reshape(1, 1, FREQ.size, 4)
+    # Outlier in the cross pol XY only
+    gain_data[0, 0, 50, 1] *= 10
+    weight_data = np.ones(gain_data.shape)
+
+    dims = ("time", "antenna_name", "frequency", "polarization")
+    coords = {
+        "time": [0.0],
+        "antenna_name": ["a0"],
+        "frequency": FREQ,
+        "polarization": ["XX", "XY", "YX", "YY"],
+    }
+    gaintable = xr.Dataset(
+        {
+            "CALPARAM_GAIN": xr.DataArray(gain_data, dims=dims, coords=coords),
+            "CALPARAM_WEIGHT": xr.DataArray(
+                weight_data, dims=dims, coords=coords
+            ),
+        }
+    ).chunk(frequency=64)
+
+    result, fits = flag_on_gains(
+        gaintable,
+        "amplitude",
+        order=3,
+        max_ncycles=5,
+        n_sigma=12.0,
+        n_sigma_rolling=0.0,
+        window_size=11,
+        skip_cross_pol=skip_cross_pol,
+        apply_flag=True,
+    )
+
+    expected_weight = weight_data.copy()
+    if skip_cross_pol:
+        # Cross pols are not flagged and have zero fits
+        np.testing.assert_array_equal(fits["amp_fit"].values[..., 1:3], 0.0)
+    else:
+        expected_weight[0, 0, 50, 1] = 0
+        assert np.isfinite(fits["amp_fit"].values).all()
+    np.testing.assert_array_equal(
+        result.CALPARAM_WEIGHT.values, expected_weight
+    )
 
 
 @patch(

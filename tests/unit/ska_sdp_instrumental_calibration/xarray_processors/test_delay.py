@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 import xarray as xr
 
 from ska_sdp_instrumental_calibration.data_managers.schema.calibration_set import (  # noqa: E501
@@ -277,6 +278,26 @@ def test_apply_delay_to_gaintable_should_preserve_chunks():
         gaintable.CALPARAM_GAIN.values[..., 3],
         atol=1e-6,
     )
+
+
+def test_apply_delay_to_gaintable_should_raise_for_missing_pol():
+    ntime, nant = 1, 2
+    frequency = np.linspace(100e6, 150e6, 8)
+    delay = np.zeros((ntime, nant, 2))
+    offset = np.zeros((ntime, nant, 2))
+
+    gaintable = _gaintable_with_known_delays(delay, offset, frequency)
+    # RR is not a gaintable pol: get_indexer would return -1 for it
+    delaytable = DelayTable.constructor(
+        delay=delay,
+        offset=offset,
+        time=gaintable.time.values,
+        antenna_name=gaintable.antenna_name.values,
+        pol=["XX", "RR"],
+    )
+
+    with pytest.raises(ValueError, match="are not all in the gaintable pols"):
+        apply_delay_to_gaintable(gaintable, delaytable, inverse=True)
 
 
 def test_create_delaytable_from_vis(generate_vis):
