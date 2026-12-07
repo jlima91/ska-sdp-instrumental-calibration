@@ -7,8 +7,6 @@ from numpy.exceptions import ComplexWarning
 from scipy.optimize import curve_fit
 
 from ..data_managers.schema.calibration_set import GainCalibrationSetXds
-from ..data_managers.schema.polarization import jones_to_pol, pol_index
-from ..numpy_processors._utils import stack_2x2
 from ..scheduler import delayed
 from ._utils import with_chunks
 
@@ -506,8 +504,7 @@ class GainFlagger:
         gains: np.ndarray,
         weights: np.ndarray,
         antenna_name: str,
-        receptor1_name: str,
-        receptor2_name: str,
+        polarization: str,
     ) -> tuple[np.ndarray, dict]:
         """
         Applies flagging to chunk of gaintable with detrending/fitting
@@ -521,10 +518,8 @@ class GainFlagger:
             Weight of gains. Shape: (freq,)
         antenna_name
             Antenna name
-        receptor1_name
-            Receptor1 name. e.g. 'X'
-        receptor2_name
-            Receptor2 name. e.g. 'Y'
+        polarization
+            Polarization label. e.g. 'XY'
 
         Returns
         -------
@@ -578,12 +573,11 @@ class GainFlagger:
 
             if not np.any(cycle_flags):
                 logger.info(
-                    "Converged at cycle %d: antenna=%s receptors=[%s,%s] "
+                    "Converged at cycle %d: antenna=%s pol=%s "
                     "MAD=%.5f flagged=%.2f%% soltype=%s",
                     cycle + 1,
                     antenna_name,
-                    receptor1_name,
-                    receptor2_name,
+                    polarization,
                     cycle_sigma if cycle_sigma is not None else float("nan"),
                     percent_flagged,
                     self.soltype_name,
@@ -591,12 +585,11 @@ class GainFlagger:
                 break
 
             logger.info(
-                "Gain flagging cycle %d: antenna=%s receptors=[%s,%s] "
+                "Gain flagging cycle %d: antenna=%s pol=%s "
                 "MAD=%.5f flagged=%.2f%% soltype=%s",
                 cycle + 1,
                 antenna_name,
-                receptor1_name,
-                receptor2_name,
+                polarization,
                 cycle_sigma if cycle_sigma is not None else float("nan"),
                 percent_flagged,
                 self.soltype_name,
@@ -611,52 +604,64 @@ def _flag_wrapper_ufunc_(
     antenna_name: str,
     freq: np.ndarray,
     cfg: dict,
-    receptor1_name: str,
-    receptor2_name: str,
+    polarizations: list[str],
+    skip_cross_pol: bool,
 ) -> tuple[np.ndarray, ...]:
     """
     This function acts as the bridge between the flag_on_gains which calls
     apply_ufunc, and the actual flaggers.
 
+    Every polarization is flagged on its own, except the cross pols when
+    ``skip_cross_pol`` is set: those get ``False`` flags and zero fits.
+
     Parameters
     ----------
     gains
-        Gain solutions. Shape: (freq,).
+        Gain solutions. Shape: (pol, freq).
     weights
-        Weight of gains. Shape: (freq,).
+        Weight of gains. Shape: (pol, freq).
     antenna_name
         Antenna name
     freq
         Frequency axis values. Shape: (freq,).
     cfg
         Named parameters passed to GainFlagger constructor
-    receptor1_name
-        Name of the first receptor
-    receptor2_name
-        Name of the second receptor
+    polarizations
+        Polarization labels along the pol axis. e.g. ['XX', 'XY', ...]
+    skip_cross_pol
+        Do not flag the cross polarizations, e.g. 'XY'.
 
     Returns
     -------
         A variable length tuple of numpy arrays, containing:
 
-        - New flags. Shape: (freq,). Dtype: bool
+        - New flags. Shape: (pol, freq). Dtype: bool
         - Curve fits corresponding to each solution (amp / phase / real / imag)
-          Size of the tuple depends on how many type of fits were applied.
+          Shape: (pol, freq). Size of the tuple depends on how many type of
+          fits were applied.
     """
     flagger = GainFlagger(freq=freq, **cfg)
-    new_flags, fits = flagger.flag_dimension(
-        gains,
-        weights,
-        antenna_name=antenna_name,
-        receptor1_name=receptor1_name,
-        receptor2_name=receptor2_name,
-    )
+    fit_names = _fit_names(cfg["soltype"])
 
-    outputs = [new_flags]
-    for key in fits:
-        outputs.append(fits[key])
+    new_flags = np.zeros(gains.shape, dtype=bool)
+    fits = {name: np.zeros(gains.shape) for name in fit_names}
 
-    return tuple(outputs)
+    for polidx, pol in enumerate(polarizations):
+        # Cross pols are those whose two receptors differ, e.g. 'XY'
+        if skip_cross_pol and pol[0] != pol[1]:
+            continue
+
+        pol_flags, pol_fits = flagger.flag_dimension(
+            gains[polidx],
+            weights[polidx],
+            antenna_name=antenna_name,
+            polarization=pol,
+        )
+        new_flags[polidx] = pol_flags
+        for name in fit_names:
+            fits[name][polidx] = pol_fits[name]
+
+    return (new_flags, *(fits[name] for name in fit_names))
 
 
 def _fit_names(soltype: str):
@@ -680,7 +685,7 @@ def flag_on_gains(
     apply_flag: bool,
 ) -> tuple[GainCalibrationSetXds, dict[str, xr.DataArray]]:
     """
-    Solves for gain flagging on gaintable for every receptor combination.
+    Solves for gain flagging on gaintable for every polarization.
     Optionally applies the weights to the gains.
 
     Parameters
@@ -719,7 +724,10 @@ def flag_on_gains(
             the fits value
     """
     original_chunks = gaintable.chunksizes
-    gaintable = gaintable.chunk(time=1, antenna_name=1, frequency=-1)
+    # Polarization and frequency are core dims of the ufunc: one chunk each
+    gaintable = gaintable.chunk(
+        time=1, antenna_name=1, polarization=-1, frequency=-1
+    )
     antenna_names_xdr = gaintable["antenna_name"]
     fit_names = _fit_names(soltype)
 
@@ -732,65 +740,42 @@ def flag_on_gains(
         window_size=window_size,
     )
 
-    output_core_dims = [["frequency"]] * (1 + len(fit_names))
+    # Polarization is a core dim too: the ufunc flags every pol of a
+    # (time, antenna) spectrum set in one call
+    core_dims = ["polarization", "frequency"]
+    output_core_dims = [core_dims] * (1 + len(fit_names))
     output_dtypes = [bool] + [np.float64] * len(fit_names)
 
-    # Dictionaries to collect computed blocks
-    flag_da_per_pol = dict()
-    fits_per_fitnames_per_pol = {name: dict() for name in fit_names}
+    with warnings.catch_warnings():
+        # apply_ufunc throws a false warning, when it detects that
+        # one of the inputs (gain) has complex dtype, but outputs
+        # are all non-complex values
+        warnings.simplefilter("ignore", ComplexWarning)
 
-    # Iterate over each pol in gaintable
-    # gaintable is assumed be of shape [..., 4] i.e. flattened 2x2 polarization
-    for rec1idx, rec2idx in np.ndindex(2, 2):
-        if skip_cross_pol and rec1idx != rec2idx:
-            continue
-
-        polidx = pol_index(rec1idx, rec2idx)
-        pol = gaintable["polarization"][polidx].item()
-
-        with warnings.catch_warnings():
-            # apply_ufunc throws a false warning, when it detects that
-            # one of the inputs (gain) has complex dtype, but outputs
-            # are all non-complex values
-            warnings.simplefilter("ignore", ComplexWarning)
-
-            results = xr.apply_ufunc(
-                _flag_wrapper_ufunc_,
-                gaintable["CALPARAM_GAIN"][..., polidx],
-                gaintable["CALPARAM_WEIGHT"][..., polidx],
-                antenna_names_xdr,
-                input_core_dims=[["frequency"], ["frequency"], []],
-                output_core_dims=output_core_dims,
-                output_dtypes=output_dtypes,
-                vectorize=True,
-                dask="parallelized",
-                kwargs=dict(
-                    freq=gaintable["frequency"].values,
-                    cfg=cfg,
-                    receptor1_name=pol[0],
-                    receptor2_name=pol[1],
-                ),
-            )
-
-        key = (rec1idx, rec2idx)
-        flag_da_per_pol[key] = results[0].data
-        for i, name in enumerate(fit_names, start=1):
-            fits_per_fitnames_per_pol[name][key] = results[i].data
-
-    # Assemble flags DataArray
-    flags_da = jones_to_pol(
-        stack_2x2(
-            xx=flag_da_per_pol.get((0, 0)),
-            xy=flag_da_per_pol.get((0, 1)),
-            yx=flag_da_per_pol.get((1, 0)),
-            yy=flag_da_per_pol.get((1, 1)),
+        results = xr.apply_ufunc(
+            _flag_wrapper_ufunc_,
+            gaintable["CALPARAM_GAIN"],
+            gaintable["CALPARAM_WEIGHT"],
+            antenna_names_xdr,
+            input_core_dims=[core_dims, core_dims, []],
+            output_core_dims=output_core_dims,
+            output_dtypes=output_dtypes,
+            vectorize=True,
+            dask="parallelized",
+            kwargs=dict(
+                freq=gaintable["frequency"].values,
+                cfg=cfg,
+                polarizations=[
+                    str(pol) for pol in gaintable["polarization"].values
+                ],
+                skip_cross_pol=skip_cross_pol,
+            ),
         )
-    )
-    flags_xdr = xr.DataArray(
-        flags_da,
-        dims=gaintable["CALPARAM_WEIGHT"].dims,
-        coords=gaintable["CALPARAM_WEIGHT"].coords,
-    )
+
+    # Core dims are moved last by apply_ufunc: restore the gaintable order.
+    # Skipped pols have False flags and zero fits.
+    dims = gaintable["CALPARAM_WEIGHT"].dims
+    flags_xdr = results[0].transpose(*dims)
     gaintable = gaintable.assign(
         CALPARAM_WEIGHT=xr.where(flags_xdr, 0.0, gaintable["CALPARAM_WEIGHT"])
     )
@@ -800,22 +785,9 @@ def flag_on_gains(
             CALPARAM_GAIN=xr.where(flags_xdr, 0.0j, gaintable["CALPARAM_GAIN"])
         )
 
-    # Assemble fits DataArrays
-    fits: dict[str, xr.DataArray] = dict()
-    for name in fit_names:
-        fit_da = jones_to_pol(
-            stack_2x2(
-                xx=fits_per_fitnames_per_pol[name].get((0, 0)),
-                xy=fits_per_fitnames_per_pol[name].get((0, 1)),
-                yx=fits_per_fitnames_per_pol[name].get((1, 0)),
-                yy=fits_per_fitnames_per_pol[name].get((1, 1)),
-            )
-        )
-        fits[name] = xr.DataArray(
-            fit_da,
-            dims=gaintable["CALPARAM_WEIGHT"].dims,
-            coords=gaintable["CALPARAM_WEIGHT"].coords,
-        )
+    fits: dict[str, xr.DataArray] = {
+        name: fit.transpose(*dims) for name, fit in zip(fit_names, results[1:])
+    }
 
     return (
         with_chunks(gaintable, original_chunks),

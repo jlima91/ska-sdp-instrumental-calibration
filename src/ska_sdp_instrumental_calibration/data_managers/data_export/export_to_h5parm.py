@@ -11,6 +11,7 @@ from ..h5parm import (
     to_null_terminated_bytes,
 )
 from ..schema.calibration_set import GainCalibrationSetXds
+from ..schema.polarization import LINEAR_POLS
 
 logger = logging.getLogger(__name__)
 
@@ -63,13 +64,19 @@ def export_gaintable_to_h5parm(
     gaintable = gaintable.rename(
         {"antenna_name": "ant", "frequency": "freq", "polarization": "pol"}
     )
+
+    # check polarisations
+    if not np.array_equal(gaintable["pol"].data, LINEAR_POLS):
+        raise ValueError("Subsequent pipelines assume linear pol order")
+
+    # remove cross pols if not required.
+    # Diagonal pols have the same receptor twice, e.g. 'XX'.
+    if exclude_cross_pols:
+        diagonal_pols = [p for p in gaintable["pol"].data if p[0] == p[1]]
+        gaintable = gaintable.sel(pol=diagonal_pols)
+
     polstrs = to_null_terminated_bytes(gaintable["pol"].data)
     gaintable = gaintable.assign_coords({"pol": polstrs})
-
-    # check polarisations and discard unused terms
-    polstrs = to_null_terminated_bytes(["XX", "XY", "YX", "YY"])
-    if not np.array_equal(gaintable["pol"].data, polstrs):
-        raise ValueError("Subsequent pipelines assume linear pol order")
 
     antenna_names = to_null_terminated_bytes(gaintable["ant"].data)
 
@@ -81,10 +88,6 @@ def export_gaintable_to_h5parm(
     )
 
     gaintable = gaintable.assign(CALPARAM_GAIN=gaintable_gain)
-
-    # remove cross pols if not required
-    if exclude_cross_pols:
-        gaintable = gaintable.isel(pol=[0, 3])
 
     # remove axes of length one if required
     if squeeze:
