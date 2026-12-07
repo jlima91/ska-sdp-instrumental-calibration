@@ -28,7 +28,7 @@ def delaytable(calibration_set) -> DelayTable:
         offset=np.zeros(shape),
         time=calibration_set.time.data[:1],
         antenna_name=calibration_set.antenna_name.data,
-        pol=["XX", "YY"],
+        polarization=["XX", "YY"],
     )
 
 
@@ -109,14 +109,14 @@ def test_should_squeeze_calibration_set(calibration_set):
 
 
 def test_should_raise_exception_for_unexpected_delaytable_dims(delaytable):
-    delaytable = delaytable.transpose("antenna_name", "time", "pol")
+    delaytable = delaytable.transpose("antenna_name", "time", "polarization")
 
     with pytest.raises(ValueError, match="Unexpected dims:"):
         export_to_h5parm.export_clock_to_h5parm(delaytable, "unused")
 
 
 def test_should_raise_exception_for_non_linear_delaytable_pols(delaytable):
-    delaytable = delaytable.assign_coords(pol=["RR", "LL"])
+    delaytable = delaytable.assign_coords(polarization=["RR", "LL"])
 
     with pytest.raises(
         ValueError, match="Subsequent pipelines assume linear pol order"

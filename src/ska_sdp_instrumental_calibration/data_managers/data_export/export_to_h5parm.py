@@ -130,12 +130,14 @@ def export_clock_to_h5parm(
     logger.info(f"exporting cal solutions to {filename}")
 
     # check delaytable gain and weight dimensions
-    dims = ["time", "antenna_name", "pol"]
+    dims = ["time", "antenna_name", "polarization"]
     if list(delaytable.delay.sizes) != dims:
         raise ValueError(f"Unexpected dims: {list(delaytable.delay.sizes)}")
 
     # adjust dimensions to be consistent with H5Parm output format
-    delaytable = delaytable.rename({"antenna_name": "ant"})
+    delaytable = delaytable.rename(
+        {"antenna_name": "ant", "polarization": "pol"}
+    )
 
     if not np.array_equal(delaytable.pol.data, ["XX", "YY"]):
         raise ValueError("Subsequent pipelines assume linear pol order")

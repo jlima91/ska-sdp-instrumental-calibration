@@ -71,7 +71,7 @@ def test_export_clock_to_h5parm(generate_vis, tmp_path):
         offset=rng.uniform(-0.5, 0.5, size=shape),
         time=calibration_set.time.data[:2],
         antenna_name=calibration_set.antenna_name.data,
-        pol=["XX", "YY"],
+        polarization=["XX", "YY"],
     )
 
     filename = str(tmp_path / "clock.h5parm")

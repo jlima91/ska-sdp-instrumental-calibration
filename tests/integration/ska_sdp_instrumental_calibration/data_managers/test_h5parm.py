@@ -73,8 +73,8 @@ def test_should_create_clock_soltab_datasets(h5file):
         offset=np.zeros((2, 3, 2)),
         time=TIME,
         antenna_name=ANT,
-        pol=pol,
-    ).rename({"antenna_name": "ant"})
+        polarization=pol,
+    ).rename({"antenna_name": "ant", "polarization": "pol"})
     soltab = h5file.create_group("clock000")
 
     val, offset = create_clock_soltab_datasets(soltab, delaytable)

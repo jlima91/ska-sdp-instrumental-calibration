@@ -216,8 +216,8 @@ def test_calculate_delays_from_gain_should_recover_known_delays():
 
     delaytable = calculate_delays_from_gain(gaintable, oversample=16)
 
-    assert list(delaytable.pol.values) == ["XX", "YY"]
-    assert delaytable.delay.dims == ("time", "antenna_name", "pol")
+    assert list(delaytable.polarization.values) == ["XX", "YY"]
+    assert delaytable.delay.dims == ("time", "antenna_name", "polarization")
     # Delays are calculated in a single task, so the output is one chunk
     assert delaytable.delay.data.numblocks == (1, 1, 1)
     assert delaytable.offset.data.numblocks == (1, 1, 1)
@@ -248,7 +248,7 @@ def test_apply_delay_to_gaintable_should_preserve_chunks():
         offset=offset,
         time=gaintable.time.values,
         antenna_name=gaintable.antenna_name.values,
-        pol=["XX", "YY"],
+        polarization=["XX", "YY"],
     )
 
     actual = apply_delay_to_gaintable(gaintable, delaytable, inverse=True)
@@ -291,7 +291,7 @@ def test_apply_delay_to_gaintable_should_raise_for_missing_pol():
         offset=offset,
         time=gaintable.time.values,
         antenna_name=gaintable.antenna_name.values,
-        pol=["XX", "RR"],
+        polarization=["XX", "RR"],
     )
 
     with pytest.raises(ValueError, match="are not all in the gaintable pols"):
