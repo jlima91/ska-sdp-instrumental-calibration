@@ -55,7 +55,7 @@
 #  --disable-dask-cluster    Disable batchlet-managed dask cluster creation.
 #  --memory-per-worker S     Dask memory_per_worker value. Default: auto.
 #  --threads-per-worker N    Dask threads_per_worker value. Default: 4.
-#  --enable-monitor          Enable batchlet resource and log monitoring.
+#  --enable-monitor          Enable batchlet resource monitoring.
 #  --disable-stdout-logs     Do not mirror main application stdout/stderr to terminal.
 #                            Logs are only written to '<output-dir>/logs/captured.log'.
 
