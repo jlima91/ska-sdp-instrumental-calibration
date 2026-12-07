@@ -120,14 +120,11 @@ def calculate_delays_from_gain(
     -------
         A dataset holding delay data
     """
-    # Delay fit needs the whole band, so only frequency is rechunked.
-    # Time and antenna keep the gaintable chunks, so that delays for
-    # all antennas in a chunk are calculated in a single task.
-    # All pols are rechunked, not just the diagonal ones: the rechunk
-    # then has the same dask keys as the one in apply_delay_to_gaintable,
-    # so dask computes it only once when both run on the same gaintable.
-    gain = gaintable["CALPARAM_GAIN"].chunk(frequency=-1)
-    weight = gaintable["CALPARAM_WEIGHT"].chunk(frequency=-1)
+    # The gaintable is small, so all delays are calculated in a single
+    # task. Same rechunk as in apply_delay_to_gaintable, so dask shares
+    # the keys and computes it once.
+    gain = gaintable["CALPARAM_GAIN"].chunk(-1)
+    weight = gaintable["CALPARAM_WEIGHT"].chunk(-1)
 
     # Delays are calculated only for the diagonal pols, e.g. XX and YY.
     # The ufunc selects them by their position in the polarization axis.
@@ -238,6 +235,14 @@ def apply_delay_to_gaintable(
     -------
         Gaintable with updated gains
     """
+    # The gaintable is small, so the delays are applied in a single task.
+    # The delaytable is merged too, else dask splits the gains to match
+    # its chunks. The gain rechunk shares its dask keys with the one in
+    # calculate_delays_from_gain.
+    gain = gaintable["CALPARAM_GAIN"].chunk(-1)
+    delay = delaytable["delay"].chunk(-1)
+    offset = delaytable["offset"].chunk(-1)
+
     # Delays are applied only to the pols in the delaytable (the
     # diagonal pols). Gains of the other pols (cross pols) are set to 0.
     # The ufunc finds them by their position in the polarization axis.
@@ -250,19 +255,13 @@ def apply_delay_to_gaintable(
             f"the gaintable pols {gaintable['polarization'].values}"
         )
 
-    # Gains are merged across frequency, so that the whole band is
-    # processed in a single task, instead of a task per frequency chunk.
-    # All pols are rechunked, so that this rechunk shares its dask keys
-    # with the one in calculate_delays_from_gain.
-    gain = gaintable["CALPARAM_GAIN"].chunk(frequency=-1)
-
     # Frequency is passed as an argument (not in kwargs), so that
     # xarray aligns it with the frequency dimension of the gains.
     delay_rotated_gain = xr.apply_ufunc(
         _apply_delay_ufunc_,
         gain,
-        delaytable["delay"],
-        delaytable["offset"],
+        delay,
+        offset,
         gaintable["frequency"],
         input_core_dims=[["polarization"], ["pol"], ["pol"], []],
         output_core_dims=[["polarization"]],

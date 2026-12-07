@@ -218,11 +218,9 @@ def test_calculate_delays_from_gain_should_recover_known_delays():
 
     assert list(delaytable.pol.values) == ["XX", "YY"]
     assert delaytable.delay.dims == ("time", "antenna_name", "pol")
-    # Time and antenna_name chunks of the gaintable are preserved
-    assert delaytable.delay.chunksizes["time"] == (1, 1)
-    assert delaytable.delay.chunksizes["antenna_name"] == (2, 1)
-    assert delaytable.offset.chunksizes["time"] == (1, 1)
-    assert delaytable.offset.chunksizes["antenna_name"] == (2, 1)
+    # Delays are calculated in a single task, so the output is one chunk
+    assert delaytable.delay.data.numblocks == (1, 1, 1)
+    assert delaytable.offset.data.numblocks == (1, 1, 1)
 
     np.testing.assert_allclose(
         delaytable.delay.values, expected_delay, rtol=1e-6
