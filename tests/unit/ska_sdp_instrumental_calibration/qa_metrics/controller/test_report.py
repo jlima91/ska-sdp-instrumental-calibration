@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from mock import patch
 
@@ -34,14 +36,16 @@ BUILD = (
 )
 THRESHOLDS = {"phase_fit_threshold": 0.75, "gain_fit_threshold": 0.75}
 LOGGER = "ska_sdp_instrumental_calibration.qa_metrics.controller.report.logger"
+QA_DIR = "/qa/dir"
+REPORT_FOLDER = "/qa/report_folder"
 
 
 def _field_report(report_folder, field_name):
     ms_prefix = f"ms_{field_name}"
-    return (
-        report_folder
-        / ms_prefix
-        / f"inst-{field_name}_{ms_prefix}-qa-metric.html"
+    return os.path.join(
+        report_folder,
+        ms_prefix,
+        f"inst-{field_name}_{ms_prefix}-qa-metric.html",
     )
 
 
@@ -51,7 +55,7 @@ def _write_run_metadata(qa_dir, field_names):
     products are missing, so each section of their report is an error.
     Each field has one MS, with prefix ``ms_<field name>``.
     """
-    run_metadata = RunManifest(str(qa_dir))
+    run_metadata = RunManifest(qa_dir)
     for field_name in field_names:
         run_metadata.add_for_field(
             field_name,
@@ -73,28 +77,27 @@ def test_should_show_sections_in_report_order():
 
 def test_should_have_a_builder_for_every_report_section():
     # A section added to the report without a builder would fail every run
-    # pylint: disable-next=protected-access
     assert set(REPORT_SECTIONS) <= set(section_registry._builders)
 
 
-def test_should_write_one_report_per_field(tmp_path):
-    _write_run_metadata(tmp_path, ["field_a", "field_b"])
+def test_should_write_one_report_per_field(text_files):
+    _write_run_metadata(QA_DIR, ["field_a", "field_b"])
 
-    generate_qa_metric(str(tmp_path), **THRESHOLDS)
+    generate_qa_metric(QA_DIR, **THRESHOLDS)
 
-    assert _field_report(tmp_path, "field_a").exists()
-    assert _field_report(tmp_path, "field_b").exists()
-    assert not (tmp_path / ERROR_REPORT).exists()
+    assert _field_report(QA_DIR, "field_a") in text_files
+    assert _field_report(QA_DIR, "field_b") in text_files
+    assert os.path.join(QA_DIR, ERROR_REPORT) not in text_files
 
 
-def test_should_show_missing_products_in_their_sections(tmp_path):
+def test_should_show_missing_products_in_their_sections(text_files):
     # The field has no gaintable, pre-flagging data or delay table: the
     # report is still written, with an error in each section
-    _write_run_metadata(tmp_path, ["field_a"])
+    _write_run_metadata(QA_DIR, ["field_a"])
 
-    generate_qa_metric(str(tmp_path), title="Test QA Metrics", **THRESHOLDS)
+    generate_qa_metric(QA_DIR, title="Test QA Metrics", **THRESHOLDS)
 
-    page = _field_report(tmp_path, "field_a").read_text()
+    page = text_files[_field_report(QA_DIR, "field_a")]
     assert "Test QA Metrics" in page
     assert "Source: <strong>field_a</strong>" in page
     for section_type in REPORT_SECTIONS:
@@ -102,24 +105,22 @@ def test_should_show_missing_products_in_their_sections(tmp_path):
 
 
 @patch(BUILD, wraps=section_registry.build)
-def test_should_build_report_sections_in_order_for_each_field(
-    build_mock, tmp_path
-):
-    _write_run_metadata(tmp_path, ["field_a"])
+def test_should_build_report_sections_in_order_for_each_field(build_mock):
+    _write_run_metadata(QA_DIR, ["field_a"])
 
-    generate_qa_metric(str(tmp_path), **THRESHOLDS)
+    generate_qa_metric(QA_DIR, **THRESHOLDS)
 
     built = [args[0] for args, _ in build_mock.call_args_list]
     assert built == list(REPORT_SECTIONS)
 
 
-def test_should_write_error_report_if_no_run_metadata(tmp_path):
+def test_should_write_error_report_if_no_run_metadata(text_files):
     with patch(LOGGER) as logger_mock:
-        generate_qa_metric(str(tmp_path), **THRESHOLDS)
+        generate_qa_metric(QA_DIR, **THRESHOLDS)
 
-    page = (tmp_path / ERROR_REPORT).read_text()
-    assert f"QA metric report of the INST run in {tmp_path}" in page
-    assert f"No run metadata found in {tmp_path}" in page
+    page = text_files[os.path.join(QA_DIR, ERROR_REPORT)]
+    assert f"QA metric report of the INST run in {QA_DIR}" in page
+    assert f"No run metadata found in {QA_DIR}" in page
     # The report of the run has no source
     assert "Source:" not in page
     # A run metadata error is expected: logged without its traceback
@@ -127,34 +128,29 @@ def test_should_write_error_report_if_no_run_metadata(tmp_path):
     assert logger_mock.warning.call_args.kwargs == {"exc_info": False}
 
 
-def test_should_write_reports_to_report_folder(tmp_path):
-    _write_run_metadata(tmp_path, ["field_a"])
-    report_folder = tmp_path / "report_folder"
-    report_folder.mkdir()
+def test_should_write_reports_to_report_folder(text_files):
+    _write_run_metadata(QA_DIR, ["field_a"])
 
-    generate_qa_metric(str(tmp_path), str(report_folder), **THRESHOLDS)
+    generate_qa_metric(QA_DIR, REPORT_FOLDER, **THRESHOLDS)
 
-    assert _field_report(report_folder, "field_a").exists()
+    assert _field_report(REPORT_FOLDER, "field_a") in text_files
 
 
-def test_should_write_error_report_to_report_folder(tmp_path):
-    report_folder = tmp_path / "report_folder"
-    report_folder.mkdir()
+def test_should_write_error_report_to_report_folder(text_files):
+    generate_qa_metric(QA_DIR, REPORT_FOLDER, **THRESHOLDS)
 
-    generate_qa_metric(str(tmp_path), str(report_folder), **THRESHOLDS)
-
-    assert (report_folder / ERROR_REPORT).exists()
+    assert os.path.join(REPORT_FOLDER, ERROR_REPORT) in text_files
 
 
-def test_should_not_overwrite_report_of_a_field_named_null(tmp_path):
+def test_should_not_overwrite_report_of_a_field_named_null(text_files):
     # A field can be named NULL by upstream errors: its report is its own
-    _write_run_metadata(tmp_path, ["NULL"])
+    _write_run_metadata(QA_DIR, ["NULL"])
 
-    generate_qa_metric(str(tmp_path), **THRESHOLDS)
+    generate_qa_metric(QA_DIR, **THRESHOLDS)
 
-    page = _field_report(tmp_path, "NULL").read_text()
+    page = text_files[_field_report(QA_DIR, "NULL")]
     assert "Source: <strong>NULL</strong>" in page
-    assert not (tmp_path / ERROR_REPORT).exists()
+    assert os.path.join(QA_DIR, ERROR_REPORT) not in text_files
 
 
 @pytest.mark.parametrize(
@@ -167,25 +163,24 @@ def test_should_not_overwrite_report_of_a_field_named_null(tmp_path):
     ],
 )
 def test_should_write_error_report_if_run_metadata_is_corrupt(
-    tmp_path, run_metadata, cause
+    text_files, run_metadata, cause
 ):
-    (tmp_path / "run_metadata.json").write_text(run_metadata)
+    text_files[os.path.join(QA_DIR, "run_metadata.json")] = run_metadata
 
     with patch(LOGGER) as logger_mock:
-        generate_qa_metric(str(tmp_path), **THRESHOLDS)
+        generate_qa_metric(QA_DIR, **THRESHOLDS)
 
-    page = (tmp_path / ERROR_REPORT).read_text()
-    assert f"QA metric report of the INST run in {tmp_path}" in page
+    page = text_files[os.path.join(QA_DIR, ERROR_REPORT)]
+    assert f"QA metric report of the INST run in {QA_DIR}" in page
     assert f"Caused by {cause}" in page
     # An unexpected error is logged with its traceback, to trace it
     assert logger_mock.warning.call_args.kwargs == {"exc_info": True}
 
 
-def test_should_report_other_fields_if_one_fails(tmp_path):
+def test_should_report_other_fields_if_one_fails(text_files):
     # A bug in the report of one field is logged, and the other fields are
     # still reported
-    _write_run_metadata(tmp_path, ["field_a", "field_b"])
-    # pylint: disable-next=protected-access
+    _write_run_metadata(QA_DIR, ["field_a", "field_b"])
     metadata_builder = section_registry._builders[MetadataSection]
 
     def _buggy_metadata_section(field_metadata, **kwargs):
@@ -194,23 +189,22 @@ def test_should_report_other_fields_if_one_fails(tmp_path):
         return metadata_builder(field_metadata, **kwargs)
 
     with patch.dict(
-        # pylint: disable-next=protected-access
         section_registry._builders,
         {MetadataSection: _buggy_metadata_section},
     ), patch(LOGGER) as logger_mock:
-        generate_qa_metric(str(tmp_path), **THRESHOLDS)
+        generate_qa_metric(QA_DIR, **THRESHOLDS)
 
-    assert not _field_report(tmp_path, "field_a").exists()
-    assert _field_report(tmp_path, "field_b").exists()
+    assert _field_report(QA_DIR, "field_a") not in text_files
+    assert _field_report(QA_DIR, "field_b") in text_files
     logger_mock.exception.assert_called_once_with(
         "QA metric report of field %s cannot be written", "field_a"
     )
 
 
 def test_should_raise_after_writing_reports_if_a_section_has_exit_status(
-    tmp_path,
+    text_files,
 ):
-    _write_run_metadata(tmp_path, ["field_a"])
+    _write_run_metadata(QA_DIR, ["field_a"])
 
     def _failing_bandpass_section(field_metadata, **kwargs):
         return BandpassFitSection(
@@ -224,41 +218,39 @@ def test_should_raise_after_writing_reports_if_a_section_has_exit_status(
         section_registry._builders,
         {BandpassFitSection: _failing_bandpass_section},
     ), pytest.raises(QAValidationError, match="field_a .* Station s1 fails"):
-        generate_qa_metric(str(tmp_path), **THRESHOLDS)
+        generate_qa_metric(QA_DIR, **THRESHOLDS)
 
-    assert _field_report(tmp_path, "field_a").exists()
+    assert _field_report(QA_DIR, "field_a") in text_files
 
 
-def test_should_write_error_report_if_no_field_is_recorded(tmp_path):
+def test_should_write_error_report_if_no_field_is_recorded(text_files):
     # e.g. the run failed before loading data
-    RunManifest(str(tmp_path)).to_json()
+    RunManifest(QA_DIR).to_json()
 
     with patch(LOGGER) as logger_mock:
-        generate_qa_metric(str(tmp_path), **THRESHOLDS)
+        generate_qa_metric(QA_DIR, **THRESHOLDS)
 
-    page = (tmp_path / ERROR_REPORT).read_text()
-    assert f"QA metric report of the INST run in {tmp_path}" in page
-    assert f"No field recorded in the run metadata of {tmp_path}" in page
+    page = text_files[os.path.join(QA_DIR, ERROR_REPORT)]
+    assert f"QA metric report of the INST run in {QA_DIR}" in page
+    assert f"No field recorded in the run metadata of {QA_DIR}" in page
     # The reason is also logged
     (_, logged_error), _ = logger_mock.warning.call_args
     assert str(logged_error) == (
-        f"No field recorded in the run metadata of {tmp_path}"
+        f"No field recorded in the run metadata of {QA_DIR}"
     )
 
 
 @patch(BUILD, wraps=section_registry.build)
-def test_should_build_sections_with_report_folder_of_their_ms(
-    build_mock, tmp_path
-):
-    _write_run_metadata(tmp_path, ["field_a", "field_b"])
+def test_should_build_sections_with_report_folder_of_their_ms(build_mock):
+    _write_run_metadata(QA_DIR, ["field_a", "field_b"])
 
-    generate_qa_metric(str(tmp_path), **THRESHOLDS)
+    generate_qa_metric(QA_DIR, **THRESHOLDS)
 
     report_folders = {
         (args[1].field_name, kwargs["report_folder"])
         for args, kwargs in build_mock.call_args_list
     }
     assert report_folders == {
-        ("field_a", str(tmp_path / "ms_field_a")),
-        ("field_b", str(tmp_path / "ms_field_b")),
+        ("field_a", os.path.join(QA_DIR, "ms_field_a")),
+        ("field_b", os.path.join(QA_DIR, "ms_field_b")),
     }

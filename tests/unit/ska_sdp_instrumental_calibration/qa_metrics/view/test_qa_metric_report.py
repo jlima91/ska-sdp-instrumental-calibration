@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
@@ -17,7 +19,12 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.tables import (
     FLAGGING_STATISTICS_COLUMNS,
 )
 
-REPORT_PAGE = "inst-field_a_ms_a-qa-metric.html"
+REPORT_FOLDER = "/qa/report/ms_a"
+REPORT_PAGE = os.path.join(REPORT_FOLDER, "inst-field_a_ms_a-qa-metric.html")
+DELAY_PLOTS_PAGE = os.path.join(REPORT_FOLDER, "delay-plots.html")
+GAIN_FLAGGING_PLOTS_PAGE = os.path.join(
+    REPORT_FOLDER, "gain-flagging-plots.html"
+)
 PLOTS_BUTTON = ">Plots</button>"
 
 
@@ -37,73 +44,72 @@ def _cable_delays_section(plots=None):
 
 
 @pytest.fixture
-def delay_plots(tmp_path):
+def delay_plots():
     return PlotsSection(
         "Delay Plots",
         [
-            str(tmp_path / "plots" / "field_a" / "delay-amp-freq.png"),
-            str(tmp_path / "plots" / "field_a" / "delay_station_delay.png"),
+            os.path.join(REPORT_FOLDER, "plots/field_a/delay-amp-freq.png"),
+            os.path.join(
+                REPORT_FOLDER, "plots/field_a/delay_station_delay.png"
+            ),
         ],
     )
 
 
 def test_should_write_plots_page_of_a_section_with_plots(
-    tmp_path, delay_plots
+    text_files, delay_plots
 ):
     _report(_cable_delays_section(delay_plots)).write_report_to_dir(
-        str(tmp_path)
+        REPORT_FOLDER
     )
 
-    assert {path.name for path in tmp_path.iterdir() if path.is_file()} == {
-        REPORT_PAGE,
-        "delay-plots.html",
-    }
+    assert set(text_files) == {REPORT_PAGE, DELAY_PLOTS_PAGE}
 
 
-def test_should_open_plots_page_from_its_section(tmp_path, delay_plots):
+def test_should_open_plots_page_from_its_section(text_files, delay_plots):
     _report(_cable_delays_section(delay_plots)).write_report_to_dir(
-        str(tmp_path)
+        REPORT_FOLDER
     )
 
-    page = (tmp_path / REPORT_PAGE).read_text()
+    page = text_files[REPORT_PAGE]
     assert page.count(PLOTS_BUTTON) == 1
     assert 'data-href="delay-plots.html"' in page
 
 
-def test_should_show_plots_relative_to_their_page(tmp_path, delay_plots):
+def test_should_show_plots_relative_to_their_page(text_files, delay_plots):
     _report(_cable_delays_section(delay_plots)).write_report_to_dir(
-        str(tmp_path)
+        REPORT_FOLDER
     )
 
-    page = (tmp_path / "delay-plots.html").read_text()
+    page = text_files[DELAY_PLOTS_PAGE]
     assert "<h1>Delay Plots</h1>" in page
     assert 'src="plots/field_a/delay-amp-freq.png"' in page
     assert 'src="plots/field_a/delay_station_delay.png"' in page
-    assert str(tmp_path) not in page
-    assert f'data-href="{REPORT_PAGE}"' in page
+    assert REPORT_FOLDER not in page
+    assert f'data-href="{os.path.basename(REPORT_PAGE)}"' in page
 
 
-def test_should_show_message_if_no_plots_could_be_drawn(tmp_path):
+def test_should_show_message_if_no_plots_could_be_drawn(text_files):
     _report(
         _cable_delays_section(PlotsSection("Delay Plots", []))
-    ).write_report_to_dir(str(tmp_path))
+    ).write_report_to_dir(REPORT_FOLDER)
 
-    page = (tmp_path / "delay-plots.html").read_text()
+    page = text_files[DELAY_PLOTS_PAGE]
     assert "No delay plots could be drawn" in page
 
 
-def test_should_write_no_plots_page_for_sections_without_plots(tmp_path):
+def test_should_write_no_plots_page_for_sections_without_plots(text_files):
     _report(
         _cable_delays_section(),
         ErrorSection("Bandpass Fit Metric", QAReportException("error")),
-    ).write_report_to_dir(str(tmp_path))
+    ).write_report_to_dir(REPORT_FOLDER)
 
-    assert [path.name for path in tmp_path.iterdir()] == [REPORT_PAGE]
-    assert PLOTS_BUTTON not in (tmp_path / REPORT_PAGE).read_text()
+    assert list(text_files) == [REPORT_PAGE]
+    assert PLOTS_BUTTON not in text_files[REPORT_PAGE]
 
 
 def test_should_open_plots_page_of_a_section_with_its_own_template(
-    tmp_path,
+    text_files,
 ):
     flagging_section = FlaggingStatisticsSection(
         columns=FLAGGING_STATISTICS_COLUMNS,
@@ -112,15 +118,15 @@ def test_should_open_plots_page_of_a_section_with_its_own_template(
         plots=PlotsSection("Gain Flagging Plots", []),
     )
 
-    _report(flagging_section).write_report_to_dir(str(tmp_path))
+    _report(flagging_section).write_report_to_dir(REPORT_FOLDER)
 
-    page = (tmp_path / REPORT_PAGE).read_text()
+    page = text_files[REPORT_PAGE]
     assert 'data-href="gain-flagging-plots.html"' in page
-    assert (tmp_path / "gain-flagging-plots.html").exists()
+    assert GAIN_FLAGGING_PLOTS_PAGE in text_files
 
 
 def test_should_write_one_plots_page_per_section_with_plots(
-    tmp_path, delay_plots
+    text_files, delay_plots
 ):
     flagging_section = FlaggingStatisticsSection(
         columns=FLAGGING_STATISTICS_COLUMNS,
@@ -131,8 +137,8 @@ def test_should_write_one_plots_page_per_section_with_plots(
 
     _report(
         flagging_section, _cable_delays_section(delay_plots)
-    ).write_report_to_dir(str(tmp_path))
+    ).write_report_to_dir(REPORT_FOLDER)
 
-    assert (tmp_path / REPORT_PAGE).read_text().count(PLOTS_BUTTON) == 2
-    assert (tmp_path / "delay-plots.html").exists()
-    assert (tmp_path / "gain-flagging-plots.html").exists()
+    assert text_files[REPORT_PAGE].count(PLOTS_BUTTON) == 2
+    assert DELAY_PLOTS_PAGE in text_files
+    assert GAIN_FLAGGING_PLOTS_PAGE in text_files

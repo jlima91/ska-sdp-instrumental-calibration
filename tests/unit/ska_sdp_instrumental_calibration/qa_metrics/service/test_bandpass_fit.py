@@ -297,7 +297,10 @@ def test_should_get_same_fit_quality_in_any_frequency_order():
     gaintable = _gaintable({"station_a": (_spectrum(), bad)})
 
     assert bandpass_fit_quality(
-        gaintable.isel(frequency=slice(None, None, -1))
+        _gaintable(
+            {"station_a": (_spectrum()[::-1], bad[::-1])},
+            frequency=FREQUENCY[::-1],
+        )
     ) == bandpass_fit_quality(gaintable)
 
 

@@ -70,7 +70,7 @@ def generate_qa_metric(
                 f"No field recorded in the run metadata of {qa_dir}"
             )
 
-    except Exception as error:  # pylint: disable=broad-exception-caught
+    except Exception as error:
         logger.warning(
             "%s", error, exc_info=not isinstance(error, RunMetadataError)
         )
@@ -109,7 +109,7 @@ def generate_qa_metric(
                     ).append(report_section.exit_status)
 
             report.write_report_to_dir(ms_report_folder)
-        except Exception:  # pylint: disable=broad-exception-caught
+        except Exception:
             logger.exception(
                 "QA metric report of field %s cannot be written",
                 field_metadata.field_name,

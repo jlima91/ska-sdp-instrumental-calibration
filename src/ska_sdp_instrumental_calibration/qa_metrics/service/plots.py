@@ -83,7 +83,7 @@ def draw_plots(
                 f"{draw_ms_plots.__name__} of field "
                 f"{field_metadata.field_name}: {error}"
             )
-        except Exception:  # pylint: disable=broad-exception-caught
+        except Exception:
             errors.append(
                 f"{draw_ms_plots.__name__} of field "
                 f"{field_metadata.field_name}: {traceback.format_exc()}"

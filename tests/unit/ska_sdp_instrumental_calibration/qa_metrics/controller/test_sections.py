@@ -1,15 +1,7 @@
-import json
-
 import numpy as np
 import pytest
 from mock import patch
 
-from ska_sdp_instrumental_calibration.data_managers.data_export import (
-    export_clock_to_h5parm,
-)
-from ska_sdp_instrumental_calibration.data_managers.schema.calibration_set import (  # noqa: E501
-    GainCalibrationSetXds,
-)
 from ska_sdp_instrumental_calibration.qa_metrics.controller.sections import (
     section_registry,
 )
@@ -24,10 +16,6 @@ from ska_sdp_instrumental_calibration.qa_metrics.domain.metadata import (
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     RunMetadataError,
 )
-from ska_sdp_instrumental_calibration.qa_metrics.repository import gaintable
-from ska_sdp_instrumental_calibration.qa_metrics.repository.field_metadata import (  # noqa: E501
-    FieldMetadata,
-)
 from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     BandpassFitSection,
     CableDelaysSection,
@@ -41,7 +29,6 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.tables import (
     FLAGGING_STATISTICS_COLUMNS,
     get_bandpass_fit_metrics_columns,
 )
-from ska_sdp_instrumental_calibration.xarray_processors.delay import DelayTable
 
 THRESHOLDS = {"phase_fit_threshold": 0.75, "gain_fit_threshold": 0.75}
 REPORT_FOLDER = "/qa/report/ms_a"
@@ -56,13 +43,6 @@ BANDPASS_FIT_QUALITY = (
     ".bandpass_fit_quality"
 )
 GAINTABLE = "/qa/dir/field_a.h5parm"
-POLARIZATIONS = ["XX", "XY", "YX", "YY"]
-# MS station ID keyed by station name, in configuration order, as
-# load_data records them
-STATIONS = {
-    "station_a": {"name": "0", "position": [1.0, 2.0, 3.0]},
-    "station_b": {"name": "1", "position": [4.0, 5.0, 6.0]},
-}
 STATION_NAMES = {"station_a": "0", "station_b": "1"}
 
 
@@ -87,56 +67,10 @@ def plot_services():
         }
 
 
-@pytest.fixture(autouse=True)
-def clear_gaintable_cache():
-    """
-    A gaintable read cached by one test must not leak into the next
-    """
-    # pylint: disable-next=protected-access
-    gaintable._read_one.cache_clear()
-    yield
-    # pylint: disable-next=protected-access
-    gaintable._read_one.cache_clear()
-
-
-def _gaintable(station_names, weight=None, nchannels=2):
-    """
-    Final gaintable of one time, with unit weights unless given, of shape
-    (time, antenna, frequency, polarization)
-    """
-    shape = (1, len(station_names), nchannels, len(POLARIZATIONS))
-    return GainCalibrationSetXds.constructor(
-        gain=np.ones(shape, dtype=complex),
-        weight=np.ones(shape) if weight is None else weight,
-        residual=np.zeros((1, nchannels, len(POLARIZATIONS))),
-        time=np.array([10.0]),
-        interval=np.array([np.nan]),
-        frequency=np.linspace(1e8, 2e8, nchannels),
-        antenna_name=np.array(station_names),
-        polarization=np.array(POLARIZATIONS),
-        jones_type="B",
-    )
-
-
-def _field_metadata(metadata_summary):
-    return FieldMetadata(
-        "field_a",
-        "/qa/dir",
-        sections={"metadata_summary": metadata_summary},
-    )
-
-
 @patch(READ_GAINTABLE)
-def test_should_get_metadata_section_of_a_field(read_gaintable_mock):
-    field_metadata = _field_metadata(
-        {
-            "MS": {"a": "/data/a.ms"},
-            "timestamps": {"a": [10.0, 20.0, 30.0]},
-            "stations": STATIONS,
-            "channels": 64,
-        }
-    )
-
+def test_should_get_metadata_section_of_a_field(
+    read_gaintable_mock, field_metadata
+):
     assert section_registry.build(
         MetadataSection, field_metadata, **BUILD_KWARGS
     ) == MetadataSection(
@@ -157,15 +91,13 @@ def test_should_get_metadata_section_of_a_field(read_gaintable_mock):
     read_gaintable_mock.assert_not_called()
 
 
-def test_should_join_observation_parameters_of_all_ms_along_time():
+def test_should_join_observation_parameters_of_all_ms_along_time(
+    build_field_metadata,
+):
     # MSs are not recorded in time order
-    field_metadata = _field_metadata(
-        {
-            "MS": {"b": "/data/b.ms", "a": "/data/a.ms"},
-            "timestamps": {"b": [40.0, 50.0], "a": [10.0, 20.0, 30.0]},
-            "stations": STATIONS,
-            "channels": 64,
-        }
+    field_metadata = build_field_metadata(
+        ms={"b": "/data/b.ms", "a": "/data/a.ms"},
+        timestamps={"b": [40.0, 50.0], "a": [10.0, 20.0, 30.0]},
     )
 
     qa_metadata = section_registry.build(
@@ -184,15 +116,9 @@ def test_should_join_observation_parameters_of_all_ms_along_time():
     ]
 
 
-def test_should_leave_channels_unset_if_not_recorded():
+def test_should_leave_channels_unset_if_not_recorded(build_field_metadata):
     # Missing channels must not stop the report; it shows them as unknown
-    field_metadata = _field_metadata(
-        {
-            "MS": {"a": "/data/a.ms"},
-            "timestamps": {"a": [10.0, 20.0, 30.0]},
-            "stations": STATIONS,
-        }
-    )
+    field_metadata = build_field_metadata(channels=None)
 
     qa_metadata = section_registry.build(
         MetadataSection, field_metadata, **BUILD_KWARGS
@@ -214,91 +140,53 @@ def _assert_metadata_error_section(section, cause_match):
 
 
 @pytest.mark.parametrize(
-    "metadata_summary",
+    "not_recorded, cause",
     [
         # Each case misses exactly one of the required labels; channels
         # is optional, so it is recorded in every case
-        {
-            "timestamps": {"a": [10.0, 20.0]},
-            "stations": STATIONS,
-            "channels": 64,
-        },
-        {"MS": {"a": "/data/a.ms"}, "stations": STATIONS, "channels": 64},
-        {
-            "MS": {"a": "/data/a.ms"},
-            "timestamps": {"a": [10.0, 20.0]},
-            "channels": 64,
-        },
-        {
-            "MS": {},
-            "timestamps": {"a": [10.0, 20.0]},
-            "stations": STATIONS,
-            "channels": 64,
-        },
-        {},
+        ({"ms": None}, "QA metadata missing for field field_a"),
+        ({"timestamps": None}, "No timestamps recorded for field field_a"),
+        ({"stations": None}, "No stations recorded for field field_a"),
+        (
+            {
+                "ms": None,
+                "timestamps": None,
+                "stations": None,
+                "channels": None,
+            },
+            "QA metadata missing for field field_a",
+        ),
     ],
 )
 @patch(READ_GAINTABLE)
 def test_should_get_error_section_if_qa_metadata_is_missing(
-    read_gaintable_mock, metadata_summary
+    read_gaintable_mock, build_field_metadata, not_recorded, cause
 ):
-    field_metadata = _field_metadata(metadata_summary)
+    field_metadata = build_field_metadata(**not_recorded)
 
     section = section_registry.build(
         MetadataSection, field_metadata, **BUILD_KWARGS
     )
 
-    _assert_metadata_error_section(section, cause_match="field_a")
+    _assert_metadata_error_section(section, cause_match=cause)
     read_gaintable_mock.assert_not_called()
-
-
-def _flagging_field_metadata(pre_flagging):
-    return FieldMetadata(
-        "field_a",
-        "/qa/dir",
-        sections={
-            "metadata_summary": {
-                "final_gaintable": GAINTABLE,
-                "stations": STATIONS,
-            },
-            "flagging": {"pre_flagging": pre_flagging},
-        },
-    )
-
-
-def _write_pre_flagging(path, unsolvable, nchannels):
-    nstations = len(unsolvable)
-    path.write_text(
-        json.dumps(
-            {
-                "flagged": [0] * nstations,
-                "total": [1] * nstations,
-                "unsolvable": unsolvable,
-                "nchannels": nchannels,
-            }
-        )
-    )
-    return str(path)
 
 
 @patch(READ_GAINTABLE)
 def test_should_get_flagging_statistics_section_of_a_field(
-    read_gaintable_mock, tmp_path, plot_services
+    read_gaintable_mock,
+    plot_services,
+    build_field_metadata,
+    gaintable,
+    pre_flagging_path,
 ):
     # (time, antenna, frequency, polarization): 2 stations, 2 channels
-    weight = np.ones((1, 2, 2, 4))
     # station_a: 1 of its 4 parallel hand gains flagged after calibration
-    weight[0, 0, 0, 0] = 0
-    read_gaintable_mock.return_value = _gaintable(
-        ["station_a", "station_b"], weight=weight
-    )
+    gaintable.CALPARAM_WEIGHT.data[0, 0, 0, 0] = 0
+    read_gaintable_mock.return_value = gaintable.isel(time=[0])
     # station_b: 1 of its 2 channels cannot be solved before calibration
-    field_metadata = _flagging_field_metadata(
-        {
-            "ms_a": _write_pre_flagging(
-                tmp_path / "a.json", unsolvable=[0, 1], nchannels=2
-            )
-        }
+    field_metadata = build_field_metadata(
+        pre_flagging={"ms_a": pre_flagging_path}
     )
 
     section = section_registry.build(
@@ -336,12 +224,9 @@ def test_should_get_flagging_statistics_section_of_a_field(
 
 @patch(READ_GAINTABLE)
 def test_should_get_error_section_if_pre_flagging_is_missing(
-    read_gaintable_mock, tmp_path
+    read_gaintable_mock, field_metadata, gaintable
 ):
-    read_gaintable_mock.return_value = _gaintable(["station_a"])
-    field_metadata = _flagging_field_metadata(
-        {"ms_a": str(tmp_path / "missing.json")}
-    )
+    read_gaintable_mock.return_value = gaintable
 
     section = section_registry.build(
         FlaggingStatisticsSection, field_metadata, **BUILD_KWARGS
@@ -350,14 +235,17 @@ def test_should_get_error_section_if_pre_flagging_is_missing(
     assert isinstance(section, ErrorSection)
     assert section.title == FlaggingStatisticsSection.title
     assert "field_a" in str(section.error)
-    assert "was not produced" in str(section.error.__cause__)
+    assert str(section.error.__cause__) == (
+        "Pre-flagging data /qa/dir/derived/ms_a/pre-flagging-data.json "
+        "was not produced"
+    )
 
 
 @patch(READ_GAINTABLE)
 def test_should_get_error_section_if_final_gaintable_is_not_recorded(
-    read_gaintable_mock,
+    read_gaintable_mock, build_field_metadata
 ):
-    field_metadata = FieldMetadata("field_a", "/qa/dir", sections={})
+    field_metadata = build_field_metadata(final_gaintable=None)
 
     section = section_registry.build(
         FlaggingStatisticsSection, field_metadata, **BUILD_KWARGS
@@ -368,28 +256,14 @@ def test_should_get_error_section_if_final_gaintable_is_not_recorded(
     read_gaintable_mock.assert_not_called()
 
 
-def test_should_get_error_section_if_final_gaintable_is_corrupt(tmp_path):
+def test_should_get_error_section_if_final_gaintable_is_corrupt(
+    h5parm_files, build_field_metadata
+):
     # End to end through the reader: a corrupt gaintable is a bad
     # product, shown in the section rather than failing the report
-    corrupt = tmp_path / "corrupt.h5parm"
-    corrupt.write_text("not an HDF5 file")
-    field_metadata = FieldMetadata(
-        "field_a",
-        "/qa/dir",
-        sections={
-            "metadata_summary": {
-                "MS": {"a": "/data/a.ms"},
-                "timestamps": {"a": [10.0, 20.0]},
-                "final_gaintable": str(corrupt),
-            },
-            "flagging": {
-                "pre_flagging": {
-                    "ms_a": _write_pre_flagging(
-                        tmp_path / "a.json", unsolvable=[0], nchannels=1
-                    )
-                }
-            },
-        },
+    h5parm_files["/qa/dir/corrupt.h5parm"] = OSError("file signature")
+    field_metadata = build_field_metadata(
+        final_gaintable="/qa/dir/corrupt.h5parm"
     )
 
     section = section_registry.build(
@@ -401,48 +275,12 @@ def test_should_get_error_section_if_final_gaintable_is_corrupt(tmp_path):
     assert "cannot be read" in str(section.error.__cause__)
 
 
-def _write_delaytable(path, time, x_delay, y_delay):
-    """
-    Delay table of one MS with the same X and Y delay, in seconds, for
-    station_a and twice it for station_b
-    """
-    delay = np.array([[[x_delay, y_delay], [2 * x_delay, 2 * y_delay]]])
-    export_clock_to_h5parm(
-        DelayTable.constructor(
-            delay=delay,
-            offset=np.zeros_like(delay),
-            time=np.array([time]),
-            antenna_name=np.array(["station_a", "station_b"]),
-            pol=["XX", "YY"],
-        ),
-        str(path),
-    )
-    return str(path)
-
-
-def test_should_get_cable_delays_section_of_a_field(tmp_path, plot_services):
+def test_should_get_cable_delays_section_of_a_field(
+    plot_services, build_field_metadata, delaytable_paths
+):
     # Three MSs: their delay tables are joined along time and each station
     # gets its median delay, unmoved by the badly solved scan of ms_c
-    field_metadata = FieldMetadata(
-        "field_a",
-        "/qa/dir",
-        sections={
-            "metadata_summary": {"stations": STATIONS},
-            "delay": {
-                "delaytable": {
-                    "ms_b": _write_delaytable(
-                        tmp_path / "b.h5parm", 200.0, 20e-9, 40e-9
-                    ),
-                    "ms_a": _write_delaytable(
-                        tmp_path / "a.h5parm", 100.0, 10e-9, 30e-9
-                    ),
-                    "ms_c": _write_delaytable(
-                        tmp_path / "c.h5parm", 300.0, 100e-9, 300e-9
-                    ),
-                }
-            },
-        },
-    )
+    field_metadata = build_field_metadata(delaytable=delaytable_paths)
 
     section = section_registry.build(
         CableDelaysSection, field_metadata, **BUILD_KWARGS
@@ -469,8 +307,10 @@ def test_should_get_cable_delays_section_of_a_field(tmp_path, plot_services):
     )
 
 
-def test_should_get_error_section_if_no_delaytable_is_recorded():
-    field_metadata = FieldMetadata("field_a", "/qa/dir", sections={})
+def test_should_get_error_section_if_no_delaytable_is_recorded(
+    build_field_metadata,
+):
+    field_metadata = build_field_metadata(delaytable=None)
 
     section = section_registry.build(
         CableDelaysSection, field_metadata, **BUILD_KWARGS
@@ -482,25 +322,20 @@ def test_should_get_error_section_if_no_delaytable_is_recorded():
     assert "No delay table recorded" in str(section.error.__cause__)
 
 
-def _bandpass_field_metadata(bandpass_gaintables):
-    return FieldMetadata(
-        "field_a",
-        "/qa/dir",
-        sections={
-            "metadata_summary": {"stations": STATIONS},
-            "bandpass": {"gaintable": bandpass_gaintables},
-        },
-    )
-
-
 @patch(BANDPASS_FIT_QUALITY)
 @patch(READ_GAINTABLE)
 def test_should_get_bandpass_fit_section_of_a_field(
-    read_gaintable_mock, bandpass_fit_quality_mock, plot_services
+    read_gaintable_mock,
+    bandpass_fit_quality_mock,
+    plot_services,
+    build_field_metadata,
+    gaintable,
 ):
     # The fit metrics are covered by their own tests: the section only has
     # to read the bandpass gaintables and lay the metrics out per station
-    read_gaintable_mock.return_value = _gaintable(["station_a"])
+    read_gaintable_mock.return_value = gaintable.sel(
+        antenna_name=["station_a"]
+    )
     bandpass_fit_quality_mock.return_value = BandpassFitMetrics(
         {
             "station_a": {
@@ -511,8 +346,11 @@ def test_should_get_bandpass_fit_section_of_a_field(
             }
         }
     )
-    field_metadata = _bandpass_field_metadata(
-        {"ms_a": "/qa/dir/a.h5parm", "ms_b": "/qa/dir/b.h5parm"}
+    field_metadata = build_field_metadata(
+        bandpass_gaintable={
+            "ms_a": "/qa/dir/a.h5parm",
+            "ms_b": "/qa/dir/b.h5parm",
+        }
     )
 
     section = section_registry.build(
@@ -551,9 +389,9 @@ def test_should_get_bandpass_fit_section_of_a_field(
 @patch(BANDPASS_FIT_QUALITY)
 @patch(READ_GAINTABLE)
 def test_should_set_exit_status_if_a_station_fails_the_threshold(
-    read_gaintable_mock, bandpass_fit_quality_mock
+    read_gaintable_mock, bandpass_fit_quality_mock, field_metadata, gaintable
 ):
-    read_gaintable_mock.return_value = _gaintable(["station_a"])
+    read_gaintable_mock.return_value = gaintable
     bandpass_fit_quality_mock.return_value = BandpassFitMetrics(
         {
             "station_a": {
@@ -564,7 +402,6 @@ def test_should_set_exit_status_if_a_station_fails_the_threshold(
             }
         }
     )
-    field_metadata = _bandpass_field_metadata({"ms_a": "/qa/dir/a.h5parm"})
 
     section = section_registry.build(
         BandpassFitSection, field_metadata, **BUILD_KWARGS
@@ -575,12 +412,10 @@ def test_should_set_exit_status_if_a_station_fails_the_threshold(
     )
 
 
-def test_should_get_error_section_if_no_bandpass_gaintable_is_recorded():
-    field_metadata = FieldMetadata(
-        "field_a",
-        "/qa/dir",
-        sections={"metadata_summary": {"stations": STATIONS}},
-    )
+def test_should_get_error_section_if_no_bandpass_gaintable_is_recorded(
+    build_field_metadata,
+):
+    field_metadata = build_field_metadata(bandpass_gaintable=None)
 
     section = section_registry.build(
         BandpassFitSection, field_metadata, **BUILD_KWARGS
@@ -590,12 +425,16 @@ def test_should_get_error_section_if_no_bandpass_gaintable_is_recorded():
     assert section.title == BandpassFitSection.title
     assert "field_a" in str(section.error)
     assert isinstance(section.error.__cause__, RunMetadataError)
+    assert "No gaintable recorded" in str(section.error.__cause__)
 
 
-def test_should_get_error_section_if_bandpass_gaintable_is_corrupt(tmp_path):
-    corrupt = tmp_path / "corrupt.h5parm"
-    corrupt.write_text("not an HDF5 file")
-    field_metadata = _bandpass_field_metadata({"ms_a": str(corrupt)})
+def test_should_get_error_section_if_bandpass_gaintable_is_corrupt(
+    h5parm_files, build_field_metadata
+):
+    h5parm_files["/qa/dir/corrupt.h5parm"] = OSError("file signature")
+    field_metadata = build_field_metadata(
+        bandpass_gaintable={"ms_a": "/qa/dir/corrupt.h5parm"}
+    )
 
     section = section_registry.build(
         BandpassFitSection, field_metadata, **BUILD_KWARGS
@@ -609,39 +448,22 @@ def test_should_get_error_section_if_bandpass_gaintable_is_corrupt(tmp_path):
 @patch(BANDPASS_FIT_QUALITY)
 @patch(READ_GAINTABLE)
 def test_should_get_error_section_of_each_section_if_no_stations_are_recorded(
-    read_gaintable_mock, bandpass_fit_quality_mock, tmp_path
+    read_gaintable_mock,
+    bandpass_fit_quality_mock,
+    build_field_metadata,
+    gaintable,
+    pre_flagging_path,
+    delaytable_paths,
 ):
     # Every product of every section is recorded and readable, only the
     # stations are not: each section shows them missing as an error
     # instead of failing the report of the field
-    read_gaintable_mock.return_value = _gaintable(["station_a", "station_b"])
+    read_gaintable_mock.return_value = gaintable
     bandpass_fit_quality_mock.return_value = BandpassFitMetrics({})
-    field_metadata = FieldMetadata(
-        "field_a",
-        "/qa/dir",
-        sections={
-            "metadata_summary": {
-                "MS": {"a": "/data/a.ms"},
-                "timestamps": {"a": [10.0, 20.0]},
-                "channels": 64,
-                "final_gaintable": GAINTABLE,
-            },
-            "flagging": {
-                "pre_flagging": {
-                    "ms_a": _write_pre_flagging(
-                        tmp_path / "a.json", unsolvable=[0, 0], nchannels=2
-                    )
-                }
-            },
-            "delay": {
-                "delaytable": {
-                    "ms_a": _write_delaytable(
-                        tmp_path / "a.h5parm", 100.0, 10e-9, 30e-9
-                    )
-                }
-            },
-            "bandpass": {"gaintable": {"ms_a": "/qa/dir/a.h5parm"}},
-        },
+    field_metadata = build_field_metadata(
+        stations=None,
+        pre_flagging={"ms_a": pre_flagging_path},
+        delaytable={"ms_a": delaytable_paths["ms_a"]},
     )
 
     for section_type in (
@@ -662,13 +484,17 @@ def test_should_get_error_section_of_each_section_if_no_stations_are_recorded(
 
 
 @pytest.mark.parametrize(
-    "section_type",
-    [FlaggingStatisticsSection, CableDelaysSection, BandpassFitSection],
+    "section_type, not_recorded",
+    [
+        (FlaggingStatisticsSection, {"final_gaintable": None}),
+        (CableDelaysSection, {"delaytable": None}),
+        (BandpassFitSection, {"bandpass_gaintable": None}),
+    ],
 )
 def test_should_draw_no_plots_if_section_cannot_be_built(
-    section_type, plot_services
+    section_type, not_recorded, plot_services, build_field_metadata
 ):
-    field_metadata = FieldMetadata("field_a", "/qa/dir", sections={})
+    field_metadata = build_field_metadata(**not_recorded)
 
     section = section_registry.build(
         section_type, field_metadata, **BUILD_KWARGS
@@ -679,15 +505,7 @@ def test_should_draw_no_plots_if_section_cannot_be_built(
     plot_services[section_type].assert_not_called()
 
 
-def test_should_get_metadata_section_without_plots():
-    field_metadata = _field_metadata(
-        {
-            "MS": {"a": "/data/a.ms"},
-            "timestamps": {"a": [10.0, 20.0, 30.0]},
-            "stations": STATIONS,
-        }
-    )
-
+def test_should_get_metadata_section_without_plots(field_metadata):
     section = section_registry.build(
         MetadataSection, field_metadata, **BUILD_KWARGS
     )

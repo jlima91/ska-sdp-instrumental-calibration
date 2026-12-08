@@ -177,26 +177,25 @@ def test_should_record_data_per_field():
     ]
 
 
-def test_should_write_run_metadata_to_json(tmp_path):
-    run_metadata = RunManifest(str(tmp_path))
+def test_should_write_run_metadata_to_json(text_files):
+    run_metadata = RunManifest("/qa/dir")
     run_metadata.add_for_field(
         "field", ManifestSchema.METADATA_SUMMARY.MS, "a.ms", prefix="a"
     )
 
     run_metadata.to_json()
 
-    with open(tmp_path / "run_metadata.json", encoding="utf-8") as f:
-        assert json.load(f) == {
-            "field": {
-                "qa_dir": str(tmp_path),
-                "field_name": "field",
-                "sections": {"metadata_summary": {"MS": {"a": "a.ms"}}},
-            }
+    assert json.loads(text_files["/qa/dir/run_metadata.json"]) == {
+        "field": {
+            "qa_dir": "/qa/dir",
+            "field_name": "field",
+            "sections": {"metadata_summary": {"MS": {"a": "a.ms"}}},
         }
+    }
 
 
-def test_should_read_run_metadata_written_to_json(tmp_path):
-    run_metadata = RunManifest(tmp_path)
+def test_should_read_run_metadata_written_to_json():
+    run_metadata = RunManifest(Path("/qa/dir"))
     run_metadata.add_for_field(
         "field_a", ManifestSchema.METADATA_SUMMARY.CHANNELS, 64
     )
@@ -208,9 +207,9 @@ def test_should_read_run_metadata_written_to_json(tmp_path):
     )
     run_metadata.to_json()
 
-    read_metadata = RunManifest.initialize(tmp_path)
+    read_metadata = RunManifest.initialize(Path("/qa/dir"))
 
-    assert read_metadata.qa_dir == tmp_path
+    assert read_metadata.qa_dir == Path("/qa/dir")
     assert {
         name: metadata.to_dict()
         for name, metadata in read_metadata.field_metadata.items()
@@ -229,6 +228,8 @@ def test_should_read_run_metadata_written_to_json(tmp_path):
     }
 
 
-def test_should_raise_if_no_run_metadata_to_read(tmp_path):
-    with pytest.raises(RunMetadataError, match="No run metadata"):
-        RunManifest.initialize(tmp_path)
+def test_should_raise_if_no_run_metadata_to_read():
+    with pytest.raises(
+        RunMetadataError, match="No run metadata found in /qa/dir"
+    ):
+        RunManifest.initialize("/qa/dir")

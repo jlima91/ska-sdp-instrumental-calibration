@@ -1,8 +1,7 @@
-import os
-
 import numpy as np
 import pytest
 import xarray as xr
+from mock import MagicMock, patch
 
 from ska_sdp_instrumental_calibration.qa_metrics.service.plotting.gain_flagging import (  # noqa: E501
     _normalize_data,
@@ -10,6 +9,10 @@ from ska_sdp_instrumental_calibration.qa_metrics.service.plotting.gain_flagging 
     plot_flag_gain,
 )
 
+GAIN_FLAGGING = (
+    "ska_sdp_instrumental_calibration.qa_metrics.service.plotting"
+    ".gain_flagging"
+)
 DIMS = ["time", "antenna_name", "frequency", "polarization"]
 FITS_OF_SOLTYPE = {
     "amplitude": ["amp_fit"],
@@ -42,36 +45,47 @@ def _gain_fits(nstations, soltype="amp-phase"):
     )
 
 
-def _names(paths):
-    return [os.path.basename(path) for path in paths]
+def _subfigures(n_rows, n_cols):
+    subfigs = np.empty(n_rows * n_cols, dtype=object)
+    for index in range(subfigs.size):
+        subfig = MagicMock(name=f"subfig_{index}")
+        axes = subfig.subplots.return_value
+        axes.get_legend_handles_labels.return_value = ([], [])
+        subfigs[index] = subfig
+    return subfigs.reshape(n_rows, n_cols)
 
 
-def test_should_save_weights_plots_of_all_stations_on_one_page(tmp_path):
+@pytest.fixture
+def plt_mock():
+    with patch(f"{GAIN_FLAGGING}.plt") as plt_mock:
+        plt_mock.figure.return_value.subfigures.side_effect = _subfigures
+        yield plt_mock
+
+
+def test_should_save_weights_plots_of_all_stations_on_one_page(plt_mock):
     gain_fits = _gain_fits(nstations=17)
 
     paths = plot_flag_gain(
-        gain_fits,
-        str(tmp_path / "gain_flagging"),
-        figure_title="Gain Flagging",
+        gain_fits, "/plots/gain_flagging", figure_title="Gain Flagging"
     )
 
-    assert _names(paths) == ["gain_flagging-weights_freq-s00-s16.png"]
-    assert all(os.path.exists(path) for path in paths)
+    assert paths == ["/plots/gain_flagging-weights_freq-s00-s16.png"]
+    plt_mock.figure.return_value.savefig.assert_called_once_with(paths[0])
 
 
-def test_should_save_curve_fit_plots_of_all_stations_on_one_page(tmp_path):
+def test_should_save_curve_fit_plots_of_all_stations_on_one_page(plt_mock):
     gain_fits = _gain_fits(nstations=5)
 
     paths = plot_curve_fit(
         gain_fits,
         gain_fits,
         "amp-phase",
-        str(tmp_path / "curve_fit_gain"),
+        "/plots/curve_fit_gain",
         figure_title="Curve fit",
     )
 
-    assert _names(paths) == ["curve_fit_gain-curve-amp-phase_freq-s00-s04.png"]
-    assert all(os.path.exists(path) for path in paths)
+    assert paths == ["/plots/curve_fit_gain-curve-amp-phase_freq-s00-s04.png"]
+    plt_mock.figure.return_value.savefig.assert_called_once_with(paths[0])
 
 
 @pytest.mark.parametrize(
@@ -84,32 +98,33 @@ def test_should_save_curve_fit_plots_of_all_stations_on_one_page(tmp_path):
     ],
 )
 def test_should_draw_curve_fits_of_each_soltype(
-    tmp_path, soltype, path_suffix
+    plt_mock, soltype, path_suffix
 ):
     gain_fits = _gain_fits(nstations=1, soltype=soltype)
 
     paths = plot_curve_fit(
-        gain_fits, gain_fits, soltype, str(tmp_path / "curve_fit_gain")
+        gain_fits, gain_fits, soltype, "/plots/curve_fit_gain"
     )
 
-    assert _names(paths) == [
-        f"curve_fit_gain-curve-{path_suffix}_freq-s00-s00.png"
+    assert paths == [
+        f"/plots/curve_fit_gain-curve-{path_suffix}_freq-s00-s00.png"
     ]
-    assert os.path.exists(paths[0])
+    plt_mock.figure.return_value.savefig.assert_called_once_with(paths[0])
 
 
-def test_should_draw_curve_fits_of_normalized_gains(tmp_path):
+@patch(f"{GAIN_FLAGGING}._normalize_data", wraps=_normalize_data)
+def test_should_draw_curve_fits_of_normalized_gains(normalize_mock, plt_mock):
     gain_fits = _gain_fits(nstations=1, soltype="amplitude")
 
-    paths = plot_curve_fit(
+    plot_curve_fit(
         gain_fits,
         gain_fits,
         "amplitude",
-        str(tmp_path / "curve_fit_gain"),
+        "/plots/curve_fit_gain",
         normalize_gains=True,
     )
 
-    assert os.path.exists(paths[0])
+    normalize_mock.assert_called()
 
 
 def test_should_normalize_data_by_its_l1_norm():

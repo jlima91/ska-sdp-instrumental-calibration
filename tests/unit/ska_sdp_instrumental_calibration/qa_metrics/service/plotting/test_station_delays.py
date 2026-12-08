@@ -1,30 +1,37 @@
-import os
-
 import numpy as np
-import xarray as xr
+from mock import MagicMock, patch
 
 from ska_sdp_instrumental_calibration.qa_metrics.service.plotting.station_delays import (  # noqa: E501
     plot_station_delays,
 )
 
+STATION_DELAYS = (
+    "ska_sdp_instrumental_calibration.qa_metrics.service.plotting"
+    ".station_delays"
+)
 
-def test_should_save_station_delays_plot(tmp_path):
-    delaytable = xr.Dataset(
-        {
-            "delay": (
-                ["time", "antenna_name", "pol"],
-                np.arange(6).reshape(1, 3, 2) * 1e-9,
-            )
-        },
-        coords={"antenna_name": ["s0", "s1", "s2"], "pol": ["X", "Y"]},
-    )
+
+@patch(f"{STATION_DELAYS}.plt")
+def test_should_save_station_delays_plot(plt_mock, delaytable):
+    delay_axes = [[MagicMock(), MagicMock()], [MagicMock(), MagicMock()]]
+    plt_mock.subplots.side_effect = [
+        (MagicMock(), MagicMock()),
+        (MagicMock(), delay_axes),
+    ]
     station_xyz = np.array([[-2565000.0, 5085000.0, -2861000.0]]) + (
-        np.arange(3)[:, None] * 100.0
+        np.arange(2)[:, None] * 100.0
     )
 
     path = plot_station_delays(
-        delaytable, station_xyz, str(tmp_path / "delay")
+        delaytable.isel(time=[0]), station_xyz, "/plots/delay"
     )
 
-    assert path == str(tmp_path / "delay_station_delay.png")
-    assert os.path.exists(path)
+    np.testing.assert_allclose(
+        delay_axes[0][0].scatter.call_args.kwargs["c"], [10.0, 20.0]
+    )
+    np.testing.assert_allclose(
+        delay_axes[0][1].scatter.call_args.kwargs["c"], [30.0, 60.0]
+    )
+    assert path == "/plots/delay_station_delay.png"
+    plt_mock.savefig.assert_called_once_with(path)
+    plt_mock.close.assert_called_once_with()

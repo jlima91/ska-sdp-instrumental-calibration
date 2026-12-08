@@ -10,9 +10,6 @@ from ska_sdp_instrumental_calibration.qa_metrics.controller.sections import (
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     RunMetadataError,
 )
-from ska_sdp_instrumental_calibration.qa_metrics.repository.field_metadata import (  # noqa: E501
-    FieldMetadata,
-)
 from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     BandpassFitSection,
     CableDelaysSection,
@@ -31,13 +28,7 @@ def builder():
     return SectionRegistry()
 
 
-@pytest.fixture
-def field_metadata():
-    return FieldMetadata("field_a", "/qa/dir", sections={})
-
-
 def test_should_register_the_builders_of_the_report():
-    # pylint: disable-next=protected-access
     assert set(section_registry._builders) == {
         MetadataSection,
         FlaggingStatisticsSection,
@@ -48,7 +39,6 @@ def test_should_register_the_builders_of_the_report():
 
 def test_should_start_with_no_builders():
     # Each instance has its own registry: the report's is not shared
-    # pylint: disable-next=protected-access
     assert SectionRegistry()._builders == {}
 
 

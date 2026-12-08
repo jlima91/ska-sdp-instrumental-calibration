@@ -7,9 +7,6 @@ from ska_sdp_instrumental_calibration.qa_metrics.domain.metadata import (
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     RunMetadataError,
 )
-from ska_sdp_instrumental_calibration.qa_metrics.repository.field_metadata import (  # noqa: E501
-    FieldMetadata,
-)
 from ska_sdp_instrumental_calibration.qa_metrics.service.metadata_summary import (  # noqa: E501
     get_file_information,
     get_observation_parameters,
@@ -73,7 +70,7 @@ def test_should_get_plain_floats():
         parameters.observation_length,
         parameters.integration_time,
     ):
-        assert type(value) is float  # pylint: disable=unidiomatic-typecheck
+        assert type(value) is float
 
 
 def test_should_get_no_integration_time_from_a_single_timestamp():
@@ -85,31 +82,31 @@ def test_should_get_no_integration_time_from_a_single_timestamp():
     assert np.isnan(parameters.integration_time)
 
 
-def _metadata_summary(metadata_summary):
-    return FieldMetadata(
-        "field_a", "/qa/dir", sections={"metadata_summary": metadata_summary}
-    )
+@pytest.mark.parametrize("recorded_stations", [None, {}])
+def test_should_raise_if_no_stations_are_recorded(
+    build_field_metadata, recorded_stations
+):
+    field_metadata = build_field_metadata(stations=recorded_stations)
 
-
-@pytest.mark.parametrize("metadata_summary", [{}, {"stations": {}}])
-def test_should_raise_if_no_stations_are_recorded(metadata_summary):
     with pytest.raises(
         RunMetadataError, match="No stations recorded for field field_a"
     ):
-        get_station_configuration(_metadata_summary(metadata_summary))
+        get_station_configuration(field_metadata)
 
 
-@pytest.mark.parametrize("metadata_summary", [{}, {"timestamps": {}}])
-def test_should_raise_if_no_timestamps_are_recorded(metadata_summary):
+def test_should_raise_if_no_timestamps_are_recorded(build_field_metadata):
+    field_metadata = build_field_metadata(timestamps=None)
+
     with pytest.raises(
         RunMetadataError, match="No timestamps recorded for field field_a"
     ):
-        get_timestamps(_metadata_summary(metadata_summary))
+        get_timestamps(field_metadata)
 
 
-@pytest.mark.parametrize("metadata_summary", [{}, {"MS": []}])
-def test_should_raise_if_no_ms_are_recorded(metadata_summary):
+def test_should_raise_if_no_ms_are_recorded(build_field_metadata):
+    field_metadata = build_field_metadata(ms=None)
+
     with pytest.raises(
         RunMetadataError, match="QA metadata missing for field field_a"
     ):
-        get_file_information(_metadata_summary(metadata_summary))
+        get_file_information(field_metadata)

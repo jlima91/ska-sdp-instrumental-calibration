@@ -1,20 +1,9 @@
-import h5py
 import numpy as np
 import pytest
 from mock import patch
 
-from ska_sdp_instrumental_calibration.data_managers.data_export import (
-    export_gaintable_to_h5parm,
-)
-from ska_sdp_instrumental_calibration.data_managers.schema.calibration_set import (  # noqa: E501
-    GainCalibrationSetXds,
-)
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     RunMetadataError,
-)
-from ska_sdp_instrumental_calibration.qa_metrics.repository import gaintable
-from ska_sdp_instrumental_calibration.qa_metrics.repository.field_metadata import (  # noqa: E501
-    FieldMetadata,
 )
 from ska_sdp_instrumental_calibration.qa_metrics.repository.gaintable import (
     get_bandpass_gaintable_paths,
@@ -22,92 +11,70 @@ from ska_sdp_instrumental_calibration.qa_metrics.repository.gaintable import (
     read_gaintable,
 )
 
-STATION_NAMES = ["station_a", "station_b"]
-POLARIZATIONS = ["XX", "XY", "YX", "YY"]
 CREATE_GAINTABLE_FROM_H5PARM = (
     "ska_sdp_instrumental_calibration.qa_metrics.repository.gaintable"
     ".create_gaintable_from_h5parm"
 )
 
 
-@pytest.fixture(autouse=True)
-def clear_gaintable_cache():
-    """
-    A gaintable read cached by one test must not leak into the next
-    """
-    # pylint: disable-next=protected-access
-    gaintable._read_one.cache_clear()
-    yield
-    # pylint: disable-next=protected-access
-    gaintable._read_one.cache_clear()
+def _gaintable_h5parm(gaintable):
+    """Groups and datasets h5py reads from the H5parm of a gaintable."""
+    return {"sol000": {"amplitude000": {"time": gaintable.time.data}}}
 
 
-def _write_gaintable(path, time, station_names=STATION_NAMES, nchannels=2):
-    """
-    Write a gaintable as the pipeline does, with unit gains and weights
-    """
-    shape = (len(time), len(station_names), nchannels, len(POLARIZATIONS))
-    export_gaintable_to_h5parm(
-        GainCalibrationSetXds.constructor(
-            gain=np.ones(shape, dtype=complex),
-            weight=np.ones(shape),
-            residual=np.zeros((len(time), nchannels, len(POLARIZATIONS))),
-            time=np.asarray(time, dtype=float),
-            interval=np.ones(len(time)),
-            frequency=np.linspace(1e8, 2e8, nchannels),
-            antenna_name=np.array(station_names),
-            polarization=np.array(POLARIZATIONS),
-            jones_type="B",
-        ),
-        str(path),
-    )
-    return str(path)
-
-
-def test_should_read_gaintable_written_by_export(tmp_path):
-    path = _write_gaintable(tmp_path / "a.h5parm", [10.0, 20.0])
-
-    actual = read_gaintable([path])
-
-    assert dict(actual.sizes) == {
-        "time": 2,
-        "antenna_name": 2,
-        "frequency": 2,
-        "polarization": 4,
-    }
-    assert list(actual.antenna_name.values) == STATION_NAMES
-    assert list(actual.polarization.values) == POLARIZATIONS
-    np.testing.assert_array_equal(actual.time, [10.0, 20.0])
-    # The solution interval is not stored in the H5parm
-    assert np.isnan(actual.CALPARAM_INTERVAL.values).all()
-
-
-def test_should_read_a_gaintable_once_for_the_same_path(tmp_path):
-    path = _write_gaintable(tmp_path / "a.h5parm", [10.0])
+def test_should_read_gaintable_with_an_unknown_solution_interval(
+    h5parm_files, gaintable
+):
+    h5parm_files["/qa/dir/a.h5parm"] = _gaintable_h5parm(gaintable)
 
     with patch(
-        CREATE_GAINTABLE_FROM_H5PARM,
-        wraps=gaintable.create_gaintable_from_h5parm,
+        CREATE_GAINTABLE_FROM_H5PARM, return_value=gaintable
     ) as create_mock:
-        first = read_gaintable([path])
-        second = read_gaintable([path])
+        actual = read_gaintable(["/qa/dir/a.h5parm"])
+
+    assert actual is gaintable
+    path, interval = create_mock.call_args.args
+    assert path == "/qa/dir/a.h5parm"
+    # The solution interval is not stored in the H5parm
+    assert interval.shape == (2,)
+    assert np.isnan(interval).all()
+
+
+def test_should_read_a_gaintable_once_for_the_same_path(
+    h5parm_files, gaintable
+):
+    h5parm_files["/qa/dir/a.h5parm"] = _gaintable_h5parm(gaintable)
+
+    with patch(
+        CREATE_GAINTABLE_FROM_H5PARM, return_value=gaintable
+    ) as create_mock:
+        first = read_gaintable(["/qa/dir/a.h5parm"])
+        second = read_gaintable(["/qa/dir/a.h5parm"])
 
     # A single gaintable is returned as read, with no concatenation
     assert first is second
     create_mock.assert_called_once()
 
 
-def test_should_concatenate_gaintables_in_time_order(tmp_path):
+def test_should_concatenate_gaintables_in_time_order(h5parm_files, gaintable):
     # Gaintables are not given in time order
-    paths = [
-        _write_gaintable(tmp_path / "b.h5parm", [30.0, 40.0]),
-        _write_gaintable(tmp_path / "a.h5parm", [10.0, 20.0]),
-    ]
+    gaintables = {
+        "/qa/dir/later.h5parm": gaintable.assign_coords(time=[30.0, 40.0]),
+        "/qa/dir/a.h5parm": gaintable,
+    }
+    for path, written in gaintables.items():
+        h5parm_files[path] = _gaintable_h5parm(written)
 
-    actual = read_gaintable(paths)
+    with patch(
+        CREATE_GAINTABLE_FROM_H5PARM,
+        side_effect=lambda path, interval: gaintables[path],
+    ):
+        actual = read_gaintable(list(gaintables))
 
     np.testing.assert_array_equal(actual.time, [10.0, 20.0, 30.0, 40.0])
-    assert list(actual.antenna_name.values) == STATION_NAMES
+    assert list(actual.antenna_name.values) == list(
+        gaintable.antenna_name.values
+    )
 
 
 def test_should_raise_if_no_gaintables():
@@ -115,93 +82,90 @@ def test_should_raise_if_no_gaintables():
         read_gaintable([])
 
 
-def test_should_raise_if_gaintable_was_not_produced(tmp_path):
-    with pytest.raises(RunMetadataError, match="was not produced"):
-        read_gaintable([str(tmp_path / "missing.h5parm")])
+def test_should_raise_if_gaintable_was_not_produced():
+    with pytest.raises(
+        RunMetadataError,
+        match="Gaintable /qa/dir/missing.h5parm was not produced",
+    ):
+        read_gaintable(["/qa/dir/missing.h5parm"])
 
 
-def test_should_raise_if_gaintable_is_corrupt(tmp_path):
-    path = tmp_path / "corrupt.h5parm"
-    path.write_text("not an HDF5 file")
+def test_should_raise_if_gaintable_is_corrupt(h5parm_files):
+    h5parm_files["/qa/dir/corrupt.h5parm"] = OSError("file signature")
 
-    with pytest.raises(RunMetadataError, match="cannot be read"):
-        read_gaintable([str(path)])
-
-
-def test_should_raise_if_gaintable_has_no_gain_soltab(tmp_path):
-    path = tmp_path / "no_soltab.h5parm"
-    with h5py.File(path, "w") as h5f:
-        h5f.create_group("sol000")
-
-    with pytest.raises(RunMetadataError, match="cannot be read"):
-        read_gaintable([str(path)])
+    with pytest.raises(
+        RunMetadataError,
+        match="Gaintable /qa/dir/corrupt.h5parm cannot be read",
+    ):
+        read_gaintable(["/qa/dir/corrupt.h5parm"])
 
 
-def test_should_raise_if_gaintables_have_different_stations(tmp_path):
-    paths = [
-        _write_gaintable(tmp_path / "a.h5parm", [10.0]),
-        _write_gaintable(
-            tmp_path / "b.h5parm",
-            [20.0],
-            station_names=["station_a", "station_c"],
+def test_should_raise_if_gaintable_has_no_gain_soltab(h5parm_files):
+    h5parm_files["/qa/dir/no_soltab.h5parm"] = {"sol000": {}}
+
+    with pytest.raises(
+        RunMetadataError,
+        match="Gaintable /qa/dir/no_soltab.h5parm cannot be read",
+    ):
+        read_gaintable(["/qa/dir/no_soltab.h5parm"])
+
+
+def test_should_raise_if_gaintables_have_different_stations(
+    h5parm_files, gaintable
+):
+    gaintables = {
+        "/qa/dir/a.h5parm": gaintable,
+        "/qa/dir/other.h5parm": gaintable.assign_coords(
+            time=[30.0, 40.0], antenna_name=["station_a", "station_c"]
         ),
-    ]
+    }
+    for path, written in gaintables.items():
+        h5parm_files[path] = _gaintable_h5parm(written)
 
-    with pytest.raises(RunMetadataError, match="not have the same stations"):
-        read_gaintable(paths)
+    with patch(
+        CREATE_GAINTABLE_FROM_H5PARM,
+        side_effect=lambda path, interval: gaintables[path],
+    ), pytest.raises(RunMetadataError, match="not have the same stations"):
+        read_gaintable(list(gaintables))
 
 
-def test_should_not_cache_errors(tmp_path):
+def test_should_not_cache_errors(h5parm_files, gaintable):
     # A gaintable that could not be read is read again on the next query
-    path = tmp_path / "late.h5parm"
+    path = "/qa/dir/late.h5parm"
 
     with pytest.raises(RunMetadataError, match="was not produced"):
-        read_gaintable([str(path)])
+        read_gaintable([path])
 
-    _write_gaintable(path, [10.0])
+    h5parm_files[path] = _gaintable_h5parm(gaintable)
 
-    assert list(read_gaintable([str(path)]).time.values) == [10.0]
-
-
-def _field_metadata(sections):
-    return FieldMetadata("field_a", "/qa/dir", sections=sections)
+    with patch(CREATE_GAINTABLE_FROM_H5PARM, return_value=gaintable):
+        assert list(read_gaintable([path]).time.values) == [10.0, 20.0]
 
 
-def test_should_get_final_gaintable_of_a_field():
-    field_metadata = _field_metadata(
-        {"metadata_summary": {"final_gaintable": "/qa/dir/field_a.h5parm"}}
-    )
-
+def test_should_get_final_gaintable_of_a_field(field_metadata):
     assert get_final_gaintable_path(field_metadata) == "/qa/dir/field_a.h5parm"
 
 
-@pytest.mark.parametrize(
-    "sections",
-    [
-        {},
-        {"metadata_summary": {}},
-        {"metadata_summary": {"final_gaintable": ""}},
-    ],
-)
-def test_should_raise_if_no_final_gaintable_is_recorded(sections):
+@pytest.mark.parametrize("recorded_final_gaintable", [None, ""])
+def test_should_raise_if_no_final_gaintable_is_recorded(
+    build_field_metadata, recorded_final_gaintable
+):
+    field_metadata = build_field_metadata(
+        final_gaintable=recorded_final_gaintable
+    )
+
     with pytest.raises(
         RunMetadataError, match="No final gaintable recorded for field field_a"
     ):
-        get_final_gaintable_path(_field_metadata(sections))
+        get_final_gaintable_path(field_metadata)
 
 
-def test_should_get_bandpass_gaintable_of_each_ms():
-    field_metadata = FieldMetadata(
-        "field_a",
-        "/qa/dir",
-        sections={
-            "bandpass": {
-                "gaintable": {
-                    "ms_a": "/qa/dir/ms_a-bandpass.h5parm",
-                    "ms_b": "/qa/dir/ms_b-bandpass.h5parm",
-                }
-            }
-        },
+def test_should_get_bandpass_gaintable_of_each_ms(build_field_metadata):
+    field_metadata = build_field_metadata(
+        bandpass_gaintable={
+            "ms_a": "/qa/dir/ms_a-bandpass.h5parm",
+            "ms_b": "/qa/dir/ms_b-bandpass.h5parm",
+        }
     )
 
     assert get_bandpass_gaintable_paths(field_metadata) == [
@@ -210,8 +174,10 @@ def test_should_get_bandpass_gaintable_of_each_ms():
     ]
 
 
-def test_should_get_no_bandpass_gaintable_if_none_is_recorded():
+def test_should_get_no_bandpass_gaintable_if_none_is_recorded(
+    build_field_metadata,
+):
     # Not an error here: the reader raises for an empty list
-    field_metadata = FieldMetadata("field_a", "/qa/dir", sections={})
+    field_metadata = build_field_metadata(bandpass_gaintable=None)
 
     assert get_bandpass_gaintable_paths(field_metadata) == []
