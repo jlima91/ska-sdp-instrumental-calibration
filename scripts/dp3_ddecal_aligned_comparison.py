@@ -2,8 +2,6 @@
 """
 Aligned comparison of INST ``run_solver`` (dp3_ddecal) against DP3 execute.
 
-Converted from the "#VINAY CODE" cell of
-``notebooks/dp3_ddecal_load_ms_vinay_code1.ipynb``.
 
 Both solvers are given a common model:
 
