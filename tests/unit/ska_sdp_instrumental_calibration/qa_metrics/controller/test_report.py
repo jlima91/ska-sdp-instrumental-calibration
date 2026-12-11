@@ -28,8 +28,9 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
 )
 
 # Report of the whole run, written when no field report can be built: it
-# has no field name, so it cannot overwrite the report of a field
-ERROR_REPORT = "inst-qa-metric.html"
+# is written at the top of the folder, so it cannot overwrite the report of
+# a field, which is in the folder of its measurement set
+ERROR_REPORT = "index.html"
 BUILD = (
     "ska_sdp_instrumental_calibration.qa_metrics.controller.report"
     ".section_registry.build"
@@ -45,7 +46,7 @@ def _field_report(report_folder, field_name):
     return os.path.join(
         report_folder,
         ms_prefix,
-        f"inst-{field_name}_{ms_prefix}-qa-metric.html",
+        "index.html",
     )
 
 

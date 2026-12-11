@@ -36,6 +36,7 @@ class QAMetricReport:
     def __init__(self, title: str):
         self.title = title
         self.sections: list[Section] = []
+        self.file_name = "index.html"
 
         # None rather than a placeholder name, which a real field could
         # have: the report of the run then cannot overwrite a field report
@@ -65,18 +66,6 @@ class QAMetricReport:
         self.sections.append(section_data)
         return self
 
-    @property
-    def file_name(self) -> str:
-        """
-        File name of the report: ``inst-<field-name>_<ms-prefix>-qa-metric
-        .html``, or ``inst-qa-metric.html`` without a field name.
-        """
-        return (
-            "inst-qa-metric.html"
-            if self.field_name is None
-            else f"inst-{self.field_name}_{self.ms_prefix}-qa-metric.html"
-        )
-
     def write_main_report(self, report_folder: str):
         html = template_env.get_template("qa_metric.html").render(
             title=self.title,
@@ -99,10 +88,8 @@ class QAMetricReport:
     def write_report_to_dir(self, report_folder: str):
         """
         Write the report and the plots pages of its sections to
-        ``report_folder``, created if missing: the report of a measurement
-        set to ``inst-<field-name>_<ms-prefix>-qa-metric.html``, or the
-        report of the whole run, without a field name, to
-        ``inst-qa-metric.html``.
+        ``report_folder``, created if missing, as ``index.html``: the report
+        of a measurement set or, without a field name, of the whole run.
 
         Each section with plots gets a page of its own next to the report,
         named after the title of its plots, e.g. ``delay-plots.html`` for

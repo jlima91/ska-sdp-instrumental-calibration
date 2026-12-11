@@ -36,13 +36,13 @@ def generate_qa_metric(
     Write the QA metric HTML reports of an INST run, one per field, from
     its run metadata.
 
-    Each field report, ``<qa_dir>/inst-<field-name>-qa-metric.html``, has
+    Each field report, ``<qa_dir>/<ms-prefix>/index.html``, has
     the sections of ``REPORT_SECTIONS``, in that order. A section whose
     products are missing or unreadable shows its error instead of its
     content.
 
     If the run metadata cannot be loaded or records no field, a single
-    error report of the run, ``<qa_dir>/inst-qa-metric.html``, is written
+    error report of the run, ``<qa_dir>/index.html``, is written
     instead. If a field report fails with an unexpected error, i.e. a bug,
     the error is logged with its traceback, no report is written for that
     field, and the other fields are still reported.

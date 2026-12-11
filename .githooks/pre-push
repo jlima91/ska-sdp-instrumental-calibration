@@ -34,12 +34,12 @@ fi
 read local_ref ignored_inputs
 # Get the name of the branch being pushed
 branch=$(git rev-parse --symbolic --abbrev-ref "$local_ref")
-branch_encoded=$(jq -rn --arg v "$branch" '$v|@uri')
+# branch_encoded=$(jq -rn --arg v "$branch" '$v|@uri')
 
 # Prefer MR pipeline for open MRs on this branch, then fall back to branch pipeline
 echo -e "\nPulling pipeline info...\n"
 mr_info=$(curl -s "${CURL_AUTH[@]}" "${GITLAB_ENDPOINT}/projects/${PROJECT_ID}/merge_requests?state=opened&source_branch=${branch_encoded}&per_page=1")
-mr_iid=$(echo "$mr_info" | jq -r '.[0].iid // empty')
+# mr_iid=$(echo "$mr_info" | jq -r '.[0].iid // empty')
 
 if [[ -n "$mr_iid" ]]; then
     echo "Open MR detected for branch ${branch}: !${mr_iid}"

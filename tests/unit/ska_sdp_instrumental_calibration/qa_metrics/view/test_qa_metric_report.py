@@ -20,7 +20,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.tables import (
 )
 
 REPORT_FOLDER = "/qa/report/ms_a"
-REPORT_PAGE = os.path.join(REPORT_FOLDER, "inst-field_a_ms_a-qa-metric.html")
+REPORT_PAGE = os.path.join(REPORT_FOLDER, "index.html")
 DELAY_PLOTS_PAGE = os.path.join(REPORT_FOLDER, "delay-plots.html")
 GAIN_FLAGGING_PLOTS_PAGE = os.path.join(
     REPORT_FOLDER, "gain-flagging-plots.html"
