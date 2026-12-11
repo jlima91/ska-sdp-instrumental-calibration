@@ -7,9 +7,6 @@ from ska_sdp_datamodels.science_data_model.science_data_model import (
     ScienceDataModel,
 )
 
-GAINTABLE_FILE_NAME = "gaintable.h5parm"
-GAINTABLE_PURPOSE = "bandpass"
-
 
 def get_gaintable_file_path(
     output_dir: str | Path,
@@ -125,34 +122,3 @@ def get_qa_dir(output_path: str, sdm_path: str | None = None) -> str:
         )
 
     return str(latest_run_path)
-
-
-def get_final_gaintable_path(
-    qa_dir: str, field_id: str, sdm_path: str | None = None
-) -> str:
-    """
-    Get the path of the final gaintable of a field
-    Parameters
-    ----------
-    qa_dir
-        Directory of the INST run. Used if no SDM path is provided.
-    field_id
-        Field the gaintable belongs to.
-    sdm_path
-        Path to the SDM directory, if the INST run is in an SDM.
-
-    Returns
-    -------
-        The SDM calibration table path if an SDM path is provided, else
-        <qa_dir>/<field_id>_gaintable.h5parm.
-    """
-    if sdm_path is not None:
-        return str(
-            ScienceDataModel(sdm_path).get_calibration_table(
-                field_id=field_id,
-                purpose=GAINTABLE_PURPOSE,
-                file_name=GAINTABLE_FILE_NAME,
-            )
-        )
-
-    return os.path.join(qa_dir, f"{field_id}_{GAINTABLE_FILE_NAME}")

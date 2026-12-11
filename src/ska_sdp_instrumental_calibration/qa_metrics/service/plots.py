@@ -4,14 +4,13 @@ plots directory of their report, given by the report: the generic drawing
 of the plots of a section, used by the plot services of each section,
 e.g. :mod:`.delay_plots`.
 
-A section declares its kinds of plot as a tuple of
-``(get_input_path_per_ms, draw_ms_plots)`` pairs:
-``get_input_path_per_ms`` looks up the input file of each measurement set
-in :mod:`..repository`, e.g. its delay table, and ``draw_ms_plots`` draws
-the plots of one measurement set from its input file to the plots
-directory and returns their paths. To add the plots of a section, write
-a ``<part>_plots`` service module declaring its tuple, and draw its plots
-with :func:`draw_plots`.
+A section declares its kinds of plot as a list of ``draw_ms_plots``
+functions: each takes the run metadata of the field and the plots
+directory, looks up and reads its input products through
+:mod:`..repository`, e.g. its delay table, draws its plots to the plots
+directory and returns their paths. To add the plots of a section, write a
+``<part>_plots`` service module with its drawings, and draw them with
+:func:`draw_plots`.
 """
 
 import logging
@@ -30,6 +29,22 @@ MSPlotDrawer = Callable[[FieldMetadata, str, str], list[str]]
 
 
 def get_plot_dir(report_folder: str, field_metadata: FieldMetadata) -> str:
+    """
+    Get the plots directory of a field in a report folder,
+    ``<report_folder>/plots/<field-name>``, created if missing.
+
+    Parameters
+    ----------
+    report_folder : str
+        Report folder of the measurement set.
+    field_metadata : FieldMetadata
+        Run metadata of the field.
+
+    Returns
+    -------
+    str
+        Path of the plots directory.
+    """
     plots_dir = os.path.join(
         report_folder,
         "plots",
@@ -47,8 +62,8 @@ def draw_plots(
     """
     Draw each kind of plot for each measurement set of a field.
 
-    Each plot of each measurement set is drawn on its own, so one that
-    cannot be drawn leaves out only itself: its error is collected, and
+    Each kind of plot is drawn on its own, so one that cannot be drawn
+    leaves out only its plots: its error is collected, and
     all errors are logged together once every plot is tried. Errors other
     than a missing or unreadable input are bugs, logged with their
     traceback. No error is raised, so plots never fail their section.
@@ -57,11 +72,12 @@ def draw_plots(
     ----------
     field_metadata : FieldMetadata
         Run metadata of the field.
-    plot_kinds : list[list[InputPathLookup, MSPlotDrawer]]
-        ``(get_input_path_per_ms, draw_ms_plots)`` of each kind of plot,
-        e.g. ``DELAY_PLOTS``.
-    plots_dir : str
-        Directory to save the plots to, in the report folder.
+    plot_kinds : list[MSPlotDrawer]
+        ``draw_ms_plots`` of each kind of plot, called with the run
+        metadata of the field and the plots directory.
+    report_folder : str
+        Report folder of the measurement set; the plots are saved in its
+        plots directory, see :func:`get_plot_dir`.
 
     Returns
     -------

@@ -94,7 +94,7 @@ def flagged_time_count(vis: xr.Dataset) -> xr.DataArray:
 
     Parameters
     ----------
-    vis: Visibility
+    vis : Visibility
         Visibility dataset.
 
     Returns
@@ -114,6 +114,20 @@ def _cross_correlations(
     """
     Keep only the cross-correlation baselines.
 
+    Parameters
+    ----------
+    flagged_count : np.ndarray
+        Flagged time step count per baseline and channel.
+    antenna1 : np.ndarray
+        First station index of each baseline.
+    antenna2 : np.ndarray
+        Second station index of each baseline.
+
+    Returns
+    -------
+    tuple[np.ndarray, np.ndarray, np.ndarray]
+        ``flagged_count``, ``antenna1`` and ``antenna2`` of the
+        cross-correlation baselines.
     """
     is_cross = antenna1 != antenna2
     return flagged_count[is_cross], antenna1[is_cross], antenna2[is_cross]
@@ -132,15 +146,15 @@ def flagged_sample_counts(
 
     Parameters
     ----------
-    flagged_count: np.ndarray
+    flagged_count : np.ndarray
         Flagged time step count per baseline and channel.
-    antenna1: np.ndarray
+    antenna1 : np.ndarray
         First station index of each baseline.
-    antenna2: np.ndarray
+    antenna2 : np.ndarray
         Second station index of each baseline.
-    ntimes: int
+    ntimes : int
         Number of time steps.
-    nstations: int
+    nstations : int
         Number of stations.
 
     Returns
@@ -188,15 +202,15 @@ def unsolvable_gain_counts(
 
     Parameters
     ----------
-    flagged_count: np.ndarray
+    flagged_count : np.ndarray
         Flagged time step count per baseline and channel.
-    antenna1: np.ndarray
+    antenna1 : np.ndarray
         First station index of each baseline.
-    antenna2: np.ndarray
+    antenna2 : np.ndarray
         Second station index of each baseline.
-    ntimes: int
+    ntimes : int
         Number of time steps.
-    nstations: int
+    nstations : int
         Number of stations.
 
     Returns

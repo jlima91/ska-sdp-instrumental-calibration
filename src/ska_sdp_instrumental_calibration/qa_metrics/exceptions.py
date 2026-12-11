@@ -8,7 +8,7 @@ __all__ = ["RunMetadataError", "QAReportException"]
 class RunMetadataError(Exception):
     """
     Run metadata of an INST run cannot be written or loaded: missing,
-    malformed or incomplete
+    malformed or incomplete.
     """
 
 
@@ -34,5 +34,8 @@ class QAReportException(Exception):
 
 class QAValidationError(QAReportException):
     """
-    Raised when a section cannot be built due to an exit status.
+    A field fails QA: a section of its report has an exit status, e.g. a
+    station below a bandpass fit quality threshold. Raised by
+    :func:`.controller.report.generate_qa_metric` once every report is
+    written, with the exit statuses of all failing fields.
     """

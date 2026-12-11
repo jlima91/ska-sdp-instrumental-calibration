@@ -106,14 +106,14 @@ class LabelSpec:
         data : JSONSerialisable
             Entry to write, checked against the schema.
         prefix : str, optional
-            MS prefix of the entry. Required for the prefix levels, not
-            allowed for the field levels.
+            MS prefix of the entry. Required for the prefix levels,
+            ignored for the field levels.
 
         Raises
         ------
         RunMetadataError
-            If the prefix is missing or not allowed, or the entry is not
-            of the runtime type of the schema.
+            If the prefix is missing for a prefix level, or the entry is
+            not of the runtime type of the schema.
         """
         needs_prefix = self.level == Level.PREFIX_SINGLE
 
@@ -212,14 +212,14 @@ class QASectionLabel(StrEnum):
         data : JSONSerialisable
             Entry to store, of the schema of the label.
         prefix : str, optional
-            MS prefix of the entry. Required for prefix level labels, not
-            allowed for field level labels.
+            MS prefix of the entry. Required for prefix level labels,
+            ignored for field level labels.
 
         Raises
         ------
         RunMetadataError
-            If the prefix is missing or not allowed, or the entry does
-            not match the schema of the label.
+            If the prefix is missing for a prefix level label, or the
+            entry does not match the schema of the label.
         """
         self.spec.validate(self.qualified_name, data=data, prefix=prefix)
 
@@ -238,13 +238,16 @@ class QASectionLabel(StrEnum):
         ----------
         section : dict
             Data of the QA section of the label, keyed by label.
+        prefix : str, optional
+            MS prefix to get the value of, for ``PREFIX_SINGLE``. Ignored
+            for ``FIELD_SINGLE``.
 
         Returns
         -------
         Any
-            ``value`` for ``FIELD_SINGLE``, ``[value, ...]`` for
-            ``PREFIX_SINGLE``, with values of the schema of the label.
-            None if nothing is stored.
+            ``value`` for ``FIELD_SINGLE``; for ``PREFIX_SINGLE``,
+            ``{prefix: value}``, or the value of the prefix if given. With
+            values of the schema of the label. None if nothing is stored.
         """
         # Any, not JSONSerialisable: the schema of the label was checked
         # when the data was written, so consumers can rely on it

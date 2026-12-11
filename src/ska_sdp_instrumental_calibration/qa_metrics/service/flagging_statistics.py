@@ -1,6 +1,7 @@
 """
 Flagging statistics of a field: the flagged percentage of each station
-after calibration, from its final gaintable.
+before calibration, from its pre-flagging, and after it, from its final
+gaintable.
 """
 
 from ...data_managers.schema.calibration_set import GainCalibrationSetXds
@@ -58,6 +59,15 @@ def compute_flags_per_station(
     """
     Flagged percentage before, after and additional (after - before)
     per station.
+
+    Parameters
+    ----------
+    flagged_before : dict[str, float]
+        Percentage of gains that cannot be solved before calibration,
+        keyed by MS station name.
+    flagged_after : dict[str, float]
+        Percentage of gains flagged in the final gaintable, keyed by MS
+        station name.
 
     Returns
     -------

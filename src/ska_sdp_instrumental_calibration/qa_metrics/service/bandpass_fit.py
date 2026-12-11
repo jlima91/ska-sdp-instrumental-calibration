@@ -102,7 +102,7 @@ def coarse_channel_amplitude_residuals(
         Gain amplitude of the usable channels.
     coarse : numpy.ndarray
         Coarse channel of each usable channel.
-    min_coarse_chan : int
+    min_coarse_chan : int, optional
         Minimum number of usable channels of a coarse channel to fit it:
         a line through 2 channels fits them exactly.
 
@@ -144,9 +144,9 @@ def gain_fit_quality_for_pol(
         Gaintable of one station, in ascending frequency.
     pol : str
         Polarisation, e.g. ``XX``.
-    min_fit_channels : int
+    min_fit_channels : int, optional
         Minimum number of usable channels of a time to fit it.
-    n_sigma : float
+    n_sigma : float, optional
         Distance to the fit, in robust standard deviations, within which
         a channel is good.
 
@@ -198,10 +198,10 @@ def phase_fit_quality_for_pol(
         Gaintable of one station, in ascending frequency.
     pol : str
         Polarisation, e.g. ``XX``.
-    min_fit_channels : int
+    min_fit_channels : int, optional
         Minimum number of usable channels of a time to fit it; more than
         the 3 parameters of the delay + TEC model.
-    n_sigma : float
+    n_sigma : float, optional
         Distance to the fit, in robust standard deviations, within which
         a channel is good.
 

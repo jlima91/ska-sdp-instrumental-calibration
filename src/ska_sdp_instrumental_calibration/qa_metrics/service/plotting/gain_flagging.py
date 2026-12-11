@@ -37,10 +37,10 @@ def plot_flag_gain(
 
     Parameters
     ----------
-    gaintable : xarray.Dataset or xarray.DataArray
-        The input gain table containing weight data. It must have 'weight'
-        data, configuration metadata (for station names), and appropriate
-        dimensions (time, antenna, frequency, polarization).
+    gaintable : xarray.Dataset
+        The input gain table, with ``CALPARAM_WEIGHT`` of dimensions
+        (time, antenna_name, frequency, polarization). The weights of the
+        first time and polarization are plotted.
     path_prefix : str
         The file path prefix for saving the plots. The full filename will be
         constructed as `{path_prefix}-weights_freq-{first}-{last}.png`.
@@ -114,27 +114,28 @@ def plot_curve_fit(
     figure_title="",
 ) -> list[str]:
     """
-    Plot the fitted curve on gains
+    Plot the fitted curve on gains.
 
     Parameters
     ----------
-        gaintable: xr.Dataset
-            Gaintable to plot.
-        fits: dict.
-           All fits.
-        soltype: str.
-            Solution type used for flagging.
-        path_prefix: str
-            Path prefix to save the plots.
-        figure_title: str
-            Title of the figure.
-        normalize_gains: bool
-            Plot for normalized gains.
+    gaintable : xr.Dataset
+        Gaintable to plot, with ``CALPARAM_GAIN``.
+    fits : xr.Dataset or dict[str, xr.DataArray]
+        Fits of gain flagging, ``amp_fit`` and ``phase_fit``, or
+        ``real_fit`` and ``imag_fit`` for ``real-imag``.
+    soltype : str
+        Solution type used for flagging, e.g. ``amp-phase``.
+    path_prefix : str
+        Path prefix to save the plots.
+    normalize_gains : bool, optional
+        Plot for normalized gains. Defaults to False.
+    figure_title : str, optional
+        Title of the figure. Defaults to "".
 
     Returns
     -------
-        list[str]
-            Paths of the saved plots.
+    list[str]
+        Paths of the saved plots.
     """
 
     normalize_label = "(normalized)" if normalize_gains else ""

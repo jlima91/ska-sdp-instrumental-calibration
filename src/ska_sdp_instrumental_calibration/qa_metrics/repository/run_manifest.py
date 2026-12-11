@@ -12,11 +12,11 @@ How a label stores its data, and what data it accepts, is set by its
             "field_name": "<field>",
             "sections": {
                 "metadata_summary": {
-                    "MS": ["a.ms", "b.ms"],
+                    "MS": {"a": "a.ms", "b": "b.ms"},
                     "channels": 64
                 },
                 "bandpass": {
-                    "gaintable": {"a": ["a/bandpass.gaintable.h5parm"]}
+                    "gaintable": {"a": "a/bandpass.gaintable.h5parm"}
                 }
             }
         }
@@ -49,6 +49,7 @@ class RunManifest:
         self.field_metadata: dict[str, FieldMetadata] = {}
 
     def __iter__(self):
+        """Iterate over the run metadata of each field."""
         return iter(self.field_metadata.values())
 
     def add_for_field(
@@ -105,6 +106,11 @@ class RunManifest:
         -------
         RunManifest
             The run metadata.
+
+        Raises
+        ------
+        RunMetadataError
+            If there is no ``run_metadata.json`` in the QA directory.
         """
         path = os.path.join(qa_dir, cls.RUN_METADATA_PATH)
 

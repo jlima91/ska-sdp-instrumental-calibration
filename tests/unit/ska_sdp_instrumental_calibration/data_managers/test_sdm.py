@@ -3,7 +3,6 @@ from pathlib import Path
 from mock import MagicMock, patch
 
 from ska_sdp_instrumental_calibration.data_managers.sdm import (
-    get_final_gaintable_path,
     get_gaintable_file_path,
     prepare_qa_path,
 )
@@ -68,26 +67,4 @@ def test_should_get_gaintable_file_path_with_sdm(sdm_mock):
     )
     sdm_model_path.parent.mkdir.assert_called_once_with(
         exist_ok=True, parents=True
-    )
-
-
-def test_should_get_final_gaintable_path_without_sdm():
-    assert (
-        get_final_gaintable_path("output_dir", "field_id")
-        == "output_dir/field_id_gaintable.h5parm"
-    )
-
-
-@patch("ska_sdp_instrumental_calibration.data_managers.sdm.ScienceDataModel")
-def test_should_get_final_gaintable_path_with_sdm(sdm_mock):
-    sdm_mock.return_value = sdm_mock
-    sdm_mock.get_calibration_table.return_value = "sdm/file"
-
-    assert (
-        get_final_gaintable_path("output_dir", "field_id", "sdm_path")
-        == "sdm/file"
-    )
-
-    sdm_mock.get_calibration_table.assert_called_once_with(
-        field_id="field_id", purpose="bandpass", file_name="gaintable.h5parm"
     )

@@ -1,3 +1,8 @@
+"""
+Tables of the QA metric report: their columns, and their rows of one
+station each, built from the metrics of a field.
+"""
+
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, Protocol
@@ -80,8 +85,7 @@ def build_station_rows(
     station_metrics: StationMetrics,
 ) -> list[dict]:
     """
-    Rows of a QA metric table, one per station, with the smaller station
-    names for display.
+    Rows of a QA metric table, one per station, in configuration order.
 
     Parameters
     ----------
@@ -90,12 +94,12 @@ def build_station_rows(
     station_metrics : StationMetrics
         Metrics with values keyed by column key, per MS station name, e.g.
         CableDelays. A station without values, or every station if they
-        are not calculated, gets a row with only its ID and name.
+        are not calculated, gets a row with only its ID.
 
     Returns
     -------
     list[dict]
-        ``station_id``, ``station_name`` and the station values per station.
+        ``station``, the station ID, and the station values per station.
     """
 
     values_per_station = station_metrics.values_per_station or {}
@@ -157,6 +161,23 @@ FLAGGING_STATISTICS_COLUMNS = [
 def get_bandpass_fit_metrics_columns(
     phase_fit_threshold: float, gain_fit_threshold: float
 ) -> list[Column | ColumnGroup]:
+    """
+    Columns of the bandpass fit table: the station, and the phase and
+    gain amplitude fit quality in X and Y polarisation.
+
+    Parameters
+    ----------
+    phase_fit_threshold : float
+        Phase fit quality below which a station fails QA, shown in red.
+    gain_fit_threshold : float
+        Gain amplitude fit quality below which a station fails QA, shown
+        in red.
+
+    Returns
+    -------
+    list[Column | ColumnGroup]
+        Columns of the table.
+    """
     return [
         STATION_COLUMN,
         ColumnGroup(

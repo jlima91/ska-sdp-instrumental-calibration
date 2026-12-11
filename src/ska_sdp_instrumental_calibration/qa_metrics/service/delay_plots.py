@@ -1,12 +1,11 @@
 """
 Delay plots of each measurement set of a field, drawn as INST draws them,
 with the plot code copied to :mod:`.plotting`, and saved as INST names
-them, ``delay-*.png``, to the plots directory of their report.
+them, ``delay*.png``, to the plots directory of their report.
 
-``DELAY_PLOTS`` declares the kinds of delay plot, as
-``(get_input_path_per_ms, draw_ms_plots)`` pairs (see :mod:`.plots`). To
-add a kind of delay plot, write its ``_<name>_plot`` drawing of one
-measurement set here and add it to ``DELAY_PLOTS``.
+To add a kind of delay plot, write its ``_<name>_plot`` drawing of one
+measurement set here and add it to the list drawn by
+:func:`get_delay_plots` (see :mod:`.plots`).
 """
 
 import os
@@ -41,8 +40,8 @@ def get_delay_plots(
         Run metadata of the field, with the delay refant, the station
         positions, and the delay gaintable and delay table of each of its
         measurement sets.
-    plots_dir : str
-        Directory to save the plots to, in the report folder.
+    report_folder : str
+        Report folder of the measurement set, the plots are saved in.
 
     Returns
     -------
@@ -67,9 +66,8 @@ def _delay_gain_plots(
     Parameters
     ----------
     field_metadata : FieldMetadata
-        Run metadata of the field, with the delay refant.
-    gaintable_path : str
-        Delay gaintable of the measurement set.
+        Run metadata of the field, with the delay refant and the delay
+        gaintable.
     plots_dir : str
         Directory to save the plots to.
 
@@ -81,8 +79,8 @@ def _delay_gain_plots(
     Raises
     ------
     RunMetadataError
-        If the delay refant is not recorded or the gaintable cannot be
-        read.
+        If the delay refant is not recorded or the gaintable is not
+        recorded or cannot be read.
     """
     gaintable = read_gaintable(get_delay_gaintable_paths(field_metadata))
 
@@ -107,7 +105,8 @@ def _station_delays_plot(
     Parameters
     ----------
     field_metadata : FieldMetadata
-        Run metadata of the field, with its station positions.
+        Run metadata of the field, with its station positions and the
+        delay table.
     plots_dir : str
         Directory to save the plot to.
 
@@ -119,8 +118,9 @@ def _station_delays_plot(
     Raises
     ------
     RunMetadataError
-        If the station positions are not recorded, the delay table cannot
-        be read, or a station of the delay table has no position.
+        If the station positions are not recorded, the delay table is not
+        recorded or cannot be read, or a station of the delay table has
+        no position.
     """
     delaytable = read_delaytable(get_delaytable_paths(field_metadata))
     station_xyz = repository.get_station_xyz(field_metadata)

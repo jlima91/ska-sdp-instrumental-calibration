@@ -15,9 +15,6 @@ def get_station_configuration(
     """
     Get the stations of a field from its run metadata.
 
-    Every section of the report has one row per station, so each builder
-    takes its stations from here.
-
     Parameters
     ----------
     field_metadata : FieldMetadata
@@ -27,13 +24,8 @@ def get_station_configuration(
 
     Returns
     -------
-    StationConfiguration
-        Stations of the field.
-
-    Raises
-    ------
-    RunMetadataError
-        If no stations are recorded for the field.
+    StationConfiguration or None
+        Stations of the field, or None if not recorded.
     """
     stations = field_metadata.get_data_for(
         ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION
@@ -48,8 +40,7 @@ def get_ms_prefixes(
     field_metadata: FieldMetadata,
 ) -> list[str]:
     """
-    MS prefixes of a field from its run metadata. Returns an empty list if
-    none are found.
+    Get the MS prefixes of a field from its run metadata.
 
     Parameters
     ----------
@@ -59,12 +50,8 @@ def get_ms_prefixes(
     Returns
     -------
     list[str]
-        MS prefixes of the field.
-
-    Raises
-    ------
-    # RunMetadataError
-    #     If no measurement sets are recorded for the field.
+        MS prefixes of the field. Empty if no measurement set is
+        recorded.
     """
     input_ms = field_metadata.get_data_for(ManifestSchema.METADATA_SUMMARY.MS)
     if not input_ms:
@@ -86,13 +73,9 @@ def get_station_xyz(
 
     Returns
     -------
-    dict[str, list[float]]
-        ECEF xyz position, in metres, keyed by MS station name.
-
-    Raises
-    ------
-    RunMetadataError
-        If no station positions are recorded for the field.
+    dict[str, list[float]] or None
+        ECEF xyz position, in metres, keyed by MS station name, or None if
+        not recorded.
     """
     positions = field_metadata.get_data_for(
         ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION
@@ -116,13 +99,9 @@ def get_file_information(
 
     Returns
     -------
-    FileInformation
-        Measurement sets of the field and QA directory of the run.
-
-    Raises
-    ------
-    RunMetadataError
-        If no measurement sets are recorded for the field.
+    FileInformation or None
+        Measurement sets of the field and QA directory of the run, or None
+        if no measurement set is recorded.
     """
     input_ms = field_metadata.get_data_for(ManifestSchema.METADATA_SUMMARY.MS)
 
@@ -148,14 +127,9 @@ def get_timestamps(
 
     Returns
     -------
-    list[list[float]]
+    list[list[float]] or None
         Timestamps of each measurement set of the field, in MJD seconds,
-        in any order.
-
-    Raises
-    ------
-    RunMetadataError
-        If no timestamps are recorded for the field.
+        in any order, or None if not recorded.
     """
     timestamps = field_metadata.get_data_for(
         ManifestSchema.METADATA_SUMMARY.TIMESTAMPS

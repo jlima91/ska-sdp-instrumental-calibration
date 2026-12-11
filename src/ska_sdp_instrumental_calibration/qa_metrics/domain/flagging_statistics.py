@@ -33,12 +33,16 @@ class FlaggingStatistics:
 
     Parameters
     ----------
-    flagged_before : dict[str, float]
-        Percentage of gains that cannot be solved because all their
-        visibilities are flagged, keyed by MS station name.
-    flagged_after : dict[str, float]
-        Percentage of gains flagged in the final gaintable, keyed by MS
-        station name.
+    flagged_before : float or None
+        Average over the stations of the percentage of gains that cannot
+        be solved because all their visibilities are flagged. None if no
+        station has one.
+    flagged_after : float or None
+        Average over the stations of the percentage of gains flagged in
+        the final gaintable. None if no station has one.
+    stats_per_station : dict[str, dict[str, float | None]] or None
+        ``flagged_before``, ``flagged_after`` and ``flagged_additional``
+        percentage, keyed by MS station name.
     """
 
     flagged_before: dict[str, float]

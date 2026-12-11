@@ -7,7 +7,8 @@ read by :mod:`..service`, so they read no files and raise no run metadata
 errors. The sections of the report are built from them.
 
 ``metadata``
-    Metadata of a field: its files, observation parameters and stations.
+    Metadata of a field: its files, observation parameters, stations and
+    UV coverage.
 ``flagging_statistics``
     Flagging of a field before calibration (pre-flagging) and its
     flagging statistics after it.

@@ -83,13 +83,19 @@ def flagging_statistics_section(
     Parameters
     ----------
     field_metadata : FieldMetadata
-        Run metadata of the field, with its stations, its final gaintable
-        and the pre-flagging data of its measurement sets.
+        Run metadata of the field, with its stations, its final gaintable,
+        the pre-flagging data of its measurement sets, and what the gain
+        flagging plots need.
+    report_folder : str
+        Report folder of the measurement set, the gain flagging plots are
+        saved in.
+    **kwargs
+        Other keyword arguments of the report, ignored.
 
     Returns
     -------
     FlaggingStatisticsSection
-        Flagging statistics of the field.
+        Flagging statistics of the field, with its gain flagging plots.
 
     Raises
     ------
@@ -146,6 +152,8 @@ def metadata_section(
     report_folder : str
         Report folder of the measurement set; the metadata plots are
         saved in its plots directory.
+    **kwargs
+        Other keyword arguments of the report, ignored.
 
     Returns
     -------
@@ -188,10 +196,12 @@ def cable_delays_section(
     ----------
     field_metadata : FieldMetadata
         Run metadata of the field, with its stations and the delay table
-        of each of its measurement sets, and what the delay plots need
+        of each of its measurement sets, and what the delay plots need.
     report_folder : str
         Report folder of the measurement set, the delay plots are saved
         in.
+    **kwargs
+        Other keyword arguments of the report, ignored.
 
     Returns
     -------
@@ -250,11 +260,14 @@ def bandpass_fit_section(
     report_folder : str
         Report folder of the measurement set, the bandpass plots are saved
         in.
+    **kwargs
+        Other keyword arguments of the report, ignored.
 
     Returns
     -------
     BandpassFitSection
-        Bandpass fit metrics of the field.
+        Bandpass fit metrics of the field, with its bandpass plots, and
+        an exit status if a station fails a threshold.
 
     Raises
     ------

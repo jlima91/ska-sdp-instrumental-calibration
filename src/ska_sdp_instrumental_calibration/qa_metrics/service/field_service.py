@@ -1,3 +1,8 @@
+"""
+Run metadata of each measurement set of each field, so each is reported
+on its own.
+"""
+
 from ska_sdp_instrumental_calibration.qa_metrics.repository.metadata import (
     get_ms_prefixes,
 )
@@ -11,13 +16,15 @@ def get_fields_per_ms(run_metadata) -> list[FieldMetadata]:
 
     Parameters
     ----------
-    run_metadata
+    run_metadata : RunManifest
         Run metadata of the INST run.
 
     Returns
     -------
-    list[FieldMetadata]
-        List of FieldMetadata instances, each corresponding to a single MS.
+    dict[str, FieldMetadata]
+        Field metadata of a single MS, see
+        :meth:`..repository.field_metadata.FieldMetadata.select_ms_prefix`,
+        keyed by MS prefix.
     """
 
     return {

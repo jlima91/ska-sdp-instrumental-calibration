@@ -66,6 +66,14 @@ export_qa_data_cli_arg = CLIArgument(
 pipeline diagnostics, from the active stages.""",
 )
 
+fail_on_error_cli_arg = CLIArgument(
+    "--fail-on-error",
+    dest="fail_on_error",
+    action=argparse.BooleanOptionalAction,
+    default=False,
+    help="""Set exit status to non zero on errors in QA Metric generation""",
+)
+
 qa_output_cli_arg = CLIArgument(
     "--output",
     dest="output_path",
@@ -208,9 +216,16 @@ def experimental(**cli_args):
     sdm_cli_arg,
     phase_fit_threshold_cli_arg,
     gain_fit_threshold_cli_arg,
+    fail_on_error_cli_arg,
     help="Generate the QA metric HTML report of INST run",
 )
-def qa_metric(sdm_path, output_path, phase_fit_threshold, gain_fit_threshold):
+def qa_metric(
+    sdm_path,
+    output_path,
+    phase_fit_threshold,
+    gain_fit_threshold,
+    fail_on_error=False,
+):
     """
     Write the QA metric HTML report for bandpass of the INST run.
     The report goes to the logs directory of the latest INST run
@@ -231,6 +246,8 @@ def qa_metric(sdm_path, output_path, phase_fit_threshold, gain_fit_threshold):
         report_folder.mkdir(parents=True, exist_ok=True)
     except FileNotFoundError as error:
         logger.error("%s", error)
+        if fail_on_error:
+            raise
         return
 
     generate_qa_metric(
@@ -238,4 +255,5 @@ def qa_metric(sdm_path, output_path, phase_fit_threshold, gain_fit_threshold):
         report_folder,
         phase_fit_threshold=phase_fit_threshold,
         gain_fit_threshold=gain_fit_threshold,
+        fail_on_error=fail_on_error,
     )

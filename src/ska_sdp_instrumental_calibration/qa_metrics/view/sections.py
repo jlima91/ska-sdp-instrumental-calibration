@@ -1,6 +1,7 @@
 """
 View models of the sections of the QA metric report: the data needed to
-draw a section, built by QAMetricReport.
+draw a section, built by the builders of :mod:`..controller.sections` and
+drawn by QAMetricReport.
 
 Each section type draws with its own template, a class variable, so it is
 never passed in. Sections with a fixed title set it as a default left out of
@@ -39,7 +40,14 @@ class PlotsSection:
 
     @property
     def page_name(self) -> str:
-        """File name of the plots page, e.g. ``delay-plots.html``."""
+        """
+        File name of the plots page.
+
+        Returns
+        -------
+        str
+            Title in lower case with dashes, e.g. ``delay-plots.html``.
+        """
         return f"{self.title.lower().replace(' ', '-')}.html"
 
 
@@ -56,6 +64,10 @@ class Section:
     template : str
         Template that draws the content of the section. Class variable of
         each subclass.
+    exit_status : str or None
+        Why the section fails QA, e.g. a station below a threshold. None
+        if it passes. Set only by the sections that take it as an
+        ``__init__`` argument, e.g. BandpassFitSection.
     plots : PlotsSection or None
         Plots page of the section, linked by a button on the section.
         None for a section without plots. Set only by the sections that
@@ -121,14 +133,15 @@ class TableSection(Section):
     ----------
     title : str
         Header of the section.
-    plots : PlotsSection, optional
-        Plots page of the section. None for a section without plots.
     columns : list[Column | ColumnGroup]
         Columns of the table.
     rows : list[dict], optional
         Rows of the table.
-    item_name : str
-        Name of the rows, shown in the pagination, e.g. ``stations``.
+    item_name : str, optional
+        Name of the rows, shown in the pagination. Defaults to
+        ``stations``.
+    plots : PlotsSection
+        Plots page of the section.
     """
 
     template: ClassVar[str] = "sections/table.html"
@@ -150,8 +163,11 @@ class FlaggingStatisticsSection(TableSection):
         Columns of the table.
     rows : list[dict], optional
         Rows of the table.
-    item_name : str
-        Name of the rows, shown in the pagination, e.g. ``stations``.
+    item_name : str, optional
+        Name of the rows, shown in the pagination. Defaults to
+        ``stations``.
+    plots : PlotsSection
+        Gain flagging plots of the measurement set.
     totals : dict[str, float | None], optional
         ``flagged_before`` and ``flagged_after`` average percentage.
     """
@@ -168,14 +184,15 @@ class CableDelaysSection(TableSection):
 
     Parameters
     ----------
-    plots : PlotsSection, optional
-        Delay plots of the measurement set.
     columns : list[Column | ColumnGroup]
         Columns of the table.
     rows : list[dict], optional
         Rows of the table.
-    item_name : str
-        Name of the rows, shown in the pagination, e.g. ``stations``.
+    item_name : str, optional
+        Name of the rows, shown in the pagination. Defaults to
+        ``stations``.
+    plots : PlotsSection
+        Delay plots of the measurement set.
     """
 
     title: str = field(default="Cable Delays", init=False)
@@ -184,7 +201,8 @@ class CableDelaysSection(TableSection):
 @dataclass
 class BandpassFitSection(TableSection):
     """
-    Cable delays table: the X and Y delay of each station.
+    Bandpass fit table: the phase and gain amplitude fit quality of each
+    station in X and Y polarisation.
 
     Parameters
     ----------
@@ -192,8 +210,14 @@ class BandpassFitSection(TableSection):
         Columns of the table.
     rows : list[dict], optional
         Rows of the table.
-    item_name : str
-        Name of the rows, shown in the pagination, e.g. ``stations``.
+    item_name : str, optional
+        Name of the rows, shown in the pagination. Defaults to
+        ``stations``.
+    plots : PlotsSection
+        Bandpass plots of the measurement set.
+    exit_status : str, optional
+        Why the field fails QA, e.g. a station below a fit quality
+        threshold. None if it passes.
     """
 
     title: str = field(default="Bandpass Fit Metric", init=False)

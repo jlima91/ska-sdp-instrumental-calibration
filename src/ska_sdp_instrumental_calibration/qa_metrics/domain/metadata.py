@@ -73,7 +73,7 @@ class StationConfiguration:
     Parameters
     ----------
     station_names : dict[str, str]
-        Station names, as in the MS, keyed by station ID.
+        Station IDs, keyed by MS station name, in configuration order.
     """
 
     station_names: dict[str, str]

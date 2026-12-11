@@ -1,7 +1,8 @@
 """
-Observation parameters of a field, computed from the timestamps of its
-measurement sets. The timestamps, channels, stations and measurement sets
-are looked up by :mod:`..repository.metadata`.
+Metadata summary of a field: its observation parameters, computed from
+the timestamps of its measurement sets, and its timestamps, channels,
+stations and measurement sets, looked up by :mod:`..repository.metadata`,
+with a ``RunMetadataError`` where one a section needs is not recorded.
 """
 
 import numpy as np

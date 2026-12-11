@@ -1,3 +1,8 @@
+"""
+QA metric HTML report of a measurement set of a field, rendered from its
+sections with the Jinja templates of this package.
+"""
+
 import logging
 import os
 
@@ -17,15 +22,15 @@ template_env = jinja2.Environment(
 
 class QAMetricReport:
     """
-    Builder of the QA metric HTML report of one field. Sections are shown
-    in the order they are added.
+    Builder of the QA metric HTML report of one measurement set of a
+    field. Sections are shown in the order they are added.
 
     A section whose input is missing shows an error message instead of its
     content.
 
     Without a field name, e.g. for the error report of a run whose fields
-    cannot be reported, the report is of the whole run: it shows no source
-    and is written without a field name in its file name.
+    cannot be reported, the report is of the whole run: it shows no
+    source.
 
     Parameters
     ----------
@@ -37,6 +42,7 @@ class QAMetricReport:
         self.title = title
         self.sections: list[Section] = []
         self.file_name = "index.html"
+        self.ms_prefix = ""
 
         # None rather than a placeholder name, which a real field could
         # have: the report of the run then cannot overwrite a field report
@@ -44,16 +50,35 @@ class QAMetricReport:
 
     def add_field_name(self, field_name: str):
         """
-        Set the field of the report, shown as its source and used in its
-        file name. Returns the report, for chaining.
+        Set the field of the report, shown as its source.
+
+        Parameters
+        ----------
+        field_name : str
+            Field name.
+
+        Returns
+        -------
+        QAMetricReport
+            The report, for chaining.
         """
         self.field_name = field_name
         return self
 
     def add_ms_prefix(self, ms_prefix: str):
         """
-        Set the MS prefix of the report, used in its file name so each MS
-        of a field gets its own report. Returns the report, for chaining.
+        Set the MS prefix of the report. Each MS of a field gets its own
+        report, written to a report folder of its own.
+
+        Parameters
+        ----------
+        ms_prefix : str
+            MS prefix of the report.
+
+        Returns
+        -------
+        QAMetricReport
+            The report, for chaining.
         """
         self.ms_prefix = ms_prefix
         return self
@@ -61,12 +86,29 @@ class QAMetricReport:
     def add_section(self, section_data: Section):
         """
         Append a section, shown after the sections added before it.
-        Returns the report, for chaining.
+
+        Parameters
+        ----------
+        section_data : Section
+            Section to append.
+
+        Returns
+        -------
+        QAMetricReport
+            The report, for chaining.
         """
         self.sections.append(section_data)
         return self
 
     def write_main_report(self, report_folder: str):
+        """
+        Write the report page, ``index.html``, to ``report_folder``.
+
+        Parameters
+        ----------
+        report_folder : str
+            Directory to write the report to.
+        """
         html = template_env.get_template("qa_metric.html").render(
             title=self.title,
             field_name=self.field_name,
@@ -75,6 +117,18 @@ class QAMetricReport:
         self._write_to_disk(report_folder, self.file_name, html)
 
     def write_plots_page(self, plots: PlotsSection, report_folder: str):
+        """
+        Write the plots page of a section to ``report_folder``, named
+        after the title of its plots, with the plots shown by their path
+        relative to it.
+
+        Parameters
+        ----------
+        plots : PlotsSection
+            Plots of the section.
+        report_folder : str
+            Directory to write the page to.
+        """
         html = template_env.get_template(plots.template).render(
             title=plots.title,
             field_name=self.field_name,

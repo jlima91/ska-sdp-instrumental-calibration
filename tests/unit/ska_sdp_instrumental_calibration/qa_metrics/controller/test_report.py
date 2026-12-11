@@ -12,6 +12,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.controller.sections import (
 )
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     QAValidationError,
+    RunMetadataError,
 )
 from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema import (  # noqa: E501
     ManifestSchema,
@@ -202,26 +203,85 @@ def test_should_report_other_fields_if_one_fails(text_files):
     )
 
 
+def _failing_bandpass_section(field_metadata, **kwargs):
+    return BandpassFitSection(
+        columns=[],
+        rows=[],
+        exit_status="Station s1 fails",
+        plots=PlotsSection("Bandpass Plots"),
+    )
+
+
 def test_should_raise_after_writing_reports_if_a_section_has_exit_status(
     text_files,
 ):
     _write_run_metadata(QA_DIR, ["field_a"])
 
-    def _failing_bandpass_section(field_metadata, **kwargs):
-        return BandpassFitSection(
-            columns=[],
-            rows=[],
-            exit_status="Station s1 fails",
-            plots=PlotsSection("Bandpass Plots"),
-        )
-
     with patch.dict(
         section_registry._builders,
         {BandpassFitSection: _failing_bandpass_section},
     ), pytest.raises(QAValidationError, match="field_a .* Station s1 fails"):
+        generate_qa_metric(QA_DIR, fail_on_error=True, **THRESHOLDS)
+
+    assert _field_report(QA_DIR, "field_a") in text_files
+
+
+def test_should_not_raise_on_exit_status_unless_fail_on_error(text_files):
+    _write_run_metadata(QA_DIR, ["field_a"])
+
+    with patch.dict(
+        section_registry._builders,
+        {BandpassFitSection: _failing_bandpass_section},
+    ):
         generate_qa_metric(QA_DIR, **THRESHOLDS)
 
     assert _field_report(QA_DIR, "field_a") in text_files
+
+
+def test_should_raise_after_writing_reports_if_a_report_cannot_be_written(
+    text_files,
+):
+    # A bug in the report of one field fails the run once the other fields
+    # are reported
+    _write_run_metadata(QA_DIR, ["field_a", "field_b"])
+    metadata_builder = section_registry._builders[MetadataSection]
+
+    def _buggy_metadata_section(field_metadata, **kwargs):
+        if field_metadata.field_name == "field_a":
+            raise ZeroDivisionError("bug in the computation")
+        return metadata_builder(field_metadata, **kwargs)
+
+    with patch.dict(
+        section_registry._builders,
+        {MetadataSection: _buggy_metadata_section},
+    ), pytest.raises(
+        QAValidationError, match="field_a .* report cannot be written"
+    ):
+        generate_qa_metric(QA_DIR, fail_on_error=True, **THRESHOLDS)
+
+    assert _field_report(QA_DIR, "field_b") in text_files
+
+
+def test_should_raise_after_writing_error_report_if_no_run_metadata(
+    text_files,
+):
+    with pytest.raises(
+        RunMetadataError, match=f"No run metadata found in {QA_DIR}"
+    ):
+        generate_qa_metric(QA_DIR, fail_on_error=True, **THRESHOLDS)
+
+    assert os.path.join(QA_DIR, ERROR_REPORT) in text_files
+
+
+def test_should_raise_after_writing_error_report_if_no_field_is_recorded(
+    text_files,
+):
+    RunManifest(QA_DIR).to_json()
+
+    with pytest.raises(RunMetadataError, match="No field recorded"):
+        generate_qa_metric(QA_DIR, fail_on_error=True, **THRESHOLDS)
+
+    assert os.path.join(QA_DIR, ERROR_REPORT) in text_files
 
 
 def test_should_write_error_report_if_no_field_is_recorded(text_files):

@@ -41,7 +41,8 @@ class SectionRegistry:
         """
         Register the decorated function as the builder of a section type.
 
-        A builder takes the run metadata of a field, returns its section
+        A builder takes the run metadata of a field and keyword
+        arguments, e.g. ``report_folder``, returns its section
         and raises RunMetadataError if a product it needs is not recorded
         or cannot be read. The decorator only registers the builder: it is
         returned unchanged, and :meth:`build` turns its errors into an
@@ -116,6 +117,9 @@ class SectionRegistry:
             Type of the section to build, e.g. ``MetadataSection``.
         field_metadata : FieldMetadata
             Run metadata of the field.
+        **kwargs
+            Keyword arguments passed on to the builder, e.g.
+            ``report_folder``.
 
         Returns
         -------

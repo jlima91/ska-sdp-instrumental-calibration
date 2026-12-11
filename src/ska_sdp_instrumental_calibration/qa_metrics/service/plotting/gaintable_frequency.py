@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 
 class _BANDPASS_PLOTS__:
+    """Jones solutions plotted together: the gains and the leakages."""
+
     __model = namedtuple("__bp_plot_type__", ["name", "sols"])
     GAINS = __model("gain", ["J_XX", "J_YY"])
     LEAKAGES = __model("leakage", ["J_XY", "J_YX"])
@@ -37,13 +39,12 @@ class PlotGaintable:
 
     This class provides the core logic for preparing gaintable data
     (an xarray.Dataset) and generating faceted scatter plots. It is
-    intended to be subclassed (e.g., by `PlotGaintableFrequency` or
-    `PlotGaintableTime`) to specify the x-axis dimension and its
-    corresponding secondary axis.
+    intended to be subclassed (e.g., by `PlotGaintableFrequency`) to
+    specify the x-axis dimension and its corresponding secondary axis.
 
     Parameters
     ----------
-    refant : int, default None
+    refant : int, optional
         The reference antenna index used for normalizing the bandpass
         solutions. If provided, the gains will be divided by the reference
         antenna's gains while preserving phase.
@@ -73,6 +74,9 @@ class PlotGaintable:
 
         Parameters
         ----------
+        refant : int, optional
+            The reference antenna index used for normalizing the bandpass
+            solutions. Defaults to None: not normalized.
         path_prefix : str, optional
             A prefix used to construct the output filenames for the plots.
             Defaults to None.
@@ -146,6 +150,34 @@ class PlotGaintable:
         phase_only=False,
         plot_all_stations=False,
     ) -> list[str]:
+        """
+        Generate and save the phase and amplitude plots of the gains and,
+        unless dropped, of the leakages.
+
+        Parameters
+        ----------
+        gaintable : xarray.Dataset
+            The input gaintable dataset to plot.
+        figure_title : str, optional
+            A prefix for the main figure title. Defaults to "".
+        drop_cross_pols : bool, optional
+            If True, the leakages (J_XY, J_YX) are not plotted. Defaults
+            to False.
+        fixed_axis : bool, optional
+            If True, the y-axes are fixed: phase between -180 and 180,
+            amplitude between 0 and 1. Defaults to False.
+        phase_only : bool, optional
+            If True, only the phase plots are generated and saved.
+            Defaults to False.
+        plot_all_stations : bool, optional
+            If True, an overview plot of the gains of all stations is
+            added. Defaults to False.
+
+        Returns
+        -------
+        list[str]
+            Paths of the saved plots.
+        """
         jones_sols = (
             [_BANDPASS_PLOTS__.GAINS]
             if drop_cross_pols
@@ -186,20 +218,20 @@ class PlotGaintable:
         ----------
         gaintable : xarray.Dataset
             The input gaintable dataset to plot.
-        figure_title : str, optional
-            A prefix for the main figure title. Defaults to "".
-        drop_cross_pols : bool, optional
-            If True, cross-polarization solutions (e.g., J_XY, J_YX) are
-            dropped before plotting. Defaults to False.
-        fixed_axis : bool, optional
-            If True, the y-axis for the amplitude plot is fixed
-            between 0 and 1. Defaults to False.
-        phase_only : bool, optional
+        figure_title : str
+            A prefix for the main figure title.
+        fixed_axis : bool
+            If True, the y-axes are fixed: phase between -180 and 180,
+            amplitude between 0 and 1.
+        phase_only : bool
             If True, only the phase plot is generated and saved.
-            Defaults to False.
-        plot_all_stations : bool, optional
-            If True, calls the `_plot_all_stations` method to generate
-            an additional overview plot. Defaults to False.
+        plot_all_stations : bool
+            If True and ``jones_term`` is the gains, calls the
+            `_plot_all_stations` method to generate an additional
+            overview plot.
+        jones_term : namedtuple
+            Jones solutions to plot, ``_BANDPASS_PLOTS__.GAINS`` or
+            ``_BANDPASS_PLOTS__.LEAKAGES``.
 
         Returns
         -------
@@ -471,15 +503,19 @@ class PlotGaintable:
         """
         Prepare the gaintable xarray.Dataset for plotting.
 
-        This method renames the polarization dimension to
+        This method divides the gains by those of the reference antenna,
+        if one is set, renames the polarization dimension to
         'Jones_Solutions' dimension, renames the coordinates to
-        strings (e.g., 'J_XX'), renames the antenna dimension to 'Station',
-        and optionally filters out cross-polarizations.
+        strings (e.g., 'J_XX'), selects the Jones solutions ``sols``, and
+        renames the antenna dimension to 'Station'.
 
         Parameters
         ----------
         gaintable : xarray.Dataset
             The raw gaintable dataset to process.
+        sols : list[str]
+            Jones solutions to keep, e.g. ``["J_XX", "J_YY"]``.
+
         Returns
         -------
         xarray.Dataset
@@ -548,9 +584,8 @@ class PlotGaintableFrequency(PlotGaintable):
         ----------
         gain_table : xarray.Dataset
             The raw gaintable dataset to process.
-        drop_cross_pols : bool, optional
-            If True, cross-polarization solutions are dropped.
-            Defaults to False.
+        sols : list[str]
+            Jones solutions to keep, e.g. ``["J_XX", "J_YY"]``.
 
         Returns
         -------
@@ -594,7 +629,7 @@ class PlotGaintableFrequency(PlotGaintable):
         ----------
         frequency : array-like
             The array of frequency values (in MHz).
-        channel: array-like
+        channel : array-like
             The array of channel indices.
         reverse : bool, optional
             If False (default), returns a function that maps

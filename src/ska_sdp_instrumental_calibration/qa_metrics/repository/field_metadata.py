@@ -1,3 +1,8 @@
+"""
+Run metadata of one field: the data products recorded for it, keyed by QA
+section and label, from which its QA report is generated.
+"""
+
 import os
 from typing import Any
 
@@ -66,13 +71,16 @@ class FieldMetadata:
         ----------
         label : QASectionLabel
             Label of the data, e.g. ``ManifestSchema.METADATA_SUMMARY.MS``.
+        prefix : str, optional
+            MS prefix to get the data of, for labels stored per MS.
+            Ignored for labels stored per field.
 
         Returns
         -------
         Any
-            Data of the label, in the shape of its level and with values
-            of its schema, as checked when written. None if none is
-            recorded.
+            Data of the label, with values of its schema, as checked when
+            written: in the shape of its level, or the value of the prefix
+            if given. None if none is recorded.
         """
         return label.load(self.sections.get(label.section, {}), prefix=prefix)
 

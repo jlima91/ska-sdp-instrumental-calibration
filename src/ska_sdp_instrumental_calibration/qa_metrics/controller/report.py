@@ -1,3 +1,8 @@
+"""
+Generation of the QA metric reports of an INST run: one report per
+measurement set of each field, built from the run metadata.
+"""
+
 import logging
 import os
 
@@ -28,24 +33,25 @@ PLOTS_DIR = "plots"
 
 def generate_qa_metric(
     qa_dir: str,
-    report_folder: str = None,
+    report_folder: os.PathLike | None = None,
     title: str = "Bandpass QA Metrics",
+    fail_on_error: bool = False,
     **kwargs,
 ):
     """
-    Write the QA metric HTML reports of an INST run, one per field, from
-    its run metadata.
+    Write the QA metric HTML reports of an INST run, one per measurement
+    set of each field, from its run metadata.
 
-    Each field report, ``<qa_dir>/<ms-prefix>/index.html``, has
-    the sections of ``REPORT_SECTIONS``, in that order. A section whose
+    Each report, ``<report_folder>/<ms-prefix>/index.html``, has the
+    sections of ``REPORT_SECTIONS``, in that order. A section whose
     products are missing or unreadable shows its error instead of its
     content.
 
     If the run metadata cannot be loaded or records no field, a single
-    error report of the run, ``<qa_dir>/index.html``, is written
-    instead. If a field report fails with an unexpected error, i.e. a bug,
-    the error is logged with its traceback, no report is written for that
-    field, and the other fields are still reported.
+    error report of the run, ``<report_folder>/index.html``, is written
+    instead. If a report fails with an unexpected error, i.e. a bug, the
+    error is logged with its traceback, that report is not written, and
+    the other measurement sets are still reported.
 
     Parameters
     ----------
@@ -55,10 +61,27 @@ def generate_qa_metric(
         directory.
     report_folder : str, optional
         Directory the reports are written to, with their plots in
-        ``plots/<field-name>_<ms-prefix>/``, so it can be shipped on its
+        ``<ms-prefix>/plots/<field-name>/``, so it can be shipped on its
         own. The QA directory if not given.
     title : str, optional
         Page title of the reports.
+    fail_on_error : bool, optional
+        Raise on errors, so the caller can exit with a non zero status.
+        If False, errors are only logged and shown in the reports.
+    **kwargs
+        Keyword arguments passed on to the section builders: must include
+        ``phase_fit_threshold`` and ``gain_fit_threshold``, see
+        :func:`.sections.bandpass_fit_section`.
+
+    Raises
+    ------
+    Exception
+        If ``fail_on_error`` and the run metadata cannot be loaded or
+        records no field, raised once the error report is written.
+    QAValidationError
+        If ``fail_on_error`` and a section of a field has an exit status,
+        i.e. fails QA, or a report cannot be written, raised once every
+        report is written.
     """
     if report_folder is None:
         report_folder = qa_dir
@@ -84,6 +107,8 @@ def generate_qa_metric(
             ErrorSection("Run metadata", report_error)
         ).write_report_to_dir(report_folder)
 
+        if fail_on_error:
+            raise
         return
 
     for ms_prefix, field_metadata in get_fields_per_ms(run_metadata).items():
@@ -114,8 +139,11 @@ def generate_qa_metric(
                 "QA metric report of field %s cannot be written",
                 field_metadata.field_name,
             )
+            exit_status.setdefault(field_metadata.field_name, []).append(
+                "report cannot be written"
+            )
 
-    if exit_status:
+    if exit_status and fail_on_error:
         messages = ""
         for field_name, statuses in exit_status.items():
             reason = "; ".join([status for status in statuses])
@@ -123,10 +151,5 @@ def generate_qa_metric(
                 "\nQA metric report of field %s failed with exit status %s"
                 % (field_name, reason)
             )
-            logger.error(
-                "QA metric report of field %s failed with exit status %s",
-                field_name,
-                reason,
-            )
-            logger.error(messages)
+        logger.error(messages)
         raise QAValidationError(messages)
