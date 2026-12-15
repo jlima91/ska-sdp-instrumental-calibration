@@ -63,7 +63,7 @@ def test_should_attach_spec_to_label():
     assert ManifestSchema.METADATA_SUMMARY.TIMESTAMPS.spec == LabelSpec(
         Level.PREFIX_SINGLE, list[float]
     )
-    assert ManifestSchema.FLAGGING.PRE_FLAGGING.spec == LabelSpec(
+    assert ManifestSchema.FLAGGING.GAIN_FITS.spec == LabelSpec(
         Level.PREFIX_SINGLE, str
     )
     assert ManifestSchema.BANDPASS.GAINTABLE.spec == LabelSpec(
@@ -92,7 +92,7 @@ def test_should_overwrite_field_single_label():
 
 def test_should_overwrite_prefix_single_label_per_prefix():
     section = {}
-    label = ManifestSchema.FLAGGING.PRE_FLAGGING
+    label = ManifestSchema.FLAGGING.GAIN_FITS
 
     label.store(section, "a_old.json", prefix="a")
     label.store(section, "a.json", prefix="a")
@@ -135,7 +135,7 @@ def test_should_keep_labels_of_same_name_apart_within_a_section():
 
 @pytest.mark.parametrize(
     "label",
-    [ManifestSchema.FLAGGING.PRE_FLAGGING, ManifestSchema.DELAY.DELAYTABLE],
+    [ManifestSchema.FLAGGING.GAIN_FITS, ManifestSchema.DELAY.DELAYTABLE],
 )
 def test_should_require_prefix_for_prefix_level_label(label):
     with pytest.raises(RunMetadataError, match="needs a prefix"):

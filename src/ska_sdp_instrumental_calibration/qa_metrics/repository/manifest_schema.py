@@ -296,14 +296,15 @@ class ManifestSchema:
     class FLAGGING(QASectionLabel):
         """Data labels of the ``flagging`` QA section."""
 
-        # Only load_data writes it, once per MS: it cannot be repeated
-        PRE_FLAGGING = "pre_flagging", LabelSpec(Level.PREFIX_SINGLE, str)
         GAIN_FITS = "gain_fits", LabelSpec(Level.PREFIX_SINGLE, str)
         GAINTABLE = "gaintable", LabelSpec(Level.PREFIX_SINGLE, str)
 
     class BANDPASS(QASectionLabel):
         """Data labels of the ``bandpass`` QA section."""
 
+        INIT_GAINTABLE = "initial_gaintable", LabelSpec(
+            Level.PREFIX_SINGLE, str
+        )
         GAINTABLE = "gaintable", LabelSpec(Level.PREFIX_SINGLE, str)
         REFANT = "refant", LabelSpec(Level.FIELD_SINGLE, int)
 

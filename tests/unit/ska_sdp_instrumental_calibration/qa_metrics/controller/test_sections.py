@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from mock import patch
+from mock import call, patch
 
 from ska_sdp_instrumental_calibration.qa_metrics.controller.sections import (
     section_registry,
@@ -15,6 +15,9 @@ from ska_sdp_instrumental_calibration.qa_metrics.domain.metadata import (
 )
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     RunMetadataError,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.repository.gaintable import (
+    read_gaintable,
 )
 from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     BandpassFitSection,
@@ -42,7 +45,8 @@ BANDPASS_FIT_QUALITY = (
     "ska_sdp_instrumental_calibration.qa_metrics.controller.sections"
     ".bandpass_fit_quality"
 )
-GAINTABLE = "/qa/dir/field_a.h5parm"
+INITIAL_GAINTABLE = "/qa/dir/ms_a-bandpass_initialisation.h5parm"
+FLAGGING_GAINTABLE = "/qa/dir/ms_a-flag_gain.h5parm"
 STATION_NAMES = {"station_a": "0", "station_b": "1"}
 
 
@@ -176,18 +180,20 @@ def test_should_get_error_section_if_qa_metadata_is_missing(
 def test_should_get_flagging_statistics_section_of_a_field(
     read_gaintable_mock,
     plot_services,
-    build_field_metadata,
+    field_metadata,
     gaintable,
-    pre_flagging_path,
 ):
     # (time, antenna, frequency, polarization): 2 stations, 2 channels
-    # station_a: 1 of its 4 parallel hand gains flagged after calibration
-    gaintable.CALPARAM_WEIGHT.data[0, 0, 0, 0] = 0
-    read_gaintable_mock.return_value = gaintable.isel(time=[0])
+    initial_gaintable = gaintable.isel(time=[0]).copy(deep=True)
     # station_b: 1 of its 2 channels cannot be solved before calibration
-    field_metadata = build_field_metadata(
-        pre_flagging={"ms_a": pre_flagging_path}
-    )
+    initial_gaintable.CALPARAM_WEIGHT.data[0, 1, 0, :] = 0
+    # station_a: 1 of its 4 parallel hand gains flagged after gain
+    # flagging
+    gaintable.CALPARAM_WEIGHT.data[0, 0, 0, 0] = 0
+    read_gaintable_mock.side_effect = [
+        initial_gaintable,
+        gaintable.isel(time=[0]),
+    ]
 
     section = section_registry.build(
         FlaggingStatisticsSection, field_metadata, **BUILD_KWARGS
@@ -214,65 +220,91 @@ def test_should_get_flagging_statistics_section_of_a_field(
             "Gain Flagging Plots", ["/qa/report/ms_a/plots/gain_flagging.png"]
         ),
     )
-    # Weights come from a single read of the gaintable; stations from the
-    # run metadata
-    read_gaintable_mock.assert_called_once_with([GAINTABLE])
+    # Weights come from the initial bandpass and the gain flagging
+    # gaintables; stations from the run metadata
+    assert read_gaintable_mock.call_args_list == [
+        call([INITIAL_GAINTABLE]),
+        call([FLAGGING_GAINTABLE]),
+    ]
     plot_services[FlaggingStatisticsSection].assert_called_once_with(
         field_metadata, REPORT_FOLDER
     )
 
 
-@patch(READ_GAINTABLE)
-def test_should_get_error_section_if_pre_flagging_is_missing(
-    read_gaintable_mock, field_metadata, gaintable
+def test_should_get_error_section_if_initial_gaintable_is_not_recorded(
+    build_field_metadata, gaintable
 ):
-    read_gaintable_mock.return_value = gaintable
+    field_metadata = build_field_metadata(initial_bandpass_gaintable=None)
 
-    section = section_registry.build(
-        FlaggingStatisticsSection, field_metadata, **BUILD_KWARGS
-    )
+    # Read through the repository reader, which raises for no gaintable
+    with patch(READ_GAINTABLE, wraps=read_gaintable) as read_gaintable_mock:
+        section = section_registry.build(
+            FlaggingStatisticsSection, field_metadata, **BUILD_KWARGS
+        )
 
     assert isinstance(section, ErrorSection)
     assert section.title == FlaggingStatisticsSection.title
     assert "field_a" in str(section.error)
-    assert str(section.error.__cause__) == (
-        "Pre-flagging data /qa/dir/derived/ms_a/pre-flagging-data.json "
-        "was not produced"
-    )
+    assert str(section.error.__cause__) == "No gaintable recorded"
+    read_gaintable_mock.assert_called_once_with([])
 
 
-@patch(READ_GAINTABLE)
-def test_should_get_error_section_if_final_gaintable_is_not_recorded(
-    read_gaintable_mock, build_field_metadata
+def test_should_get_error_section_if_flagging_gaintable_is_not_recorded(
+    build_field_metadata, gaintable
 ):
-    field_metadata = build_field_metadata(final_gaintable=None)
+    field_metadata = build_field_metadata(flagging_gaintable=None)
 
-    section = section_registry.build(
-        FlaggingStatisticsSection, field_metadata, **BUILD_KWARGS
-    )
+    # The initial gaintable is read from a mock; no gain flagging
+    # gaintable is read through the repository reader, which raises
+    with patch(READ_GAINTABLE) as read_gaintable_mock:
+        read_gaintable_mock.side_effect = _first_then_reader(gaintable)
+        section = section_registry.build(
+            FlaggingStatisticsSection, field_metadata, **BUILD_KWARGS
+        )
 
     assert isinstance(section, ErrorSection)
-    assert "No final gaintable" in str(section.error.__cause__)
-    read_gaintable_mock.assert_not_called()
+    assert section.title == FlaggingStatisticsSection.title
+    assert "field_a" in str(section.error)
+    assert str(section.error.__cause__) == "No gaintable recorded"
+    assert read_gaintable_mock.call_args_list == [
+        call([INITIAL_GAINTABLE]),
+        call([]),
+    ]
 
 
-def test_should_get_error_section_if_final_gaintable_is_corrupt(
-    h5parm_files, build_field_metadata
+def test_should_get_error_section_if_flagging_gaintable_is_corrupt(
+    h5parm_files, build_field_metadata, gaintable
 ):
-    # End to end through the reader: a corrupt gaintable is a bad
-    # product, shown in the section rather than failing the report
+    # End to end through the reader for the gain flagging gaintable: a
+    # corrupt gaintable is a bad product, shown in the section rather than
+    # failing the report. The initial gaintable is read from a mock
     h5parm_files["/qa/dir/corrupt.h5parm"] = OSError("file signature")
     field_metadata = build_field_metadata(
-        final_gaintable="/qa/dir/corrupt.h5parm"
+        flagging_gaintable={"ms_a": "/qa/dir/corrupt.h5parm"}
     )
 
-    section = section_registry.build(
-        FlaggingStatisticsSection, field_metadata, **BUILD_KWARGS
-    )
+    with patch(READ_GAINTABLE) as read_gaintable_mock:
+        read_gaintable_mock.side_effect = _first_then_reader(gaintable)
+        section = section_registry.build(
+            FlaggingStatisticsSection, field_metadata, **BUILD_KWARGS
+        )
 
     assert isinstance(section, ErrorSection)
     assert section.title == FlaggingStatisticsSection.title
     assert "cannot be read" in str(section.error.__cause__)
+
+
+def _first_then_reader(first_gaintable):
+    """
+    Side effect of a read_gaintable mock: the first read returns
+    ``first_gaintable``, the next go through the repository reader.
+    """
+    reads = iter([lambda paths: first_gaintable])
+
+    def _read(paths):
+        return next(reads, read_gaintable)(paths)
+
+    return _read
 
 
 def test_should_get_cable_delays_section_of_a_field(
@@ -452,7 +484,6 @@ def test_should_get_error_section_of_each_section_if_no_stations_are_recorded(
     bandpass_fit_quality_mock,
     build_field_metadata,
     gaintable,
-    pre_flagging_path,
     delaytable_paths,
 ):
     # Every product of every section is recorded and readable, only the
@@ -462,7 +493,6 @@ def test_should_get_error_section_of_each_section_if_no_stations_are_recorded(
     bandpass_fit_quality_mock.return_value = BandpassFitMetrics({})
     field_metadata = build_field_metadata(
         stations=None,
-        pre_flagging={"ms_a": pre_flagging_path},
         delaytable={"ms_a": delaytable_paths["ms_a"]},
     )
 
@@ -486,7 +516,7 @@ def test_should_get_error_section_of_each_section_if_no_stations_are_recorded(
 @pytest.mark.parametrize(
     "section_type, not_recorded",
     [
-        (FlaggingStatisticsSection, {"final_gaintable": None}),
+        (FlaggingStatisticsSection, {"flagging_gaintable": None}),
         (CableDelaysSection, {"delaytable": None}),
         (BandpassFitSection, {"bandpass_gaintable": None}),
     ],

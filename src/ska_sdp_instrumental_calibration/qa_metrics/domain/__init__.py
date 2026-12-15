@@ -10,8 +10,7 @@ errors. The sections of the report are built from them.
     Metadata of a field: its files, observation parameters, stations and
     UV coverage.
 ``flagging_statistics``
-    Flagging of a field before calibration (pre-flagging) and its
-    flagging statistics after it.
+    Flagging statistics of a field, before and after calibration.
 ``bandpass_fit``
     Fit metrics of the bandpass gains of a field, per station.
 ``cable_delays``

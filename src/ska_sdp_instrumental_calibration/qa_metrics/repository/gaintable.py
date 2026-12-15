@@ -20,10 +20,6 @@ from ..exceptions import RunMetadataError
 from .field_metadata import FieldMetadata
 from .manifest_schema import ManifestSchema
 
-_SOLSET = "sol000"
-# Soltabs of a gaintable; either may be absent, as read_h5parm_gains allows
-_GAIN_SOLTABS = ("amplitude000", "phase000")
-
 
 def read_gaintable(gaintable_paths: list[str]) -> GainCalibrationSetXds:
     """
@@ -153,14 +149,18 @@ def _count_times(gaintable_path: str) -> int:
     KeyError
         If the gaintable has no solset or gain soltab.
     """
+    solset_name = "sol000"
+    # Soltabs of a gaintable; either may be absent, as read_h5parm_gains
+    # allows
+    gain_soltabs = ("amplitude000", "phase000")
     with h5py.File(gaintable_path, "r") as h5f:
-        solset = h5f[_SOLSET]
+        solset = h5f[solset_name]
         soltab_name = next(
-            (name for name in _GAIN_SOLTABS if name in solset), None
+            (name for name in gain_soltabs if name in solset), None
         )
         if soltab_name is None:
             raise KeyError(
-                f"No {' or '.join(_GAIN_SOLTABS)} soltab in {_SOLSET}"
+                f"No {' or '.join(gain_soltabs)} soltab in {solset_name}"
             )
 
         soltab = solset[soltab_name]
@@ -205,7 +205,7 @@ def get_bandpass_gaintable_paths(field_metadata: FieldMetadata) -> list[str]:
     ----------
     field_metadata : FieldMetadata
         Run metadata of the field, with one bandpass gaintable recorded
-        per MS prefix.
+        per MS prefix by bandpass_calibration.
 
     Returns
     -------
@@ -215,6 +215,57 @@ def get_bandpass_gaintable_paths(field_metadata: FieldMetadata) -> list[str]:
     """
     gaintables = (
         field_metadata.get_data_for(ManifestSchema.BANDPASS.GAINTABLE) or {}
+    )
+    return list(gaintables.values())
+
+
+def get_initial_bandpass_gaintable_paths(
+    field_metadata: FieldMetadata,
+) -> list[str]:
+    """
+    Get the initial bandpass gaintables of a field from its run metadata,
+    solved before any gain flagging, for its flagging statistics.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with one initial bandpass gaintable
+        recorded per MS prefix by bandpass_initialisation.
+
+    Returns
+    -------
+    list[str]
+        Initial bandpass gaintable of each measurement set of the field.
+        Empty if none is recorded: the reader raises for it.
+    """
+    gaintables = (
+        field_metadata.get_data_for(ManifestSchema.BANDPASS.INIT_GAINTABLE)
+        or {}
+    )
+    return list(gaintables.values())
+
+
+def get_flagging_gaintable_paths(
+    field_metadata: FieldMetadata,
+) -> list[str]:
+    """
+    Get the gain flagging gaintables of a field from its run metadata, for
+    its flagging statistics.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with one gain flagging gaintable
+        recorded per MS prefix by flag_gain.
+
+    Returns
+    -------
+    list[str]
+        Gain flagging gaintable of each measurement set of the field.
+        Empty if none is recorded: the reader raises for it.
+    """
+    gaintables = (
+        field_metadata.get_data_for(ManifestSchema.FLAGGING.GAINTABLE) or {}
     )
     return list(gaintables.values())
 

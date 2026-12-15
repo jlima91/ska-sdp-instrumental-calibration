@@ -1,7 +1,7 @@
 """
 Flagging statistics of a field: the flagged percentage of each station
-before calibration, from its pre-flagging, and after it, from its final
-gaintable.
+before calibration, from its initial bandpass gaintable, and after gain
+flagging, from its gain flagging gaintable.
 """
 
 from ...data_managers.schema.calibration_set import GainCalibrationSetXds
@@ -9,27 +9,63 @@ from ..domain.flagging_statistics import FlaggingStatistics
 
 
 def get_flagged_from_gaintable(
-    gaintable: GainCalibrationSetXds, flagged_before: dict[str, float]
+    gaintable_before: GainCalibrationSetXds,
+    gaintable_after: GainCalibrationSetXds,
 ) -> FlaggingStatistics:
     """
-    Get the flagging statistics of a field from its final gaintable.
+    Get the flagging statistics of a field by comparing the flags of a
+    gaintable before calibration with those of a gaintable after it.
 
     A gain is flagged where its weight is 0. Only the parallel hand
-    gains (XX, YY) solved by bandpass are counted.
+    gains (XX, YY) solved by bandpass are counted. The gains flagged in
+    ``gaintable_before`` are those that cannot be solved before
+    calibration, as all their visibilities are flagged; the difference
+    with ``gaintable_after`` is what calibration flagged in addition.
 
     Parameters
     ----------
-    gaintable : GainCalibrationSetXds
-        Final gaintable of the field, with ``CALPARAM_WEIGHT`` of
-        dimensions (time, antenna_name, frequency, polarization).
-    flagged_before : dict[str, float]
-        Percentage of gains that cannot be solved before calibration,
-        keyed by MS station name.
+    gaintable_before : GainCalibrationSetXds
+        Gaintable of the field before calibration, solved before any
+        gain flagging, e.g. the initial bandpass gaintable, with
+        ``CALPARAM_WEIGHT`` of dimensions (time, antenna_name, frequency,
+        polarization).
+    gaintable_after : GainCalibrationSetXds
+        Gaintable of the field after calibration, e.g. its final
+        gaintable, with the same dimensions as ``gaintable_before``.
 
     Returns
     -------
     FlaggingStatistics
         Flagging statistics of the field.
+    """
+    flagged_before = _flagged_percentage_per_station(gaintable_before)
+    flagged_after = _flagged_percentage_per_station(gaintable_after)
+
+    return FlaggingStatistics(
+        flagged_before=_average(flagged_before.values()),
+        flagged_after=_average(flagged_after.values()),
+        stats_per_station=compute_flags_per_station(
+            flagged_before, flagged_after
+        ),
+    )
+
+
+def _flagged_percentage_per_station(
+    gaintable: GainCalibrationSetXds,
+) -> dict[str, float]:
+    """
+    Percentage of the flagged parallel hand gains of each station.
+
+    Parameters
+    ----------
+    gaintable : GainCalibrationSetXds
+        Gaintable, with ``CALPARAM_WEIGHT`` of dimensions (time,
+        antenna_name, frequency, polarization).
+
+    Returns
+    -------
+    dict[str, float]
+        Flagged percentage keyed by MS station name.
     """
     is_flagged = gaintable.CALPARAM_WEIGHT.sel(polarization=["XX", "YY"]) == 0
     # Percentage of the gains of each station: all its times,
@@ -37,20 +73,12 @@ def get_flagged_from_gaintable(
     flagged_percentage = (
         is_flagged.mean(dim=("time", "frequency", "polarization")) * 100
     )
-    percentage_flagged = {
+    return {
         str(name): float(percentage)
         for name, percentage in zip(
             gaintable.antenna_name.values, flagged_percentage.values
         )
     }
-
-    return FlaggingStatistics(
-        flagged_before=_average(flagged_before.values()),
-        flagged_after=_average(percentage_flagged.values()),
-        stats_per_station=compute_flags_per_station(
-            flagged_before, percentage_flagged
-        ),
-    )
 
 
 def compute_flags_per_station(
@@ -63,11 +91,11 @@ def compute_flags_per_station(
     Parameters
     ----------
     flagged_before : dict[str, float]
-        Percentage of gains that cannot be solved before calibration,
-        keyed by MS station name.
-    flagged_after : dict[str, float]
-        Percentage of gains flagged in the final gaintable, keyed by MS
+        Percentage of gains flagged in the initial gaintable, keyed by MS
         station name.
+    flagged_after : dict[str, float]
+        Percentage of gains flagged in the gaintable after calibration,
+        keyed by MS station name.
 
     Returns
     -------

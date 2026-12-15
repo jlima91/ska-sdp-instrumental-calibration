@@ -1,5 +1,11 @@
 from mock import Mock, patch
 
+from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema import (  # noqa: E501
+    ManifestSchema,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.repository.run_manifest import (  # noqa: E501
+    RunManifest,
+)
 from ska_sdp_instrumental_calibration.scheduler import UpstreamOutput
 from ska_sdp_instrumental_calibration.stages import (
     bandpass_initialisation_stage,
@@ -186,6 +192,8 @@ def test_should_export_gaintable(
 ):
     upstream_output = UpstreamOutput()
     upstream_output["ms_prefix"] = "ms_prefix"
+    upstream_output["field_id"] = "field-a"
+    upstream_output["run_metadata"] = RunManifest("/output/path")
     upstream_output["vis"] = Mock(name="vis")
     upstream_output["modelvis"] = Mock(name="modelvis")
     initial_gaintable = Mock(name="initial_gaintable")
@@ -221,5 +229,15 @@ def test_should_export_gaintable(
     )
 
     delayed_mock.assert_called_once_with(export_gaintable_mock)
+
+    # The initial gaintable is recorded per MS prefix
+    field_metadata = upstream_output.run_metadata.field_metadata["field-a"]
+    assert field_metadata.get_data_for(
+        ManifestSchema.BANDPASS.INIT_GAINTABLE
+    ) == {
+        "ms_prefix": (
+            "/output/path/gaintables/bandpass_initialisation.gaintable.h5parm"
+        )
+    }
 
     assert actual.gaintable == gaintable_mock

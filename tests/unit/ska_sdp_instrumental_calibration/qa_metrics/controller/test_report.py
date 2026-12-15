@@ -93,7 +93,7 @@ def test_should_write_one_report_per_field(text_files):
 
 
 def test_should_show_missing_products_in_their_sections(text_files):
-    # The field has no gaintable, pre-flagging data or delay table: the
+    # The field has no gaintable or delay table: the
     # report is still written, with an error in each section
     _write_run_metadata(QA_DIR, ["field_a"])
 

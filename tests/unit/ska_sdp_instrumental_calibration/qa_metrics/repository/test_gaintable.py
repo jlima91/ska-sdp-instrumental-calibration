@@ -8,6 +8,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
 from ska_sdp_instrumental_calibration.qa_metrics.repository.gaintable import (
     get_bandpass_gaintable_paths,
     get_final_gaintable_path,
+    get_initial_bandpass_gaintable_paths,
     read_gaintable,
 )
 
@@ -181,3 +182,30 @@ def test_should_get_no_bandpass_gaintable_if_none_is_recorded(
     field_metadata = build_field_metadata(bandpass_gaintable=None)
 
     assert get_bandpass_gaintable_paths(field_metadata) == []
+
+
+def test_should_get_initial_bandpass_gaintable_of_each_ms(
+    build_field_metadata,
+):
+    # The bandpass gaintable is recorded too: only the initial one is got
+    field_metadata = build_field_metadata(
+        initial_bandpass_gaintable={
+            "ms_a": "/qa/dir/ms_a-bandpass_initialisation.h5parm",
+            "ms_b": "/qa/dir/ms_b-bandpass_initialisation.h5parm",
+        }
+    )
+
+    assert get_initial_bandpass_gaintable_paths(field_metadata) == [
+        "/qa/dir/ms_a-bandpass_initialisation.h5parm",
+        "/qa/dir/ms_b-bandpass_initialisation.h5parm",
+    ]
+
+
+def test_should_get_no_initial_bandpass_gaintable_if_none_is_recorded(
+    build_field_metadata,
+):
+    # Not an error here: the reader raises for an empty list. The bandpass
+    # gaintable is still recorded, but is not the initial one
+    field_metadata = build_field_metadata(initial_bandpass_gaintable=None)
+
+    assert get_initial_bandpass_gaintable_paths(field_metadata) == []

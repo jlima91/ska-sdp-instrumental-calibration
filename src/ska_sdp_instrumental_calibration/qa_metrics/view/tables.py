@@ -135,24 +135,25 @@ FLAGGING_STATISTICS_COLUMNS = [
         "flagged_before",
         "Flagged Before",
         unit="%",
-        description="Gain solutions that cannot be solved, because all "
-        "visibilities of the station in that channel are flagged in the "
-        "measurement set",
+        description="Gain solutions flagged in the initial bandpass "
+        "gaintable: they cannot be solved, because all visibilities of the "
+        "station in that channel are flagged in the measurement set",
         value_format="percentage",
     ),
     Column(
         "flagged_after",
-        "Flagged After (final gaintable)",
+        "Flagged After",
         unit="%",
-        description="Gain solutions flagged in the final gaintable",
+        description="Gain solutions flagged in the gaintable after gain "
+        "flagging",
         value_format="percentage",
     ),
     Column(
         "flagged_additional",
         "Flagged Additional",
         unit="%",
-        description="Gain solutions flagged by the pipeline: "
-        "Flagged After - Flagged Before",
+        description="Gain solutions flagged by calibration, up to and "
+        "including gain flagging: Flagged After - Flagged Before",
         value_format="percentage",
     ),
 ]

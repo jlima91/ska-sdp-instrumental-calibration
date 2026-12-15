@@ -13,11 +13,9 @@ products derived during a run. Files are read and written only through
 ``uv_coverage``
     Computes the UV coverage of a field.
 ``flagging_statistics``
-    Computes the flagging statistics of a field from its final gaintable.
-``pre_flagging``
-    Counts the flags of the visibilities of a measurement set before
-    calibration and exports them, and computes the pre-flagging of a
-    field from them.
+    Computes the flagging statistics of a field by comparing the flags of
+    its initial bandpass gaintables with those of its gain flagging
+    gaintables.
 ``bandpass_fit``
     Computes the phase and gain amplitude fit quality of each station of
     a field from its bandpass gaintables.

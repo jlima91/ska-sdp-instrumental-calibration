@@ -1,28 +1,9 @@
 """
-Flagging of a field for the QA report: its pre-flagging, computed from
-the flag counts of its measurement sets before calibration, and its
-flagging statistics, before and after calibration.
+Flagging of a field for the QA report: its flagging statistics, before
+and after calibration, from its gaintables.
 """
 
 from dataclasses import dataclass
-
-
-@dataclass
-class PreFlagging:
-    """
-    Flagging of a field before calibration, in percentage per station.
-
-    Parameters
-    ----------
-    flagged_data : dict[str, float]
-        Flagged percentage of the visibilities, keyed by MS station name.
-    unsolvable_gains : dict[str, float]
-        Percentage of gains that cannot be solved because all their
-        visibilities are flagged, keyed by MS station name.
-    """
-
-    flagged_data: dict[str, float]
-    unsolvable_gains: dict[str, float]
 
 
 @dataclass
@@ -34,12 +15,13 @@ class FlaggingStatistics:
     Parameters
     ----------
     flagged_before : float or None
-        Average over the stations of the percentage of gains that cannot
-        be solved because all their visibilities are flagged. None if no
-        station has one.
+        Average over the stations of the percentage of gains flagged in
+        the gaintable before calibration: those that cannot be solved
+        because all their visibilities are flagged. None if no station
+        has one.
     flagged_after : float or None
         Average over the stations of the percentage of gains flagged in
-        the final gaintable. None if no station has one.
+        the gaintable after calibration. None if no station has one.
     stats_per_station : dict[str, dict[str, float | None]] or None
         ``flagged_before``, ``flagged_after`` and ``flagged_additional``
         percentage, keyed by MS station name.

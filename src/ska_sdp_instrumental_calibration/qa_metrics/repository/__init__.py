@@ -12,13 +12,10 @@ products.
 ``refant``
     Looks up the reference antenna of a calibration stage.
 ``gaintable``
-    Looks up the final, bandpass and delay gaintables of a field and
-    reads them.
+    Looks up the final, initial and calibrated bandpass, and delay
+    gaintables of a field and reads them.
 ``delaytable``
     Looks up the delay tables of a field and reads them.
-``pre_flagging``
-    Writes the pre-flagging data file of a measurement set, and looks up
-    and reads those of a field.
 ``gain_fits``
     Writes the curve fits produced by gain flagging to a Zarr store, and
     looks up and reads those of a field.

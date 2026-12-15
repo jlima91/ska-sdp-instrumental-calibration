@@ -1,7 +1,7 @@
 import numpy as np
 import xarray as xr
 from astropy.coordinates import SkyCoord
-from mock import MagicMock, call, patch
+from mock import MagicMock, patch
 
 from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema import (  # noqa: E501
     ManifestSchema,
@@ -58,7 +58,6 @@ def test_load_data_stage_is_a_broadcaster():
     assert load_data_stage in Tags.BROADCASTER
 
 
-@patch("ska_sdp_instrumental_calibration.stages.load_data.get_derived_path")
 @patch("ska_sdp_instrumental_calibration.stages.load_data.os.makedirs")
 @patch(
     "ska_sdp_instrumental_calibration.stages.load_data"
@@ -81,7 +80,6 @@ def test_should_load_data_from_existing_cached_zarr_file(
     write_ms_mock,
     check_cache_mock,
     os_makedirs_mock,
-    get_derived_path_mock,
 ):
     check_cache_mock.return_value = True
     read_data_mock.return_value = _mock_vis([10.0, 20.0, 30.0])
@@ -92,10 +90,6 @@ def test_should_load_data_from_existing_cached_zarr_file(
     )
     create_bandpass_mock.return_value = gaintable
     read_ms_field_id_mock.return_value = "field-a"
-    pre_flagging_data_path = (
-        "/path/to/qa/dir/derived/vis/pre-flagging-data.json"
-    )
-    get_derived_path_mock.return_value = pre_flagging_data_path
 
     frequency_per_chunk = 2
     times_per_ms_chunk = 3
@@ -107,6 +101,7 @@ def test_should_load_data_from_existing_cached_zarr_file(
         "/path/to/output/dir",
         "/path/to/qa/dir",
         ["/path/to/vis.ms/"],
+        True,
         frequency_per_chunk,
         times_per_ms_chunk,
         "/cache/dir/path",
@@ -151,10 +146,6 @@ def test_should_load_data_from_existing_cached_zarr_file(
     assert new_up_output[0]["calibration_purpose"] == "bandpass"
     assert new_up_output[0]["input_ms"] == "/path/to/vis.ms"
 
-    get_derived_path_mock.assert_called_once_with(
-        "/path/to/qa/dir", "vis/pre-flagging-data.json"
-    )
-
     run_metadata = new_up_output[0]["run_metadata"]
     assert run_metadata.qa_dir == "/path/to/qa/dir"
     field_metadata = run_metadata.field_metadata["field-a"]
@@ -174,9 +165,6 @@ def test_should_load_data_from_existing_cached_zarr_file(
     assert field_metadata.get_data_for(
         ManifestSchema.METADATA_SUMMARY.PHASE_CENTRE
     ) == {"ra": 90.0, "dec": -30.0}
-    assert field_metadata.get_data_for(
-        ManifestSchema.FLAGGING.PRE_FLAGGING
-    ) == {"vis": pre_flagging_data_path}
 
     assert new_up_output[0]["chunks"] == {
         "time": -1,
@@ -187,7 +175,6 @@ def test_should_load_data_from_existing_cached_zarr_file(
     }
 
 
-@patch("ska_sdp_instrumental_calibration.stages.load_data.get_derived_path")
 @patch("ska_sdp_instrumental_calibration.stages.load_data.os.makedirs")
 @patch(
     "ska_sdp_instrumental_calibration.stages.load_data"
@@ -212,11 +199,9 @@ def test_should_write_ms_if_zarr_is_not_cached_and_load_from_zarr(
     dask_compute_mock,
     check_cache_mock,
     os_makedirs_mock,
-    get_derived_path_mock,
 ):
     check_cache_mock.return_value = False
     read_data_mock.return_value = _mock_vis()
-    get_derived_path_mock.return_value = "/qa/derived/pre-flagging-data.json"
 
     gaintable = MagicMock(name="gaintable")
     create_bandpass_mock.return_value = gaintable
@@ -231,6 +216,7 @@ def test_should_write_ms_if_zarr_is_not_cached_and_load_from_zarr(
         "/path/to/output/dir",
         "/path/to/qa/dir",
         ["/path/to/subdir/../vis.ms/"],
+        True,
         frequency_per_chunk,
         times_per_ms_chunk,
         None,
@@ -281,7 +267,6 @@ def test_should_write_ms_if_zarr_is_not_cached_and_load_from_zarr(
     )
 
 
-@patch("ska_sdp_instrumental_calibration.stages.load_data.get_derived_path")
 @patch("ska_sdp_instrumental_calibration.stages.load_data.os.makedirs")
 @patch(
     "ska_sdp_instrumental_calibration.stages.load_data"
@@ -319,11 +304,9 @@ def test_should_estimate_frequency_chunks_from_cached_zarr_shape(
     read_vis_shape_mock,
     check_cache_mock,
     os_makedirs_mock,
-    get_derived_path_mock,
 ):
     check_cache_mock.return_value = True
     read_data_mock.return_value = _mock_vis()
-    get_derived_path_mock.return_value = "/qa/derived/pre-flagging-data.json"
     read_vis_shape_mock.return_value = (10, 21, 64, 4)
     cluster_spec = MagicMock(name="cluster_spec")
     get_cluster_spec_mock.return_value = cluster_spec
@@ -334,6 +317,7 @@ def test_should_estimate_frequency_chunks_from_cached_zarr_shape(
         "/path/to/output/dir",
         "/path/to/qa/dir",
         ["/path/to/vis.ms/"],
+        True,
         "auto",
         5,
         "/cache/dir/path",
@@ -364,7 +348,6 @@ def test_should_estimate_frequency_chunks_from_cached_zarr_shape(
     assert new_up_output[0]["chunks"]["frequency"] == 8
 
 
-@patch("ska_sdp_instrumental_calibration.stages.load_data.get_derived_path")
 @patch("ska_sdp_instrumental_calibration.stages.load_data.os.makedirs")
 @patch(
     "ska_sdp_instrumental_calibration.stages.load_data"
@@ -406,11 +389,9 @@ def test_should_estimate_frequency_chunks_from_ms_before_writing_zarr(
     read_vis_shape_mock,
     check_cache_mock,
     os_makedirs_mock,
-    get_derived_path_mock,
 ):
     check_cache_mock.return_value = False
     read_data_mock.return_value = _mock_vis()
-    get_derived_path_mock.return_value = "/qa/derived/pre-flagging-data.json"
     template_vis = MagicMock(name="template_vis")
     template_vis.vis.shape = (10, 21, 64, 4)
     create_template_vis_mock.return_value = [template_vis]
@@ -423,6 +404,7 @@ def test_should_estimate_frequency_chunks_from_ms_before_writing_zarr(
         "/path/to/output/dir",
         "/path/to/qa/dir",
         ["/path/to/vis.ms/"],
+        True,
         "auto",
         5,
         "/cache/dir/path",
@@ -463,7 +445,6 @@ def test_should_estimate_frequency_chunks_from_ms_before_writing_zarr(
     )
 
 
-@patch("ska_sdp_instrumental_calibration.stages.load_data.get_derived_path")
 @patch("ska_sdp_instrumental_calibration.stages.load_data.os.makedirs")
 @patch(
     "ska_sdp_instrumental_calibration.stages.load_data"
@@ -484,7 +465,6 @@ def test_should_record_run_metadata_of_each_ms_of_a_field(
     read_data_mock,
     check_cache_mock,
     os_makedirs_mock,
-    get_derived_path_mock,
 ):
     check_cache_mock.return_value = True
     read_ms_field_id_mock.return_value = "field-a"
@@ -492,16 +472,13 @@ def test_should_record_run_metadata_of_each_ms_of_a_field(
         _mock_vis([1.0, 2.0]),
         _mock_vis([3.0, 4.0]),
     ]
-    get_derived_path_mock.side_effect = [
-        "/qa/derived/vis_a/pre-flagging-data.json",
-        "/qa/derived/vis_b/pre-flagging-data.json",
-    ]
 
     new_up_output = load_data_stage(
         UpstreamOutput(),
         "/path/to/output/dir",
         "/qa",
         ["/path/to/vis_a.ms", "/path/to/vis_b.ms"],
+        True,
         2,
         3,
         "/cache/dir/path",
@@ -533,17 +510,60 @@ def test_should_record_run_metadata_of_each_ms_of_a_field(
         )
         == RECORDED_STATIONS
     )
-    # Pre-flagging data is stored per MS prefix
-    assert field_metadata.get_data_for(
-        ManifestSchema.FLAGGING.PRE_FLAGGING
-    ) == {
-        "vis_a": "/qa/derived/vis_a/pre-flagging-data.json",
-        "vis_b": "/qa/derived/vis_b/pre-flagging-data.json",
-    }
 
-    get_derived_path_mock.assert_has_calls(
-        [
-            call("/qa", "vis_a/pre-flagging-data.json"),
-            call("/qa", "vis_b/pre-flagging-data.json"),
-        ]
+
+@patch("ska_sdp_instrumental_calibration.stages.load_data.RunManifest")
+@patch("ska_sdp_instrumental_calibration.stages.load_data.os.makedirs")
+@patch(
+    "ska_sdp_instrumental_calibration.stages.load_data"
+    ".check_if_cache_files_exist"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.load_data"
+    ".read_visibility_from_zarr"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.load_data"
+    ".create_gaintable_from_visibility"
+)
+@patch("ska_sdp_instrumental_calibration.stages.load_data.read_ms_field_id")
+def test_should_not_record_run_metadata_if_qa_data_is_not_exported(
+    read_ms_field_id_mock,
+    create_bandpass_mock,
+    read_data_mock,
+    check_cache_mock,
+    os_makedirs_mock,
+    run_manifest_mock,
+):
+    check_cache_mock.return_value = True
+    read_ms_field_id_mock.return_value = "field-a"
+    read_data_mock.side_effect = [
+        _mock_vis([1.0, 2.0]),
+        _mock_vis([3.0, 4.0]),
+    ]
+
+    new_up_output = load_data_stage(
+        UpstreamOutput(),
+        "/path/to/output/dir",
+        "/qa",
+        ["/path/to/vis_a.ms", "/path/to/vis_b.ms"],
+        False,
+        2,
+        3,
+        "/cache/dir/path",
+        False,
+        "DATA",
+        "auto",
+        0,
+        0,
     )
+
+    # Without QA data export, no run manifest is created or passed on,
+    # so the downstream stages and the export stage skip recording to it
+    run_manifest_mock.assert_not_called()
+    assert len(new_up_output) == 2
+    assert all("run_metadata" not in output for output in new_up_output)
+    assert [output["ms_prefix"] for output in new_up_output] == [
+        "vis_a",
+        "vis_b",
+    ]

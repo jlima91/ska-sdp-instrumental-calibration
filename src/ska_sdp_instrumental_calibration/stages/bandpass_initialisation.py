@@ -6,6 +6,7 @@ from ska_sdp_piper.piper import CLIArgument, ConfigurableStage
 
 from ..data_managers.data_export import export_gaintable_to_h5parm
 from ..numpy_processors.solvers import Solver
+from ..qa_metrics.repository.manifest_schema import ManifestSchema
 from ..scheduler import delayed
 from ..xarray_processors import parse_antenna
 from ..xarray_processors.solver import run_solver
@@ -47,7 +48,9 @@ def bandpass_initialisation_stage(
         tol: float
             Tolerance value for gain solution
         export_qa_data: bool
-            Export intermediate gain solutions
+            Export the initial gain solutions, and record them in the run
+            metadata: the QA report counts the gains flagged before
+            calibration from them.
 
     Returns
     -------
@@ -90,6 +93,13 @@ def bandpass_initialisation_stage(
     if export_qa_data:
         gaintable_file_path = get_gaintables_path(
             _qa_dir_, f"{prefix}/bandpass_initialisation.gaintable.h5parm"
+        )
+
+        _upstream_output_.run_metadata.add_for_field(
+            _upstream_output_.field_id,
+            ManifestSchema.BANDPASS.INIT_GAINTABLE,
+            gaintable_file_path,
+            prefix=prefix,
         )
 
         delayed(export_gaintable_to_h5parm)(

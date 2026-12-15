@@ -30,13 +30,9 @@ from ska_sdp_instrumental_calibration.qa_metrics.repository.field_metadata impor
 from ska_sdp_instrumental_calibration.qa_metrics.repository.gain_fits import (
     export_gain_fits_to_zarr,
 )
-from ska_sdp_instrumental_calibration.qa_metrics.repository.pre_flagging import (  # noqa: E501
-    write_pre_flagging,
-)
 from ska_sdp_instrumental_calibration.xarray_processors.delay import DelayTable
 
 TEXT_FILE_MODULES = (
-    "ska_sdp_instrumental_calibration.qa_metrics.repository.pre_flagging",
     "ska_sdp_instrumental_calibration.qa_metrics.repository.run_manifest",
     "ska_sdp_instrumental_calibration.qa_metrics.view.qa_metric_report",
 )
@@ -56,9 +52,9 @@ def clear_gaintable_cache():
 def text_files():
     """
     Text files of the QA directory, kept in memory and keyed by path: the
-    run metadata, the pre-flagging data and the report pages the QA
-    metrics read and write. A path not in it is a file that was not
-    produced. No directory is created.
+    run metadata and the report pages the QA metrics read and write. A
+    path not in it is a file that was not produced. No directory is
+    created.
     """
     files = {}
 
@@ -153,10 +149,12 @@ def _build_field_metadata(
     channels=64,
     phase_centre={"ra": 90.0, "dec": -30.0},
     final_gaintable="/qa/dir/field_a.h5parm",
-    pre_flagging={"ms_a": "/qa/dir/derived/ms_a/pre-flagging-data.json"},
     gain_fits={"ms_a": "/qa/dir/derived/ms_a/gain_fit_flag.zarr"},
     flagging_gaintable={"ms_a": "/qa/dir/ms_a-flag_gain.h5parm"},
     bandpass_gaintable={"ms_a": "/qa/dir/ms_a-bandpass.h5parm"},
+    initial_bandpass_gaintable={
+        "ms_a": "/qa/dir/ms_a-bandpass_initialisation.h5parm"
+    },
     bandpass_refant=3,
     delay_gaintable={"ms_a": "/qa/dir/ms_a-delay.h5parm"},
     delaytable={"ms_a": "/qa/dir/ms_a-delaytable.h5parm"},
@@ -183,9 +181,6 @@ def _build_field_metadata(
         Phase centre, recorded by load_data.
     final_gaintable : str, optional
         Path of the final gaintable, recorded by data_exports.
-    pre_flagging : dict, optional
-        Path of the pre-flagging data keyed by MS prefix, recorded by
-        load_data.
     gain_fits : dict, optional
         Path of the gain fits keyed by MS prefix, recorded by flag_gain.
     flagging_gaintable : dict, optional
@@ -194,6 +189,9 @@ def _build_field_metadata(
     bandpass_gaintable : dict, optional
         Path of the bandpass gaintable keyed by MS prefix, recorded by
         bandpass_calibration.
+    initial_bandpass_gaintable : dict, optional
+        Path of the initial bandpass gaintable keyed by MS prefix,
+        recorded by bandpass_initialisation.
     bandpass_refant : int, optional
         Bandpass reference antenna, recorded by bandpass_calibration.
     delay_gaintable : dict, optional
@@ -220,12 +218,12 @@ def _build_field_metadata(
             "final_gaintable": final_gaintable,
         },
         "flagging": {
-            "pre_flagging": pre_flagging,
             "gain_fits": gain_fits,
             "gaintable": flagging_gaintable,
         },
         "bandpass": {
             "gaintable": bandpass_gaintable,
+            "initial_gaintable": initial_bandpass_gaintable,
             "refant": bandpass_refant,
         },
         "delay": {
@@ -354,25 +352,6 @@ def delaytable_paths(h5parm_files, delaytable, delaytable_h5parm):
             delaytable.isel(time=[index])
         )
     return paths
-
-
-@pytest.fixture
-def pre_flagging_counts():
-    """Pre-flagging counts of one MS of 2 channels, per station."""
-    return {
-        "flagged": [2, 0],
-        "total": [8, 8],
-        "unsolvable": [0, 1],
-        "nchannels": 2,
-    }
-
-
-@pytest.fixture
-def pre_flagging_path(text_files, pre_flagging_counts):
-    """The pre-flagging counts of ms_a, kept as load_data writes them."""
-    path = "/qa/dir/derived/ms_a/pre-flagging-data.json"
-    write_pre_flagging(pre_flagging_counts, path)
-    return path
 
 
 @pytest.fixture

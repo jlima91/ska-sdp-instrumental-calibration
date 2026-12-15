@@ -23,10 +23,8 @@ from ..data_managers.visibility import (
 )
 from ..qa_metrics.repository.manifest_schema import ManifestSchema
 from ..qa_metrics.repository.run_manifest import RunManifest
-from ..qa_metrics.service.pre_flagging import export_pre_flagging
-from ..scheduler import UpstreamOutput, delayed
+from ..scheduler import UpstreamOutput
 from ..tagger import Tags
-from ._utils import get_derived_path
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +36,7 @@ def load_data_stage(
     _output_dir_,
     _qa_dir_,
     input_ms: Annotated[list[str], CLIArgument],
+    export_qa_data: Annotated[bool, CLIArgument],
     nchannels_per_chunk: Annotated[
         Union[int, Literal["auto"]],
         Field(
@@ -115,6 +114,9 @@ def load_data_stage(
         Directory path where the diagnostic QA outputs will be written.
     input_ms: CLIArgument
         Input measurementset.
+    export_qa_data: bool
+        Record the run metadata of each measurement set, shared by all of
+        them, for the QA report. If False, no run metadata is created.
     nchannels_per_chunk: int | "auto"
         Number of frequency channels per chunk in the
         written zarr file. This value is used across the pipeline,
@@ -151,7 +153,9 @@ def load_data_stage(
         Updated upstream_output with the loaded visibility data
     """
     upstream_outputs = []
-    run_metadata = RunManifest(_qa_dir_)
+    run_metadata = None
+    if export_qa_data:
+        run_metadata = RunManifest(_qa_dir_)
     for ms in input_ms:
         upstream_output = _load_data(
             _output_dir_,
@@ -167,62 +171,74 @@ def load_data_stage(
             data_desc_id,
         )
 
-        pre_flagging_data_path = get_derived_path(
-            _qa_dir_,
-            f"{upstream_output.ms_prefix}/pre-flagging-data.json",
-        )
+        if export_qa_data:
+            upstream_output = _write_run_metadata(
+                run_metadata, upstream_output
+            )
 
-        run_metadata.add_for_field(
-            upstream_output.field_id,
-            ManifestSchema.METADATA_SUMMARY.MS,
-            upstream_output.input_ms,
-            prefix=upstream_output.ms_prefix,
-        )
-        configuration = upstream_output.vis.configuration
-        run_metadata.add_for_field(
-            upstream_output.field_id,
-            ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION,
-            {
-                name: {"name": station, "position": xyz}
-                for name, station, xyz in zip(
-                    configuration.names.data.tolist(),
-                    configuration.stations.data.tolist(),
-                    configuration.xyz.data.tolist(),
-                )
-            },
-        )
-        phasecentre = upstream_output.vis.phasecentre
-        run_metadata.add_for_field(
-            upstream_output.field_id,
-            ManifestSchema.METADATA_SUMMARY.PHASE_CENTRE,
-            {
-                "ra": float(phasecentre.ra.deg),
-                "dec": float(phasecentre.dec.deg),
-            },
-        )
-
-        run_metadata.add_for_field(
-            upstream_output.field_id,
-            ManifestSchema.METADATA_SUMMARY.TIMESTAMPS,
-            upstream_output.vis.time.data.tolist(),
-            prefix=upstream_output.ms_prefix,
-        )
-
-        run_metadata.add_for_field(
-            upstream_output.field_id,
-            ManifestSchema.FLAGGING.PRE_FLAGGING,
-            pre_flagging_data_path,
-            prefix=upstream_output.ms_prefix,
-        )
-
-        upstream_output["run_metadata"] = run_metadata
         upstream_outputs.append(upstream_output)
 
-        delayed(export_pre_flagging)(
-            upstream_output.vis, pre_flagging_data_path
-        )
-
     return upstream_outputs
+
+
+def _write_run_metadata(run_metadata, upstream_output):
+    """
+    Record the metadata of a measurement set in the run metadata: its
+    path, stations, phase centre and timestamps.
+
+    Parameters
+    ----------
+    run_metadata : RunManifest
+        Run metadata, shared by all measurement sets of the run.
+    upstream_output : UpstreamOutput
+        Loaded measurement set, with its field ID, MS prefix and
+        visibilities.
+
+    Returns
+    -------
+    UpstreamOutput
+        ``upstream_output``, with the run metadata to record to in the
+        next stages.
+    """
+    run_metadata.add_for_field(
+        upstream_output.field_id,
+        ManifestSchema.METADATA_SUMMARY.MS,
+        upstream_output.input_ms,
+        prefix=upstream_output.ms_prefix,
+    )
+    configuration = upstream_output.vis.configuration
+    run_metadata.add_for_field(
+        upstream_output.field_id,
+        ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION,
+        {
+            name: {"name": station, "position": xyz}
+            for name, station, xyz in zip(
+                configuration.names.data.tolist(),
+                configuration.stations.data.tolist(),
+                configuration.xyz.data.tolist(),
+            )
+        },
+    )
+    phasecentre = upstream_output.vis.phasecentre
+    run_metadata.add_for_field(
+        upstream_output.field_id,
+        ManifestSchema.METADATA_SUMMARY.PHASE_CENTRE,
+        {
+            "ra": float(phasecentre.ra.deg),
+            "dec": float(phasecentre.dec.deg),
+        },
+    )
+
+    run_metadata.add_for_field(
+        upstream_output.field_id,
+        ManifestSchema.METADATA_SUMMARY.TIMESTAMPS,
+        upstream_output.vis.time.data.tolist(),
+        prefix=upstream_output.ms_prefix,
+    )
+
+    upstream_output["run_metadata"] = run_metadata
+
+    return upstream_output
 
 
 def _load_data(

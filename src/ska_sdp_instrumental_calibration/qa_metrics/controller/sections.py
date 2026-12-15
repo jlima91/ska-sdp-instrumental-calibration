@@ -30,10 +30,10 @@ from ..repository.delaytable import get_delaytable_paths, read_delaytable
 from ..repository.field_metadata import FieldMetadata
 from ..repository.gaintable import (
     get_bandpass_gaintable_paths,
-    get_final_gaintable_path,
+    get_flagging_gaintable_paths,
+    get_initial_bandpass_gaintable_paths,
     read_gaintable,
 )
-from ..repository.pre_flagging import get_pre_flagging_paths, read_pre_flagging
 from ..service.bandpass_fit import bandpass_fit_quality, check_for_threshold
 from ..service.bandpass_plots import get_bandpass_plots
 from ..service.cable_delays import get_cable_delays
@@ -48,7 +48,6 @@ from ..service.metadata_summary import (
     get_station_configuration,
     get_timestamps,
 )
-from ..service.pre_flagging import pre_flags_from_counts
 from ..view.sections import (
     BandpassFitSection,
     CableDelaysSection,
@@ -75,17 +74,17 @@ def flagging_statistics_section(
     Build the flagging statistics section of a field.
 
     One row per station with the percentage of its gain solutions that
-    cannot be solved before calibration, from the pre-flagging data of its
-    measurement sets, and that are flagged after calibration, from its
-    final gaintable, and the totals over all stations. The stations are
-    those recorded in the run metadata.
+    cannot be solved before calibration, from the initial bandpass
+    gaintables of its measurement sets, and that are flagged after gain
+    flagging, from their gain flagging gaintables, and the totals over all
+    stations. The stations are those recorded in the run metadata.
 
     Parameters
     ----------
     field_metadata : FieldMetadata
-        Run metadata of the field, with its stations, its final gaintable,
-        the pre-flagging data of its measurement sets, and what the gain
-        flagging plots need.
+        Run metadata of the field, with its stations, the initial bandpass
+        and gain flagging gaintables of its measurement sets, and what the
+        gain flagging plots need.
     report_folder : str
         Report folder of the measurement set, the gain flagging plots are
         saved in.
@@ -100,23 +99,20 @@ def flagging_statistics_section(
     Raises
     ------
     RunMetadataError
-        If the stations are not recorded, the final gaintable is not
-        recorded, was not produced or cannot be read, or the pre-flagging
-        data is not recorded, was not produced or cannot be read.
+        If the stations are not recorded, or the initial bandpass or the
+        gain flagging gaintables are not recorded, were not produced or
+        cannot be read.
     """
-    gaintable = read_gaintable([get_final_gaintable_path(field_metadata)])
-    station_configuration = get_station_configuration(field_metadata)
-    station_names = list(station_configuration.station_names)
-
-    pre_flagging = pre_flags_from_counts(
-        read_pre_flagging(
-            get_pre_flagging_paths(field_metadata), len(station_names)
-        ),
-        # Pre-flagging counts are in configuration order, as the stations
-        station_names,
+    initial_gaintable = read_gaintable(
+        get_initial_bandpass_gaintable_paths(field_metadata)
     )
+    flagging_gaintable = read_gaintable(
+        get_flagging_gaintable_paths(field_metadata)
+    )
+    station_configuration = get_station_configuration(field_metadata)
+
     flagging_statistics = get_flagged_from_gaintable(
-        gaintable, flagged_before=pre_flagging.unsolvable_gains
+        initial_gaintable, flagging_gaintable
     )
 
     return FlaggingStatisticsSection(
