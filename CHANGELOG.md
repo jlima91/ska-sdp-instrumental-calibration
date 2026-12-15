@@ -2,6 +2,8 @@
 
 ## main
 
+## 2.1.0
+
 1. `clean-with-gains` also accepts `--help`, like the other utility tools.
 2. Fix the `flag_gain` stage:
     - A fully flagged antenna no longer crashes the stage.

@@ -77,7 +77,7 @@ The pipeline can also be deployed inside an OCI container.
 1. Run following command to pull the OCI image.
 
     ```bash
-    docker pull artefact.skao.int/ska-sdp-instrumental-calibration:2.0.0
+    docker pull artefact.skao.int/ska-sdp-instrumental-calibration:2.1.0
     ```
 
     The entrypoint of above image is set to the executable `ska-sdp-instrumental-calibration`.
