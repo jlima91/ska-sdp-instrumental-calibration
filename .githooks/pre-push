@@ -81,9 +81,18 @@ else
     PROCEED_TO_PUSH=0
 fi
 
-exec < /dev/tty
-[[ $PROCEED_TO_PUSH -eq 0 ]] && ask_yes_no "Do you still want to proceed with the push?" && PROCEED_TO_PUSH=1 && echo ""
-exec <&-
+# Asking whether to push anyway needs a terminal. Non-interactive pushes
+# (IDEs, agents) cannot answer, so they abort unless CI is confirmed green.
+if [[ $PROCEED_TO_PUSH -eq 0 ]]; then
+    if (exec < /dev/tty) 2>/dev/null; then
+        exec < /dev/tty
+        ask_yes_no "Do you still want to proceed with the push?" && PROCEED_TO_PUSH=1 && echo ""
+        exec <&-
+    else
+        echo "Non-interactive shell: cannot ask whether to push anyway."
+        echo -e "To push without this check, use 'git push --no-verify'.\n"
+    fi
+fi
 
 if [[ $PROCEED_TO_PUSH -eq 1 ]]; then
     echo "Procedding with the push"
