@@ -3,8 +3,10 @@ SHELL := /bin/bash
 #
 
 # You can set these variables from the command line.
+# Set "UV_RUN=" to use the active python environment instead.
+UV_RUN        = uv run --group docs
 SPHINXOPTS    =
-SPHINXBUILD   = python -msphinx
+SPHINXBUILD   = $(UV_RUN) python -msphinx
 SPHINXPROJ    = skeleton
 SOURCEDIR     = src
 BUILDDIR      = build
@@ -17,7 +19,7 @@ help:
 
 create-doc:
 	SPHINX_APIDOC_OPTIONS=members,ignore-module-all,undoc-members,show-inheritance \
-	sphinx-apidoc -H API -f -M -e -d 1 --tocfile api -o "$(SPHINXSRC)" "$(DOCSOURCE)"
+	$(UV_RUN) sphinx-apidoc -H API -f -M -e -d 1 --tocfile api -o "$(SPHINXSRC)" "$(DOCSOURCE)"
 
 .PHONY: help Makefile create-doc
 

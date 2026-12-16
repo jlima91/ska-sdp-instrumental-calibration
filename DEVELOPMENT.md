@@ -14,43 +14,38 @@ Update submodules after every pull with:
 git submodule update --init
 ```
 
-## Setting up virtual environment using Poetry
+## Setting up virtual environment using uv
 
-Use Poetry to manage the Python virtual environment for development.
-If Poetry is not installed, run the following command to [install a specific version of Poetry](https://python-poetry.org/docs/#installing-with-the-official-installer):
-
-```bash
-curl -sSL https://install.python-poetry.org | POETRY_VERSION=2.5.1 python3.11 -
-```
-
-This installs Poetry to `$HOME/.local/bin`. To make `poetry` available, add this path to the `PATH` environment variable.
+Use [uv](https://docs.astral.sh/uv/) to manage the Python virtual environment for development.
+If uv is not installed, run the following command to [install it](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```bash
-export PATH=$PATH:$HOME/.local/bin
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-To permanently add this path to `PATH`, add it to your shell's login file, for example `~/.bashrc` for bash:
+This installs uv to `$HOME/.local/bin`. If `uv` is not found afterwards, restart your shell, or add this path to the `PATH` environment variable.
+
+Once uv is in `PATH`, run the following command from the repository root:
 
 ```bash
-echo "export PATH=\$PATH:\$HOME/.local/bin" >> $HOME/.bashrc
+uv sync --python 3.11 --all-extras --all-groups
 ```
 
-Once Poetry is in `PATH`, run the following commands from the repository root:
-
-```bash
-poetry env use python3.11
-
-poetry install --all-extras
-```
-
-This will create a new virtual environment (either in current working directory or in poetry's user specific path) and install all the dependencies required for development.
+This will create a new virtual environment in `.venv` and install all the dependencies required for development, at the versions locked in `uv.lock`.
 The `--all-extras` flag installs the optional `dp3` and `ska-sdp-dataproduct-metadata` extras, which some solvers, export tasks and tests depend on.
+The `--all-groups` flag installs the `dev` and `docs` dependency groups.
 For detailed package requirements, see `pyproject.toml` file.
 
-To activate the environment, please run:
+Prefix a command with `uv run` to run it in this environment, for example:
 
 ```bash
-eval "$(poetry env activate)"
+uv run ska-sdp-instrumental-calibration --help
+```
+
+Or activate the environment:
+
+```bash
+source .venv/bin/activate
 ```
 
 ## Git hooks
@@ -63,8 +58,8 @@ make dev-git-hooks
 
 The `pre-commit` hook is defined for the main branch and located in the `.githooks` folder. It runs the following:
 
-1. If there is a change in `pyproject.toml`, prompt you to confirm whether the local environment has been updated.
-2. Run `pylint`, which is set to fail on warnings.
+1. If there is a change in `pyproject.toml` or `uv.lock`, prompt you to confirm whether the local environment has been updated.
+2. Run `ruff`, which checks the linting rules and the formatting.
 3. Run `pytest`, with coverage not to fall below 80%.
 4. Build documentation
 
@@ -163,8 +158,8 @@ During the docs build, `docs/src/conf.py` rewrites both kinds of links into link
 
 We should ensure that the pipeline can always run with the latest version of its dependencies, unless explicitly limited due to any constraint. For this:
 
-1. Run the `poetry update` command to update the dependencies to their latest versions.
-   1. To minimize effort, you may try to only update the `main` group dependencies by explicitly passing dependency names to the above command, e.g. `poetry update dask xarray ...`
+1. Run the `uv lock --upgrade` command to update the dependencies to their latest versions, then `uv sync --all-extras --all-groups` to install them.
+   1. To minimize effort, you may try to only update some of the dependencies by explicitly passing their names, e.g. `uv lock --upgrade-package dask --upgrade-package xarray ...`
 2. With these updated dependencies, ensure that the pipeline runs end-to-end, with all stages and export tasks enabled.
 3. If a version upgrade causes any failure, add necessary upper limits in `pyproject.toml` with appropriate comments, and also add a backlog item to support the latest version.
 
@@ -203,6 +198,7 @@ The following steps are simplified and specific to this repository:
 
     - .release
     - pyproject.toml
+    - uv.lock
     - docs/src/conf.py ('release' and 'version' variable)
 
     If it doesn't happen automatically, please make manual changes.

@@ -2,6 +2,8 @@
 
 ## main
 
+1. Use uv instead of Poetry to manage dependencies and build the package, and Ruff instead of black, isort, flake8 and pylint for formatting and linting. See the [Developer Guide](DEVELOPMENT.md) to set up the environment.
+
 ## 2.1.0
 
 1. `clean-with-gains` also accepts `--help`, like the other utility tools.
