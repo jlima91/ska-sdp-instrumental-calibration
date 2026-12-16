@@ -30,8 +30,7 @@ def test_should_convert_station_positions_to_geodetic():
 
 
 @patch(
-    "ska_sdp_instrumental_calibration.numpy_processors."
-    "faraday_rotation.ppigrf"
+    "ska_sdp_instrumental_calibration.numpy_processors.faraday_rotation.ppigrf"
 )
 def test_should_return_igrf_field_per_station(ppigrf_mock):
     # ppigrf returns arrays of shape (n_dates, antenna).

@@ -117,7 +117,6 @@ def delay_calibration_stage(
         )
 
     else:
-
         delay_solver = Solver.get_solver(refant=refant, niter=niter, tol=tol)
         logger.info(
             "Delay Calibration will be done with solver: %s", delay_solver
@@ -149,7 +148,6 @@ def delay_calibration_stage(
         )
     vis = apply_gaintable_to_dataset(vis, delay_corrections, inverse=True)
     if plot_config.plot_table:
-
         path_prefix = get_plots_path(
             _qa_dir_, f"{prefix}/delay{call_counter_suffix}"
         )

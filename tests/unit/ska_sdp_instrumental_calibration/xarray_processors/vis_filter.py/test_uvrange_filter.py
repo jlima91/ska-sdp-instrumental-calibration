@@ -185,7 +185,7 @@ def test_should_precompute_uvdist_kl(uvrange_mock):
     call_arguments = uvrange_mock.predicate.call_args[0]
     assert np.array_equal(call_arguments[0], np.hypot(u, v))
 
-    _lambda = const.c.value / freq  # pylint: disable=no-member
+    _lambda = const.c.value / freq
     uvdist_kl = (np.hypot(u, v) / _lambda) / 1000.0
     assert np.array_equal(call_arguments[1], uvdist_kl)
 

@@ -156,8 +156,7 @@ def experimental(**cli_args):
             logger.info("Created temprory experimental config %s", temp_config)
         else:
             logger.warning(
-                "No stage reordering provided. Using the default stage "
-                "order"
+                "No stage reordering provided. Using the default stage order"
             )
     else:
         logger.warning("No Config provided. Using the default stage order")

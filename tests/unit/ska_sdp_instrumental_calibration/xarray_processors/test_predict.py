@@ -82,12 +82,10 @@ def test_should_assert_on_solution_length():
 )
 @patch("ska_sdp_instrumental_calibration.xarray_processors.predict.xr.concat")
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors"
-    ".predict.xr.apply_ufunc"
+    "ska_sdp_instrumental_calibration.xarray_processors.predict.xr.apply_ufunc"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors"
-    ".predict.xr.DataArray"
+    "ska_sdp_instrumental_calibration.xarray_processors.predict.xr.DataArray"
 )
 def test_should_predict_visibilities(
     data_array_mock, apply_ufunc_mock, concat_mock, as_dask_scalar_mock
@@ -241,12 +239,10 @@ def test_should_predict_visibilities(
 )
 @patch("ska_sdp_instrumental_calibration.xarray_processors.predict.xr.concat")
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors"
-    ".predict.xr.apply_ufunc"
+    "ska_sdp_instrumental_calibration.xarray_processors.predict.xr.apply_ufunc"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors"
-    ".predict.xr.DataArray"
+    "ska_sdp_instrumental_calibration.xarray_processors.predict.xr.DataArray"
 )
 def test_should_predict_visibilities_non_da_type_station_rm(
     data_array_mock, apply_ufunc_mock, concat_mock, as_dask_scalar_mock
@@ -334,12 +330,10 @@ def test_should_predict_visibilities_non_da_type_station_rm(
 )
 @patch("ska_sdp_instrumental_calibration.xarray_processors.predict.xr.concat")
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors"
-    ".predict.xr.apply_ufunc"
+    "ska_sdp_instrumental_calibration.xarray_processors.predict.xr.apply_ufunc"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors"
-    ".predict.xr.DataArray"
+    "ska_sdp_instrumental_calibration.xarray_processors.predict.xr.DataArray"
 )
 def test_should_predict_visibilities_none_station_rm(
     data_array_mock, apply_ufunc_mock, concat_mock, as_dask_scalar_mock

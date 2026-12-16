@@ -13,7 +13,6 @@ NormalEquationsPreSum = alternative_solvers.NormalEquationsPreSum
 
 
 class TestAlternativeSolver:
-
     def test_solve_raises_error_when_solver_fn_is_none(
         self, generate_vis_mvis_gain_ndarray_data
     ):
@@ -39,7 +38,6 @@ class TestAlternativeSolver:
 
 
 class TestJonesSubtitution:
-
     @patch(
         "ska_sdp_instrumental_calibration.numpy_processors.solvers."
         "alternative_solvers.jones_sub_solve"
@@ -95,7 +93,6 @@ class TestJonesSubtitution:
 
 
 class TestNormalEquation:
-
     @patch(
         "ska_sdp_instrumental_calibration.numpy_processors.solvers."
         "alternative_solvers.normal_equation_solve"
@@ -151,7 +148,6 @@ class TestNormalEquation:
 
 
 class TestNormalEquationsPreSum:
-
     @patch(
         "ska_sdp_instrumental_calibration.numpy_processors.solvers."
         "alternative_solvers.normal_equation_solve_with_presumming"

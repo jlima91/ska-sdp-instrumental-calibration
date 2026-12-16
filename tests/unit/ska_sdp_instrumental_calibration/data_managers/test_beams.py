@@ -1,6 +1,4 @@
-# pylint: skip-file
-# flake8 does not seem to like the generate_vis pytest fixture
-# flake8: noqa: F401
+# ruff: noqa: F401
 
 import numpy as np
 import pytest
@@ -140,7 +138,7 @@ def test_beams_factory_get_beams_low(beams_low_mock):
     frequency = Mock(name="frequency")
     soln_time = 12345.0
 
-    result = factory.get_beams_low(frequency, soln_time)
+    factory.get_beams_low(frequency, soln_time)
 
     beams_low_mock.assert_called_once_with(
         array_location=factory.array_location,

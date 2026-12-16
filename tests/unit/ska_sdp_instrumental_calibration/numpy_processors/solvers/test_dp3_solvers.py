@@ -138,16 +138,15 @@ def mock_dp3(monkeypatch, gain_data):
 
     manager.default_dp3_n_threads.return_value = 8
 
-    with patch(f"{_MODULE}.require_dp3", manager.require_dp3), patch(
-        f"{_MODULE}.get_dp3_lock", manager.get_dp3_lock
-    ), patch(
-        f"{_MODULE}.default_dp3_n_threads", manager.default_dp3_n_threads
-    ), patch(
-        f"{_MODULE}.set_dp3_n_threads", manager.set_dp3_n_threads
-    ), patch(
-        f"{_MODULE}.read_h5parm_gains", manager.read_h5parm_gains
-    ), patch(
-        f"{_MODULE}._create_dp_info", manager.create_dp_info
+    with (
+        patch(f"{_MODULE}.require_dp3", manager.require_dp3),
+        patch(f"{_MODULE}.get_dp3_lock", manager.get_dp3_lock),
+        patch(
+            f"{_MODULE}.default_dp3_n_threads", manager.default_dp3_n_threads
+        ),
+        patch(f"{_MODULE}.set_dp3_n_threads", manager.set_dp3_n_threads),
+        patch(f"{_MODULE}.read_h5parm_gains", manager.read_h5parm_gains),
+        patch(f"{_MODULE}._create_dp_info", manager.create_dp_info),
     ):
         yield {
             "manager": manager,

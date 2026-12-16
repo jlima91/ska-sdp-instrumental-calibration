@@ -65,8 +65,7 @@ def test_bandpass_calibration_stage_is_required():
     ".parse_antenna"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
-    ".run_solver"
+    "ska_sdp_instrumental_calibration.stages.bandpass_calibration.run_solver"
 )
 @patch("ska_sdp_instrumental_calibration.stages.bandpass_calibration.Solver")
 def test_should_perform_bandpass_calibration(
@@ -134,8 +133,7 @@ def test_should_perform_bandpass_calibration(
     ".PlotGaintableFrequency"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
-    ".run_solver"
+    "ska_sdp_instrumental_calibration.stages.bandpass_calibration.run_solver"
 )
 @patch("ska_sdp_instrumental_calibration.stages.bandpass_calibration.Solver")
 def test_should_plot_bp_gaintable_with_proper_suffix(
@@ -237,8 +235,7 @@ def test_should_plot_bp_gaintable_with_proper_suffix(
     ".export_gaintable_to_h5parm"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
-    ".run_solver"
+    "ska_sdp_instrumental_calibration.stages.bandpass_calibration.run_solver"
 )
 @patch("ska_sdp_instrumental_calibration.stages.bandpass_calibration.Solver")
 def test_should_export_gaintable_with_proper_suffix(
@@ -317,8 +314,7 @@ def test_should_export_gaintable_with_proper_suffix(
     ".parse_antenna"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
-    ".run_solver"
+    "ska_sdp_instrumental_calibration.stages.bandpass_calibration.run_solver"
 )
 @patch("ska_sdp_instrumental_calibration.stages.bandpass_calibration.Solver")
 def test_should_not_use_corrected_vis_when_config_is_false(
@@ -379,8 +375,7 @@ def test_should_not_use_corrected_vis_when_config_is_false(
     ".parse_antenna"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
-    ".run_solver"
+    "ska_sdp_instrumental_calibration.stages.bandpass_calibration.run_solver"
 )
 @patch("ska_sdp_instrumental_calibration.stages.bandpass_calibration.Solver")
 def test_should_apply_uvrange_and_bandpass_filters_before_run_solver(

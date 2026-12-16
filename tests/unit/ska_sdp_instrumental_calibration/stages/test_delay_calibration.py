@@ -38,8 +38,7 @@ def test_delay_calibration_stage_is_not_optional():
     ".apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".reset_gaintable"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
@@ -50,12 +49,9 @@ def test_delay_calibration_stage_is_not_optional():
     "delay_calibration.apply_delay_to_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".parse_antenna"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna"
 )
-@patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration" ".run_solver"
-)
+@patch("ska_sdp_instrumental_calibration.stages.delay_calibration.run_solver")
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
     ".Solver.get_solver"
@@ -135,8 +131,7 @@ def test_should_perform_delay_calibration_using_gaintable(
     ".apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".reset_gaintable"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
@@ -147,12 +142,9 @@ def test_should_perform_delay_calibration_using_gaintable(
     "delay_calibration.apply_delay_to_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".parse_antenna"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna"
 )
-@patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration" ".run_solver"
-)
+@patch("ska_sdp_instrumental_calibration.stages.delay_calibration.run_solver")
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
     ".Solver.get_solver"
@@ -223,8 +215,7 @@ def test_should_perform_delay_calibration_using_beam_normalised_vis(
     ".apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".reset_gaintable"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
@@ -235,12 +226,9 @@ def test_should_perform_delay_calibration_using_beam_normalised_vis(
     "delay_calibration.apply_delay_to_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".parse_antenna"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna"
 )
-@patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration" ".run_solver"
-)
+@patch("ska_sdp_instrumental_calibration.stages.delay_calibration.run_solver")
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
     ".Solver.get_solver"
@@ -302,8 +290,7 @@ def test_should_perform_delay_calibration_using_only_normalised_modelvis(
     ".apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".reset_gaintable"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
@@ -314,8 +301,7 @@ def test_should_perform_delay_calibration_using_only_normalised_modelvis(
     "delay_calibration.apply_delay_to_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".parse_antenna"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna"
 )
 def test_should_perform_delay_calibration_using_visibilities(
     parse_antenna_mock,
@@ -373,12 +359,10 @@ def test_should_perform_delay_calibration_using_visibilities(
     ".apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".reset_gaintable"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".get_plots_path"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.get_plots_path"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
@@ -397,8 +381,7 @@ def test_should_perform_delay_calibration_using_visibilities(
     "delay_calibration.apply_delay_to_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".parse_antenna",
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna",
     return_value=2,
 )
 def test_should_plot_the_delayed_gaintable_with_proper_suffix(
@@ -505,8 +488,7 @@ def test_should_plot_the_delayed_gaintable_with_proper_suffix(
     ".apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".reset_gaintable"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
@@ -533,8 +515,7 @@ def test_should_plot_the_delayed_gaintable_with_proper_suffix(
     "delay_calibration.apply_delay_to_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".parse_antenna",
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna",
     return_value=2,
 )
 def test_should_export_gaintable_with_proper_suffix(

@@ -25,7 +25,6 @@ def is_dp3_available() -> bool:
         True if ``dp3`` is installed and importable.
     """
     try:
-        # pylint: disable-next=import-outside-toplevel,unused-import
         import dp3  # noqa: F401
     except ImportError:
         return False
@@ -93,7 +92,7 @@ def get_dp3_lock() -> threading.RLock:
     threading.RLock
         Lock shared by all threads of the current process.
     """
-    import dp3  # pylint: disable=import-error,import-outside-toplevel
+    import dp3
 
     # dict.setdefault is atomic under the GIL
     return dp3.__dict__.setdefault(_DP3_LOCK_ATTR, threading.RLock())
@@ -126,7 +125,7 @@ def default_dp3_n_threads() -> int:
     int
         Number of threads for DP3's thread pool.
     """
-    from distributed import (  # pylint: disable=import-outside-toplevel
+    from distributed import (
         get_worker,
     )
 
@@ -181,7 +180,7 @@ def set_dp3_n_threads(n_threads: int) -> None:
     n_threads
         Number of threads for DP3's thread pool.
     """
-    import dp3  # pylint: disable=import-error,import-outside-toplevel
+    import dp3
 
     with get_dp3_lock():
         if (

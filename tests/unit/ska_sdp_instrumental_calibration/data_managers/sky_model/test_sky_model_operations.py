@@ -215,9 +215,7 @@ def test_dft_of_offset_point_source_has_expected_phase():
 
     l_comp, m_comp, n_comp = direction_cosines(12, -28, phase_centre)
     uvw_lambda = (
-        uvw[:, :, np.newaxis, :]
-        * frequency[:, np.newaxis]
-        / const.c.value  # pylint: disable=no-member
+        uvw[:, :, np.newaxis, :] * frequency[:, np.newaxis] / const.c.value
     )
     expected = 4.0 * np.exp(
         -2j * np.pi * (uvw_lambda @ np.array([l_comp, m_comp, n_comp - 1]))

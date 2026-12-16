@@ -544,8 +544,7 @@ def test_phasor_polyfit_computes_freq_guess_when_none():
 
 
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors."
-    "gain_flagging.logger"
+    "ska_sdp_instrumental_calibration.xarray_processors.gain_flagging.logger"
 )
 @patch(
     "ska_sdp_instrumental_calibration.xarray_processors."
@@ -922,8 +921,7 @@ def test_flag_on_gains_should_skip_cross_pols_only_when_asked(skip_cross_pol):
 
 
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors."
-    "gain_flagging.logger"
+    "ska_sdp_instrumental_calibration.xarray_processors.gain_flagging.logger"
 )
 def test_log_flaging_statistics_counts_flags_in_every_polarization(
     logger_mock,
@@ -939,6 +937,5 @@ def test_log_flaging_statistics_counts_flags_in_every_polarization(
     log_flaging_statistics(weights, initial_weights)()
 
     logger_mock.info.assert_called_once_with(
-        "Gain flagging: Statistics "
-        " min: 25.00%, median: 37.50%, max: 50.00%."
+        "Gain flagging: Statistics  min: 25.00%, median: 37.50%, max: 50.00%."
     )

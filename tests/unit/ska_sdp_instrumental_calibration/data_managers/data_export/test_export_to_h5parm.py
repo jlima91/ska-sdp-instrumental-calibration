@@ -36,10 +36,13 @@ def _export_calibration_set(
     calibration_set: xr.Dataset, **kwargs
 ) -> xr.Dataset:
     """Export without file I/O, returning the dataset passed to H5Parm."""
-    with patch(f"{MODULE}.h5py"), patch(
-        f"{MODULE}.create_soltab_datasets",
-        return_value=(MagicMock(), MagicMock()),
-    ) as mock_datasets:
+    with (
+        patch(f"{MODULE}.h5py"),
+        patch(
+            f"{MODULE}.create_soltab_datasets",
+            return_value=(MagicMock(), MagicMock()),
+        ) as mock_datasets,
+    ):
         export_to_h5parm.export_gaintable_to_h5parm(
             calibration_set, "unused", **kwargs
         )
@@ -48,10 +51,13 @@ def _export_calibration_set(
 
 def _export_delaytable(delaytable: DelayTable, **kwargs) -> xr.Dataset:
     """Export without file I/O, returning the delaytable to be written."""
-    with patch(f"{MODULE}.h5py"), patch(
-        f"{MODULE}.create_clock_soltab_datasets",
-        return_value=(MagicMock(), MagicMock()),
-    ) as mock_datasets:
+    with (
+        patch(f"{MODULE}.h5py"),
+        patch(
+            f"{MODULE}.create_clock_soltab_datasets",
+            return_value=(MagicMock(), MagicMock()),
+        ) as mock_datasets,
+    ):
         export_to_h5parm.export_clock_to_h5parm(delaytable, "unused", **kwargs)
     return mock_datasets.call_args.args[1]
 

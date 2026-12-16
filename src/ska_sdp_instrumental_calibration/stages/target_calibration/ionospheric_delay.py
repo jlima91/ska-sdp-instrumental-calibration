@@ -133,12 +133,11 @@ def ionospheric_delay_stage(
     initialtable = initialtable.pipe(with_chunks, vis_chunks)
 
     if external_tec_fits:
-
         gaintable = run_ionospheric_solver_ext(
             vis, external_tec_fits, initialtable
         )
     else:
-        gaintable = run_ionospheric_solver(  # pylint: disable=E1121
+        gaintable = run_ionospheric_solver(
             vis,
             modelvis,
             initialtable,

@@ -1,4 +1,3 @@
-# pylint:disable=c-extension-no-member
 import pickle
 import shutil
 import tarfile

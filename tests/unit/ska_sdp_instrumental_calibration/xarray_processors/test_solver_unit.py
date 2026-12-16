@@ -83,7 +83,6 @@ def _apply_ufunc_return_template_arrays(*args, **kwargs):
 
 
 class TestRunSolverUfunc:
-
     def _arrays(self):
         return (
             "vis_vis",

@@ -223,7 +223,7 @@ class UVRangeFilter(VisibilityFilter):
         if self.__needs_klambda:
             if freq is None:
                 raise ValueError("Frequency required for 'klambda' selection.")
-            _lambda = const.c.value / freq  # pylint: disable=no-member
+            _lambda = const.c.value / freq
             uvdist_kl = (uvdist / _lambda) / 1000.0
 
         masks = [

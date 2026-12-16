@@ -70,8 +70,7 @@ def test_should_apply_gaintable_to_dataset_without_newaxis(
 
 @patch("ska_sdp_instrumental_calibration.xarray_processors.apply.xr.concat")
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors"
-    ".apply.xr.apply_ufunc"
+    "ska_sdp_instrumental_calibration.xarray_processors.apply.xr.apply_ufunc"
 )
 def test_should_apply_gaintable_to_visibility(apply_ufunc_mock, concat_mock):
     vis_mock = MagicMock(name="vis")
@@ -170,8 +169,7 @@ def test_should_apply_gaintable_to_visibility(apply_ufunc_mock, concat_mock):
 
 @patch("ska_sdp_instrumental_calibration.xarray_processors.apply.xr.concat")
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors"
-    ".apply.xr.apply_ufunc"
+    "ska_sdp_instrumental_calibration.xarray_processors.apply.xr.apply_ufunc"
 )
 def test_should_apply_gaintable_to_visibility_for_non_B_type(
     apply_ufunc_mock, concat_mock

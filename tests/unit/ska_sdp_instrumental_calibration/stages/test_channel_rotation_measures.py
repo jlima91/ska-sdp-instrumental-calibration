@@ -103,8 +103,7 @@ def test_generate_channel_rm_stage_is_optional():
     "channel_rotation_measures.reset_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages."
-    "channel_rotation_measures.Solver"
+    "ska_sdp_instrumental_calibration.stages.channel_rotation_measures.Solver"
 )
 @pytest.mark.parametrize(
     "central_beams, normalised_modelvis",
@@ -263,8 +262,7 @@ def test_should_gen_channel_rm_using_predict_model_vis_when_beam_is_none(
     "channel_rotation_measures.reset_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages."
-    "channel_rotation_measures.Solver"
+    "ska_sdp_instrumental_calibration.stages.channel_rotation_measures.Solver"
 )
 def test_should_update_beam_normalised_model_vis_when_beam_is_not_none(
     solver_factory_mock,
@@ -419,8 +417,7 @@ def test_should_update_beam_normalised_model_vis_when_beam_is_not_none(
     "channel_rotation_measures.apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages."
-    "channel_rotation_measures.Solver"
+    "ska_sdp_instrumental_calibration.stages.channel_rotation_measures.Solver"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages."
@@ -635,8 +632,7 @@ def test_should_plot_with_proper_suffix(
     "channel_rotation_measures.apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages."
-    "channel_rotation_measures.Solver"
+    "ska_sdp_instrumental_calibration.stages.channel_rotation_measures.Solver"
 )
 def test_should_export_gaintable_with_proper_suffix(
     solver_factory_mock,
@@ -764,8 +760,7 @@ def test_should_export_gaintable_with_proper_suffix(
     "channel_rotation_measures.reset_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages."
-    "channel_rotation_measures.Solver"
+    "ska_sdp_instrumental_calibration.stages.channel_rotation_measures.Solver"
 )
 def test_should_not_use_corrected_vis_in_run_solver_when_config_is_false(
     solver_factory_mock,
@@ -883,8 +878,7 @@ def test_should_not_use_corrected_vis_in_run_solver_when_config_is_false(
     "channel_rotation_measures.reset_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages."
-    "channel_rotation_measures.Solver"
+    "ska_sdp_instrumental_calibration.stages.channel_rotation_measures.Solver"
 )
 def test_should_use_external_tec_rm_when_fits_is_given(
     solver_factory_mock,
@@ -989,8 +983,7 @@ def test_should_use_external_tec_rm_when_fits_is_given(
     "channel_rotation_measures.reset_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages."
-    "channel_rotation_measures.Solver"
+    "ska_sdp_instrumental_calibration.stages.channel_rotation_measures.Solver"
 )
 def test_should_plot_rm_station_with_parsed_refant_index(
     solver_factory_mock,
@@ -1070,8 +1063,7 @@ def test_should_plot_rm_station_with_parsed_refant_index(
     "channel_rotation_measures.reset_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages."
-    "channel_rotation_measures.Solver"
+    "ska_sdp_instrumental_calibration.stages.channel_rotation_measures.Solver"
 )
 def test_should_plot_station_with_largest_rm_when_station_not_given(
     solver_factory_mock,

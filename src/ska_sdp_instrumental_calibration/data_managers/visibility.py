@@ -229,7 +229,6 @@ def create_template_vis_from_ms(
                     ) as anttab:
                         names = np.array(anttab.getcol("NAME"))
 
-                        # pylint: disable=cell-var-from-loop
                         ant_map = []
                         actual = 0
                         # This assumes that the names are actually filled in!
@@ -303,18 +302,18 @@ def create_template_vis_from_ms(
                     time_index = 0
                     for row, _ in enumerate(time):
                         if time[row] > time_last + 0.5 * integration_time[row]:
-                            assert (
-                                time[row] > time_last
-                            ), "MS is not time-sorted - cannot convert"
+                            assert time[row] > time_last, (
+                                "MS is not time-sorted - cannot convert"
+                            )
                             time_index += 1
                             time_last = time[row]
                         time_index_row[row] = time_index
 
                     ntimes = time_index + 1
 
-                    assert ntimes == len(
-                        np.unique(time_index_row)
-                    ), "Error in finding data times"
+                    assert ntimes == len(np.unique(time_index_row)), (
+                        "Error in finding data times"
+                    )
 
                     bv_vis = da.empty(
                         [ntimes, nbaselines, nchan, npol], dtype=vis_dtype

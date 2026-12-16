@@ -96,7 +96,6 @@ def export_gaintable_to_h5parm(
     logger.info(f"output dimensions: {dict(gaintable.CALPARAM_GAIN.sizes)}")
 
     with h5py.File(filename, "w") as file:
-
         solset = file.create_group("sol000")
 
         # Amplitude table
@@ -155,7 +154,6 @@ def export_clock_to_h5parm(
     logger.info(f"output dimensions: {dict(delaytable.delay.sizes)}")
 
     with h5py.File(filename, "w") as file:
-
         solset = file.create_group("sol000")
 
         soltab = create_soltab_group(solset, "clock")

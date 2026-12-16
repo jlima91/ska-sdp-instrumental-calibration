@@ -129,9 +129,8 @@ def sample_external_tec(
         memmap=True,
     ) as hdul:
         hdu = hdul[0]
-        # pylint cannot infer that hdul[0] is an HDU, not an HDUList.
-        header = hdu.header  # pylint: disable=no-member
-        tec_cube = hdu.data  # pylint: disable=no-member
+        header = hdu.header
+        tec_cube = hdu.data
 
         logger.info(f"Reading tec from {external_tec_fits}")
 
@@ -586,9 +585,7 @@ class IonosphericSolver:
         # Cross-corelation mask
         self.mask0 = self.antenna1 != self.antenna2
 
-        self.wl_const = (
-            2.0 * np.pi * const.c.value / frequency  # pylint: disable=E1101
-        )
+        self.wl_const = 2.0 * np.pi * const.c.value / frequency
 
         n_antenna = configuration.sizes["id"]
         if self.cluster_indexes is None:
@@ -929,7 +926,10 @@ class IonosphericSolver:
             param_update[cid] = (
                 nu
                 * soln_vec[
-                    pidx0[cid] : pidx0[cid] + len(param[cid])  # noqa:E203
+                    pidx0[cid] : pidx0[cid]
+                    + len(
+                        param[cid]
+                    )  # noqa:E203
                 ]
             )
 

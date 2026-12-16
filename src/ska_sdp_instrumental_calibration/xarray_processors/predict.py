@@ -62,7 +62,10 @@ def _predict_vis_ufunc(
         station_rm,
         output_dtype,
     ).transpose(
-        0, 2, 1, 3  # time, frequency, baselineid, polarisation
+        0,
+        2,
+        1,
+        3,  # time, frequency, baselineid, polarisation
     )
 
 
@@ -122,9 +125,9 @@ def predict_vis(
         If the number of solution times does not match the number of interval
         slices.
     """
-    assert len(soln_interval_slices) == len(
-        soln_time
-    ), "lengths of soln_interval_slices and soln_time do not match"
+    assert len(soln_interval_slices) == len(soln_time), (
+        "lengths of soln_interval_slices and soln_time do not match"
+    )
 
     common_input_args = []
     common_input_core_dims = []

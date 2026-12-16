@@ -20,9 +20,7 @@ __all__ = [
 # ITU-R P.531 eq. 2, as used by OSKAR's TEC-screen Faraday kernel:
 # angle [rad] = 236 * B_parallel [T] * TEC [TECU] / f [GHz]^2.
 # With angle = RM * lambda^2, RM [rad/m^2] = 236e18 / c^2 * B * TEC.
-FARADAY_RM_PER_TESLA_TECU = (
-    2.36e2 * 1e18 / const.c.value**2  # pylint: disable=E1101
-)
+FARADAY_RM_PER_TESLA_TECU = 2.36e2 * 1e18 / const.c.value**2
 
 
 def station_geodetic(

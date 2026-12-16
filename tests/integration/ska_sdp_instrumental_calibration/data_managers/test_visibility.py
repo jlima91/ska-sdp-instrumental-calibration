@@ -96,7 +96,9 @@ def test_visibility_write_and_read(tmp_path, generate_vis, generate_ms):
     # Might be problem with export_visibility_to_ms function, as the weight
     # column in the MS is not exactly same as the weight variable in the
     # visibility dataset. This needs to be investigated further.
-    # np.testing.assert_allclose((gen_vis.weight.data),(zarred_dataset.weight.data))
+    # np.testing.assert_allclose(
+    #     gen_vis.weight.data, zarred_dataset.weight.data
+    # )
 
     np.testing.assert_allclose(
         (gen_vis.frequency.data), (zarred_dataset.frequency.data)

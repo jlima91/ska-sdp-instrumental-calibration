@@ -7,10 +7,10 @@ from pathlib import Path
 from string import Template
 
 import numpy
-import oskar  # pylint: disable=import-error
+import oskar
 import pandas as pd
 from casacore.tables import table
-from resources import (  # pylint: disable=import-error
+from resources import (
     CABLE_DELAYS,
     SKY_MODEL,
     TEL_MODEL,
@@ -21,7 +21,7 @@ from ska_sdp_datamodels.sky_model import (
     SkyModelMetadata,
     write_skymodel_to_lsm_csv,
 )
-from utils.oskar_tec_ro import run_tec_screens  # pylint: disable=import-error
+from utils.oskar_tec_ro import run_tec_screens
 
 from .constants import (
     CHANNEL_WIDTH_HZ,
@@ -310,7 +310,6 @@ def generate_target_data(
     }
 
     if tec_screen:
-
         tec_screen_path = os.path.join(output_dir, "tec_screen.fits")
 
         run_tec_screens(tec_screen_path)
