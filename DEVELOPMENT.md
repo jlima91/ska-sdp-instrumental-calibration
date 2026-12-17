@@ -69,6 +69,18 @@ A `pre-push` hook checks the GitLab CI pipeline status and warns you if the stat
 
 > **Note:** Due to the interactive nature of these git hooks, run all git commands from a terminal. GUI-based git clients may not work correctly.
 
+## Ignoring formatting commits in git blame
+
+The `.git-blame-ignore-revs` file lists the commits which only change the formatting of the code. To make `git blame` skip them, run
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
+> **Note:** With this setting, `git blame` fails on branches which do not have this file. To remove it, run `git config --unset blame.ignoreRevsFile`.
+
+After reformatting a large part of the code, commit the formatting changes separately, and add the full hash of that commit to this file in a later commit. Add the hash as it is on the `main` branch, because rebasing or squashing changes it.
+
 ## GPG signing the commits
 
 First, set the git username and email for your local repository.

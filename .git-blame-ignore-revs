@@ -1,0 +1,5 @@
+# Commits which git blame should skip, as they only change the formatting.
+# See the "Ignoring formatting commits in git blame" section of DEVELOPMENT.md
+
+# Reformat src and tests with Ruff
+56322d0f79a88f50864ba6c7d0067fe812e0d229
