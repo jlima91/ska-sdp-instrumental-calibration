@@ -1,7 +1,7 @@
 import os
 
 import pytest
-from mock import patch
+from mock import Mock, call, patch
 
 from ska_sdp_instrumental_calibration.qa_metrics.controller.report import (
     REPORT_SECTIONS,
@@ -19,6 +19,12 @@ from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema impo
 )
 from ska_sdp_instrumental_calibration.qa_metrics.repository.run_manifest import (  # noqa: E501
     RunManifest,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.service.plots import (
+    draw_plots,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.view.qa_metric_report import (  # noqa: E501
+    QAMetricReport,
 )
 from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     BandpassFitSection,
@@ -38,8 +44,15 @@ BUILD = (
 )
 THRESHOLDS = {"phase_fit_threshold": 0.75, "gain_fit_threshold": 0.75}
 LOGGER = "ska_sdp_instrumental_calibration.qa_metrics.controller.report.logger"
+REPORT = "ska_sdp_instrumental_calibration.qa_metrics.controller.report"
 QA_DIR = "/qa/dir"
 REPORT_FOLDER = "/qa/report_folder"
+
+
+@pytest.fixture(autouse=True)
+def process_mock():
+    with patch(f"{REPORT}.multiprocessing.Process") as process_mock:
+        yield process_mock
 
 
 def _field_report(report_folder, field_name):
@@ -315,3 +328,27 @@ def test_should_build_sections_with_report_folder_of_their_ms(build_mock):
         ("field_a", os.path.join(QA_DIR, "ms_field_a")),
         ("field_b", os.path.join(QA_DIR, "ms_field_b")),
     }
+
+
+def test_should_write_the_html_while_the_plots_are_drawn(process_mock):
+    _write_run_metadata(QA_DIR, ["field_a"])
+    calls = Mock()
+    calls.attach_mock(process_mock.return_value.start, "start")
+    calls.attach_mock(process_mock.return_value.join, "join")
+
+    with patch.object(QAMetricReport, "write_report_to_dir") as write_mock:
+        calls.attach_mock(write_mock, "write_report_to_dir")
+        generate_qa_metric(QA_DIR, **THRESHOLDS)
+
+    ms_report_folder = os.path.join(QA_DIR, "ms_field_a")
+    process = process_mock.call_args.kwargs
+    field_metadata, plots, report_folder = process["args"]
+    assert process["target"] is draw_plots
+    assert field_metadata.field_name == "field_a"
+    assert plots == []
+    assert report_folder == ms_report_folder
+    assert calls.mock_calls == [
+        call.start(),
+        call.write_report_to_dir(ms_report_folder),
+        call.join(),
+    ]

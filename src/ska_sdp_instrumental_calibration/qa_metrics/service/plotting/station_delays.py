@@ -15,7 +15,7 @@ import numpy as np
 matplotlib.use("Agg")
 
 
-def plot_station_delays(delaytable, station_xyz, path_prefix) -> str:
+def plot_station_delays(delaytable, station_xyz, path):
     """
     Plot the station delays against the station positions and the
     station names, per polarisation.
@@ -27,13 +27,8 @@ def plot_station_delays(delaytable, station_xyz, path_prefix) -> str:
     station_xyz : np.ndarray
         ECEF station positions, in the order of
         ``delaytable.antenna_name``. Shape: (nants, 3).
-    path_prefix : str
-        Path prefix to save the plot.
-
-    Returns
-    -------
-    str
-        Path of the saved plot.
+    path : str
+        Path to save the plot to.
     """
 
     latitude, longitude, _ = ecef_to_lla(*station_xyz.T)
@@ -68,10 +63,8 @@ def plot_station_delays(delaytable, station_xyz, path_prefix) -> str:
         ax.set_title(delaytable.pol.data[idx])
         ax.tick_params(axis="x", rotation=90)
 
-    path = f"{path_prefix}_station_delay.png"
     plt.savefig(path)
     plt.close()
-    return path
 
 
 def ecef_to_lla(x, y, z):

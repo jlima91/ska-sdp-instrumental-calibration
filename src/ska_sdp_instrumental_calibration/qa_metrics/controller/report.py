@@ -4,11 +4,13 @@ measurement set of each field, built from the run metadata.
 """
 
 import logging
+import multiprocessing
 import os
 
 from ..exceptions import QAReportException, QAValidationError, RunMetadataError
 from ..repository.run_manifest import RunManifest
 from ..service.field_service import get_fields_per_ms
+from ..service.plots import draw_plots
 from ..view.qa_metric_report import QAMetricReport
 from ..view.sections import (
     BandpassFitSection,
@@ -133,7 +135,13 @@ def generate_qa_metric(
                         field_metadata.field_name, []
                     ).append(report_section.exit_status)
 
+            plots_process = multiprocessing.Process(
+                target=draw_plots,
+                args=(field_metadata, report.plots, ms_report_folder),
+            )
+            plots_process.start()
             report.write_report_to_dir(ms_report_folder)
+            plots_process.join()
         except Exception:
             logger.exception(
                 "QA metric report of field %s cannot be written",

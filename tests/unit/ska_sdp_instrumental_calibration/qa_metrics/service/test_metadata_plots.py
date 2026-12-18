@@ -16,16 +16,16 @@ METADATA_PLOTS = (
 )
 
 
-@patch(f"{METADATA_PLOTS}.draw_plots")
+@patch(f"{METADATA_PLOTS}.draw_uv_plot")
 def test_should_draw_uv_coverage_plot_of_the_field(
-    draw_plots_mock, field_metadata
+    draw_uv_plot_mock, field_metadata
 ):
     plots = get_metadata_plots(field_metadata, "/qa/report/ms_a")
 
-    draw_plots_mock.assert_called_once_with(
+    draw_uv_plot_mock.assert_called_once_with(
         field_metadata, [metadata_plots._uv_coverage_plot], "/qa/report/ms_a"
     )
-    assert plots == draw_plots_mock.return_value
+    assert plots == draw_uv_plot_mock.return_value
 
 
 @patch(

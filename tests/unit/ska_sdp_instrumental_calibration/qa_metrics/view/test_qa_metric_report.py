@@ -1,6 +1,7 @@
 import os
 
 import pytest
+from mock import MagicMock
 
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     QAReportException,
@@ -48,10 +49,8 @@ def delay_plots():
     return PlotsSection(
         "Delay Plots",
         [
-            os.path.join(REPORT_FOLDER, "plots/field_a/delay-amp-freq.png"),
-            os.path.join(
-                REPORT_FOLDER, "plots/field_a/delay_station_delay.png"
-            ),
+            ("plots/field_a/delay-amp-freq.png", MagicMock()),
+            ("plots/field_a/delay_station_delay.png", MagicMock()),
         ],
     )
 
@@ -142,3 +141,24 @@ def test_should_write_one_plots_page_per_section_with_plots(
     assert text_files[REPORT_PAGE].count(PLOTS_BUTTON) == 2
     assert DELAY_PLOTS_PAGE in text_files
     assert GAIN_FLAGGING_PLOTS_PAGE in text_files
+
+
+def test_should_list_plots_of_every_section_in_section_order(delay_plots):
+    flagging_plots = PlotsSection(
+        "Gain Flagging Plots",
+        [("plots/gain_flagging.png", MagicMock())],
+    )
+    flagging_section = FlaggingStatisticsSection(
+        columns=FLAGGING_STATISTICS_COLUMNS,
+        rows=[],
+        totals={"flagged_before": 1.0, "flagged_after": 2.0},
+        plots=flagging_plots,
+    )
+
+    report = _report(
+        flagging_section,
+        ErrorSection("Bandpass Fit Metric", QAReportException("error")),
+        _cable_delays_section(delay_plots),
+    )
+
+    assert report.plots == flagging_plots.plots + delay_plots.plots

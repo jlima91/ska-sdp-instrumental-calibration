@@ -3,12 +3,10 @@ Delay plots of each measurement set of a field, drawn as INST draws them,
 with the plot code copied to :mod:`.plotting`, and saved as INST names
 them, ``delay*.png``, to the plots directory of their report.
 
-To add a kind of delay plot, write its ``_<name>_plot`` drawing of one
-measurement set here and add it to the list drawn by
-:func:`get_delay_plots` (see :mod:`.plots`).
+To add a kind of delay plot, write its ``<name>_plot`` drawing here and
+add it to the plots of the cable delays section in
+:mod:`..controller.sections`.
 """
-
-import os
 
 import numpy as np
 
@@ -18,63 +16,25 @@ from ..repository.delaytable import get_delaytable_paths, read_delaytable
 from ..repository.field_metadata import FieldMetadata
 from ..repository.gaintable import get_delay_gaintable_paths, read_gaintable
 from ..repository.refant import get_delay_refant
-from .plots import draw_plots
-from .plotting.gaintable_frequency import PlotGaintableFrequency
+from .plotting.gaintable_frequency import (
+    _BANDPASS_PLOTS__,
+    PlotGaintableFrequency,
+)
 from .plotting.station_delays import plot_station_delays
 
-_DELAY_PLOT_NAME = "delay"
 
-
-def get_delay_plots(
-    field_metadata: FieldMetadata, report_folder: str
-) -> list[str]:
+def delay_gain_phase_plot(field_metadata: FieldMetadata, path: str):
     """
-    Draw the delay plots of each measurement set of a field.
-
-    A plot that cannot be drawn is logged and left out: see
-    :func:`.plots.draw_plots`.
+    Draw the phase of the delay corrections of the gains of each station
+    against frequency, referenced to the delay refant.
 
     Parameters
     ----------
     field_metadata : FieldMetadata
-        Run metadata of the field, with the delay refant, the station
-        positions, and the delay gaintable and delay table of each of its
-        measurement sets.
-    report_folder : str
-        Report folder of the measurement set, the plots are saved in.
-
-    Returns
-    -------
-    list[str]
-        Paths of the drawn plots, as written.
-    """
-    return draw_plots(
-        field_metadata,
-        [_station_delays_plot, _delay_gain_plots],
-        report_folder,
-    )
-
-
-def _delay_gain_plots(
-    field_metadata: FieldMetadata, plots_dir: str
-) -> list[str]:
-    """
-    Draw the delay corrections of each station of a measurement set: gain
-    amplitude and phase against frequency, of the parallel and the cross
-    polarisations, referenced to the delay refant.
-
-    Parameters
-    ----------
-    field_metadata : FieldMetadata
-        Run metadata of the field, with the delay refant and the delay
-        gaintable.
-    plots_dir : str
-        Directory to save the plots to.
-
-    Returns
-    -------
-    list[str]
-        Paths of the saved plots.
+        Run metadata of the field, with the delay refant and the
+        delay gaintable.
+    path : str
+        Path to save the plot to.
 
     Raises
     ------
@@ -82,22 +42,108 @@ def _delay_gain_plots(
         If the delay refant is not recorded or the gaintable is not
         recorded or cannot be read.
     """
-    gaintable = read_gaintable(get_delay_gaintable_paths(field_metadata))
+    gaintable, refant = _read_delay_gaintable(field_metadata)
 
-    refant = get_delay_refant(field_metadata)
-    if refant is None:
-        raise RunMetadataError(
-            "No reference antenna recorded for field in delay calibration"
-        )
-
-    return PlotGaintableFrequency(
-        path_prefix=os.path.join(plots_dir, _DELAY_PLOT_NAME), refant=refant
-    ).plot(gaintable, figure_title="Delay")
+    PlotGaintableFrequency(refant=refant).plot_bandpass_term(
+        gaintable,
+        _BANDPASS_PLOTS__.GAINS,
+        True,
+        path,
+        figure_title="Delay",
+    )
 
 
-def _station_delays_plot(
-    field_metadata: FieldMetadata, plots_dir: str
-) -> list[str]:
+def delay_gain_amp_plot(field_metadata: FieldMetadata, path: str):
+    """
+    Draw the amplitude of the delay corrections of the gains of each
+    station against frequency, referenced to the delay refant.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with the delay refant and the
+        delay gaintable.
+    path : str
+        Path to save the plot to.
+
+    Raises
+    ------
+    RunMetadataError
+        If the delay refant is not recorded or the gaintable is not
+        recorded or cannot be read.
+    """
+    gaintable, refant = _read_delay_gaintable(field_metadata)
+
+    PlotGaintableFrequency(refant=refant).plot_bandpass_term(
+        gaintable,
+        _BANDPASS_PLOTS__.GAINS,
+        False,
+        path,
+        figure_title="Delay",
+    )
+
+
+def delay_leakage_phase_plot(field_metadata: FieldMetadata, path: str):
+    """
+    Draw the phase of the delay corrections of the leakages of each
+    station against frequency, referenced to the delay refant.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with the delay refant and the
+        delay gaintable.
+    path : str
+        Path to save the plot to.
+
+    Raises
+    ------
+    RunMetadataError
+        If the delay refant is not recorded or the gaintable is not
+        recorded or cannot be read.
+    """
+    gaintable, refant = _read_delay_gaintable(field_metadata)
+
+    PlotGaintableFrequency(refant=refant).plot_bandpass_term(
+        gaintable,
+        _BANDPASS_PLOTS__.LEAKAGES,
+        True,
+        path,
+        figure_title="Delay",
+    )
+
+
+def delay_leakage_amp_plot(field_metadata: FieldMetadata, path: str):
+    """
+    Draw the amplitude of the delay corrections of the leakages of each
+    station against frequency, referenced to the delay refant.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with the delay refant and the
+        delay gaintable.
+    path : str
+        Path to save the plot to.
+
+    Raises
+    ------
+    RunMetadataError
+        If the delay refant is not recorded or the gaintable is not
+        recorded or cannot be read.
+    """
+    gaintable, refant = _read_delay_gaintable(field_metadata)
+
+    PlotGaintableFrequency(refant=refant).plot_bandpass_term(
+        gaintable,
+        _BANDPASS_PLOTS__.LEAKAGES,
+        False,
+        path,
+        figure_title="Delay",
+    )
+
+
+def station_delays_plot(field_metadata: FieldMetadata, path: str):
     """
     Draw the delay of each station of a measurement set against its
     position and its name, per polarisation.
@@ -107,13 +153,8 @@ def _station_delays_plot(
     field_metadata : FieldMetadata
         Run metadata of the field, with its station positions and the
         delay table.
-    plots_dir : str
-        Directory to save the plot to.
-
-    Returns
-    -------
-    list[str]
-        Path of the saved plot.
+    path : str
+        Path to save the plot to.
 
     Raises
     ------
@@ -138,10 +179,25 @@ def _station_delays_plot(
 
     station_np = np.array([station_xyz[name] for name in station_names])
 
-    return [
-        plot_station_delays(
-            delaytable,
-            station_np,
-            os.path.join(plots_dir, _DELAY_PLOT_NAME),
+    plot_station_delays(delaytable, station_np, path)
+
+
+def _read_delay_gaintable(field_metadata: FieldMetadata):
+    """
+    Read the delay gaintable of a field, with its delay refant.
+
+    Raises
+    ------
+    RunMetadataError
+        If the delay refant is not recorded or the gaintable is not
+        recorded or cannot be read.
+    """
+    gaintable = read_gaintable(get_delay_gaintable_paths(field_metadata))
+
+    refant = get_delay_refant(field_metadata)
+    if refant is None:
+        raise RunMetadataError(
+            "No reference antenna recorded for field in delay calibration"
         )
-    ]
+
+    return gaintable, refant

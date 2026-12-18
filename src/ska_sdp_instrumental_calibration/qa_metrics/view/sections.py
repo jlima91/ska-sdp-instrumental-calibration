@@ -9,7 +9,7 @@ never passed in. Sections with a fixed title set it as a default left out of
 """
 
 from dataclasses import dataclass, field
-from typing import ClassVar
+from typing import Callable, ClassVar
 
 from ..domain.metadata import (
     FileInformation,
@@ -30,13 +30,15 @@ class PlotsSection:
     ----------
     title : str
         Header of the plots page, e.g. ``Delay Plots``.
-    plots : list[str]
-        Paths of the plots shown on the page.
+    plots : list[tuple[str, Callable]]
+        ``(path, plotter)`` of each plot shown on the page: the path of its
+        image, relative to the report folder, and its drawing,
+        ``plotter(field_metadata, path)``.
     """
 
     template: ClassVar[str] = "qa_metric_plots.html"
     title: str
-    plots: list[str] = field(default_factory=list)
+    plots: list[tuple[str, Callable]] = field(default_factory=list)
 
     @property
     def page_name(self) -> str:

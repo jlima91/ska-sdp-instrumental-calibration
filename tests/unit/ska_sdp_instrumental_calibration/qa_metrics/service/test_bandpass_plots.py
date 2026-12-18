@@ -1,59 +1,74 @@
-import os
-
 import pytest
 from mock import Mock, patch
 
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     RunMetadataError,
 )
-from ska_sdp_instrumental_calibration.qa_metrics.service import bandpass_plots
 from ska_sdp_instrumental_calibration.qa_metrics.service.bandpass_plots import (  # noqa: E501
-    get_bandpass_plots,
+    bandpass_all_stations_plot,
+    bandpass_gain_amp_plot,
+    bandpass_gain_phase_plot,
+    bandpass_leakage_amp_plot,
+    bandpass_leakage_phase_plot,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.service.plotting.gaintable_frequency import (  # noqa: E501
+    _BANDPASS_PLOTS__,
 )
 
 BANDPASS_PLOTS = (
     "ska_sdp_instrumental_calibration.qa_metrics.service.bandpass_plots"
 )
-PLOTS_LOGGER = (
-    "ska_sdp_instrumental_calibration.qa_metrics.service.plots.logger"
+
+
+@pytest.mark.parametrize(
+    "plotter, jones_term, phase",
+    [
+        (bandpass_gain_phase_plot, _BANDPASS_PLOTS__.GAINS, True),
+        (bandpass_gain_amp_plot, _BANDPASS_PLOTS__.GAINS, False),
+        (bandpass_leakage_phase_plot, _BANDPASS_PLOTS__.LEAKAGES, True),
+        (bandpass_leakage_amp_plot, _BANDPASS_PLOTS__.LEAKAGES, False),
+    ],
 )
-
-
-@patch(f"{BANDPASS_PLOTS}.draw_plots")
-def test_should_draw_bandpass_plots_of_each_ms(
-    draw_plots_mock, field_metadata
-):
-    plots = get_bandpass_plots(field_metadata, "/qa/report/ms_a")
-
-    draw_plots_mock.assert_called_once_with(
-        field_metadata,
-        [bandpass_plots._bandpass_gain_plots],
-        "/qa/report/ms_a",
-    )
-    assert plots == draw_plots_mock.return_value
-
-
 @patch(f"{BANDPASS_PLOTS}.PlotGaintableFrequency")
 @patch(f"{BANDPASS_PLOTS}.read_gaintable")
-def test_should_draw_gains_against_frequency_as_inst_draws_them(
-    read_gaintable_mock, plotter_mock, field_metadata
+def test_should_draw_each_term_against_frequency_as_inst_draws_it(
+    read_gaintable_mock,
+    plotter_mock,
+    plotter,
+    jones_term,
+    phase,
+    field_metadata,
 ):
-    plotter_mock.return_value.plot.return_value = ["/plots/bandpass-amp.png"]
-
-    plots = bandpass_plots._bandpass_gain_plots(field_metadata, "/plots")
+    plotter(field_metadata, "/plots/bandpass.png")
 
     read_gaintable_mock.assert_called_once_with(
         ["/qa/dir/ms_a-bandpass.h5parm"]
     )
-    plotter_mock.assert_called_once_with(
-        path_prefix=os.path.join("/plots", "bandpass"), refant=3
-    )
-    plotter_mock.return_value.plot.assert_called_once_with(
+    plotter_mock.assert_called_once_with(refant=3)
+    plotter_mock.return_value.plot_bandpass_term.assert_called_once_with(
         read_gaintable_mock.return_value,
+        jones_term,
+        phase,
+        "/plots/bandpass.png",
         figure_title="Bandpass",
-        plot_all_stations=True,
     )
-    assert plots == ["/plots/bandpass-amp.png"]
+
+
+@patch(f"{BANDPASS_PLOTS}.PlotGaintableFrequency")
+@patch(f"{BANDPASS_PLOTS}.read_gaintable")
+def test_should_draw_all_stations_together(
+    read_gaintable_mock, plotter_mock, field_metadata
+):
+    bandpass_all_stations_plot(field_metadata, "/plots/bandpass-all.png")
+
+    plotter = plotter_mock.return_value
+    plotter_mock.assert_called_once_with(refant=3)
+    plotter._prepare_gaintable.assert_called_once_with(
+        read_gaintable_mock.return_value, ["J_XX", "J_YY"]
+    )
+    plotter._plot_all_stations.assert_called_once_with(
+        plotter._prepare_gaintable.return_value, "/plots/bandpass-all.png"
+    )
 
 
 @patch(f"{BANDPASS_PLOTS}.PlotGaintableFrequency")
@@ -64,20 +79,6 @@ def test_should_raise_if_bandpass_refant_is_not_recorded(
     field_metadata = build_field_metadata(bandpass_refant=None)
 
     with pytest.raises(RunMetadataError, match="No reference antenna"):
-        bandpass_plots._bandpass_gain_plots(field_metadata, "/plots")
+        bandpass_gain_phase_plot(field_metadata, "/plots/bandpass.png")
 
     plotter_mock.assert_not_called()
-
-
-def test_should_leave_out_bandpass_plots_that_cannot_be_drawn(
-    build_field_metadata,
-):
-    field_metadata = build_field_metadata(
-        bandpass_gaintable=None, bandpass_refant=None
-    )
-
-    with patch(PLOTS_LOGGER) as logger_mock:
-        plots = get_bandpass_plots(field_metadata, "/qa/report/ms_a")
-
-    assert plots == []
-    assert "No gaintable recorded" in logger_mock.warning.call_args.args[2]

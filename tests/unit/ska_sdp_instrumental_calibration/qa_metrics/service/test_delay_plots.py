@@ -1,73 +1,87 @@
-import os
-
 import numpy as np
 import pytest
-from mock import patch
+from mock import Mock, patch
 
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     RunMetadataError,
 )
-from ska_sdp_instrumental_calibration.qa_metrics.service import delay_plots
 from ska_sdp_instrumental_calibration.qa_metrics.service.delay_plots import (
-    get_delay_plots,
+    delay_gain_amp_plot,
+    delay_gain_phase_plot,
+    delay_leakage_amp_plot,
+    delay_leakage_phase_plot,
+    station_delays_plot,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.service.plotting.gaintable_frequency import (  # noqa: E501
+    _BANDPASS_PLOTS__,
 )
 
 DELAY_PLOTS = "ska_sdp_instrumental_calibration.qa_metrics.service.delay_plots"
 
 
-@patch(f"{DELAY_PLOTS}.draw_plots")
-def test_should_draw_station_delays_before_delay_gains(
-    draw_plots_mock, field_metadata
+@pytest.mark.parametrize(
+    "plotter, jones_term, phase",
+    [
+        (delay_gain_phase_plot, _BANDPASS_PLOTS__.GAINS, True),
+        (delay_gain_amp_plot, _BANDPASS_PLOTS__.GAINS, False),
+        (delay_leakage_phase_plot, _BANDPASS_PLOTS__.LEAKAGES, True),
+        (delay_leakage_amp_plot, _BANDPASS_PLOTS__.LEAKAGES, False),
+    ],
+)
+@patch(f"{DELAY_PLOTS}.PlotGaintableFrequency")
+@patch(f"{DELAY_PLOTS}.read_gaintable")
+def test_should_draw_each_delay_term_against_frequency(
+    read_gaintable_mock,
+    plotter_mock,
+    plotter,
+    jones_term,
+    phase,
+    field_metadata,
 ):
-    plots = get_delay_plots(field_metadata, "/qa/report/ms_a")
+    plotter(field_metadata, "/plots/delay.png")
 
-    draw_plots_mock.assert_called_once_with(
-        field_metadata,
-        [delay_plots._station_delays_plot, delay_plots._delay_gain_plots],
-        "/qa/report/ms_a",
+    read_gaintable_mock.assert_called_once_with(["/qa/dir/ms_a-delay.h5parm"])
+    plotter_mock.assert_called_once_with(refant=3)
+    plotter_mock.return_value.plot_bandpass_term.assert_called_once_with(
+        read_gaintable_mock.return_value,
+        jones_term,
+        phase,
+        "/plots/delay.png",
+        figure_title="Delay",
     )
-    assert plots == draw_plots_mock.return_value
 
 
 @patch(f"{DELAY_PLOTS}.PlotGaintableFrequency")
-@patch(f"{DELAY_PLOTS}.read_gaintable")
-def test_should_draw_delay_gains_against_frequency(
-    read_gaintable_mock, plotter_mock, field_metadata
+@patch(f"{DELAY_PLOTS}.read_gaintable", Mock())
+def test_should_raise_if_delay_refant_is_not_recorded(
+    plotter_mock, build_field_metadata
 ):
-    plots = delay_plots._delay_gain_plots(field_metadata, "/plots")
+    field_metadata = build_field_metadata(delay_refant=None)
 
-    read_gaintable_mock.assert_called_once_with(["/qa/dir/ms_a-delay.h5parm"])
-    plotter_mock.assert_called_once_with(
-        path_prefix=os.path.join("/plots", "delay"), refant=3
-    )
-    plotter_mock.return_value.plot.assert_called_once_with(
-        read_gaintable_mock.return_value, figure_title="Delay"
-    )
-    assert plots == plotter_mock.return_value.plot.return_value
+    with pytest.raises(RunMetadataError, match="No reference antenna"):
+        delay_gain_phase_plot(field_metadata, "/plots/delay.png")
+
+    plotter_mock.assert_not_called()
 
 
-@patch(
-    f"{DELAY_PLOTS}.plot_station_delays",
-    return_value="/plots/delay_station_delay.png",
-)
+@patch(f"{DELAY_PLOTS}.plot_station_delays")
 @patch(f"{DELAY_PLOTS}.read_delaytable")
 def test_should_draw_station_delays_at_station_positions(
     read_delaytable_mock, plot_mock, field_metadata, delaytable
 ):
     read_delaytable_mock.return_value = delaytable.isel(antenna_name=[1, 0])
 
-    plots = delay_plots._station_delays_plot(field_metadata, "/plots")
+    station_delays_plot(field_metadata, "/plots/delay_station_delay.png")
 
     read_delaytable_mock.assert_called_once_with(
         ["/qa/dir/ms_a-delaytable.h5parm"]
     )
-    plotted_delaytable, station_xyz, path_prefix = plot_mock.call_args.args
+    plotted_delaytable, station_xyz, path = plot_mock.call_args.args
     assert plotted_delaytable is read_delaytable_mock.return_value
     np.testing.assert_array_equal(
         station_xyz, [[4.0, 5.0, 6.0], [1.0, 2.0, 3.0]]
     )
-    assert path_prefix == os.path.join("/plots", "delay")
-    assert plots == ["/plots/delay_station_delay.png"]
+    assert path == "/plots/delay_station_delay.png"
 
 
 @patch(f"{DELAY_PLOTS}.read_delaytable")
@@ -79,4 +93,4 @@ def test_should_raise_if_a_station_has_no_position(
     )
 
     with pytest.raises(RunMetadataError, match="station_c"):
-        delay_plots._station_delays_plot(field_metadata, "/plots")
+        station_delays_plot(field_metadata, "/plots/delay_station_delay.png")

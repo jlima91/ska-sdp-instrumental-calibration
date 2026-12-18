@@ -14,7 +14,7 @@ import numpy as np
 from ..exceptions import RunMetadataError
 from ..repository import metadata as repository
 from ..repository.field_metadata import FieldMetadata
-from .plots import draw_plots
+from .plots import draw_uv_plot
 from .plotting.uv_coverage import plot_uv_coverage
 from .uv_coverage import get_uv_coverage
 
@@ -28,7 +28,7 @@ def get_metadata_plots(
     Draw the metadata plots of a field.
 
     A plot that cannot be drawn is logged and left out: see
-    :func:`.plots.draw_plots`.
+    :func:`.plots.draw_uv_plot`.
 
     Parameters
     ----------
@@ -44,7 +44,7 @@ def get_metadata_plots(
     list[str]
         Paths of the drawn plots, as written.
     """
-    return draw_plots(field_metadata, [_uv_coverage_plot], report_folder)
+    return draw_uv_plot(field_metadata, [_uv_coverage_plot], report_folder)
 
 
 def _uv_coverage_plot(

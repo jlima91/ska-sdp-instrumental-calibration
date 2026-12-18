@@ -22,8 +22,10 @@ def test_should_save_station_delays_plot(plt_mock, delaytable):
         np.arange(2)[:, None] * 100.0
     )
 
-    path = plot_station_delays(
-        delaytable.isel(time=[0]), station_xyz, "/plots/delay"
+    plot_station_delays(
+        delaytable.isel(time=[0]),
+        station_xyz,
+        "/plots/delay_station_delay.png",
     )
 
     np.testing.assert_allclose(
@@ -32,6 +34,5 @@ def test_should_save_station_delays_plot(plt_mock, delaytable):
     np.testing.assert_allclose(
         delay_axes[0][1].scatter.call_args.kwargs["c"], [30.0, 60.0]
     )
-    assert path == "/plots/delay_station_delay.png"
-    plt_mock.savefig.assert_called_once_with(path)
+    plt_mock.savefig.assert_called_once_with("/plots/delay_station_delay.png")
     plt_mock.close.assert_called_once_with()

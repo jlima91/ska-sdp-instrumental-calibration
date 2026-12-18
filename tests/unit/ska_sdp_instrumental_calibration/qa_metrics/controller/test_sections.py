@@ -19,6 +19,24 @@ from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
 from ska_sdp_instrumental_calibration.qa_metrics.repository.gaintable import (
     read_gaintable,
 )
+from ska_sdp_instrumental_calibration.qa_metrics.service.bandpass_plots import (  # noqa: E501
+    bandpass_all_stations_plot,
+    bandpass_gain_amp_plot,
+    bandpass_gain_phase_plot,
+    bandpass_leakage_amp_plot,
+    bandpass_leakage_phase_plot,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.service.delay_plots import (
+    delay_gain_amp_plot,
+    delay_gain_phase_plot,
+    delay_leakage_amp_plot,
+    delay_leakage_phase_plot,
+    station_delays_plot,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.service.flagging_plots import (  # noqa: E501
+    curve_fit_plot,
+    gain_flagging_plot,
+)
 from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     BandpassFitSection,
     CableDelaysSection,
@@ -48,27 +66,37 @@ BANDPASS_FIT_QUALITY = (
 INITIAL_GAINTABLE = "/qa/dir/ms_a-bandpass_initialisation.h5parm"
 FLAGGING_GAINTABLE = "/qa/dir/ms_a-flag_gain.h5parm"
 STATION_NAMES = {"station_a": "0", "station_b": "1"}
+GAIN_FLAGGING_PLOTS = [
+    ("plots/field_a/gain_flagging.png", gain_flagging_plot),
+    ("plots/field_a/curve_fit_gain.png", curve_fit_plot),
+]
+DELAY_PLOTS = [
+    ("plots/field_a/delay_station_delay.png", station_delays_plot),
+    ("plots/field_a/delay-gain-phase-freq.png", delay_gain_phase_plot),
+    ("plots/field_a/delay-gain-amp-freq.png", delay_gain_amp_plot),
+    ("plots/field_a/delay-leakage-phase-freq.png", delay_leakage_phase_plot),
+    ("plots/field_a/delay-leakage-amp-freq.png", delay_leakage_amp_plot),
+]
+BANDPASS_PLOTS = [
+    (
+        "plots/field_a/bandpass-all_station_amp_vs_freq.png",
+        bandpass_all_stations_plot,
+    ),
+    ("plots/field_a/bandpass-gain-phase-freq.png", bandpass_gain_phase_plot),
+    ("plots/field_a/bandpass-gain-amp-freq.png", bandpass_gain_amp_plot),
+    (
+        "plots/field_a/bandpass-leakage-phase-freq.png",
+        bandpass_leakage_phase_plot,
+    ),
+    ("plots/field_a/bandpass-leakage-amp-freq.png", bandpass_leakage_amp_plot),
+]
 
 
 @pytest.fixture(autouse=True)
-def plot_services():
-    with patch(f"{CONTROLLER}.get_delay_plots") as delay, patch(
-        f"{CONTROLLER}.get_bandpass_plots"
-    ) as bandpass, patch(
-        f"{CONTROLLER}.get_flagging_plots"
-    ) as flagging, patch(
-        f"{CONTROLLER}.get_metadata_plots"
-    ) as metadata:
-        delay.return_value = ["/qa/report/ms_a/plots/delay.png"]
-        bandpass.return_value = ["/qa/report/ms_a/plots/bandpass.png"]
-        flagging.return_value = ["/qa/report/ms_a/plots/gain_flagging.png"]
+def metadata_plots():
+    with patch(f"{CONTROLLER}.get_metadata_plots") as metadata:
         metadata.return_value = ["/qa/report/ms_a/plots/uv_coverage.png"]
-        yield {
-            CableDelaysSection: delay,
-            BandpassFitSection: bandpass,
-            FlaggingStatisticsSection: flagging,
-            MetadataSection: metadata,
-        }
+        yield metadata
 
 
 @patch(READ_GAINTABLE)
@@ -179,7 +207,6 @@ def test_should_get_error_section_if_qa_metadata_is_missing(
 @patch(READ_GAINTABLE)
 def test_should_get_flagging_statistics_section_of_a_field(
     read_gaintable_mock,
-    plot_services,
     field_metadata,
     gaintable,
 ):
@@ -216,9 +243,7 @@ def test_should_get_flagging_statistics_section_of_a_field(
             },
         ],
         totals={"flagged_before": 25.0, "flagged_after": 12.5},
-        plots=PlotsSection(
-            "Gain Flagging Plots", ["/qa/report/ms_a/plots/gain_flagging.png"]
-        ),
+        plots=PlotsSection("Gain Flagging Plots", GAIN_FLAGGING_PLOTS),
     )
     # Weights come from the initial bandpass and the gain flagging
     # gaintables; stations from the run metadata
@@ -226,9 +251,6 @@ def test_should_get_flagging_statistics_section_of_a_field(
         call([INITIAL_GAINTABLE]),
         call([FLAGGING_GAINTABLE]),
     ]
-    plot_services[FlaggingStatisticsSection].assert_called_once_with(
-        field_metadata, REPORT_FOLDER
-    )
 
 
 def test_should_get_error_section_if_initial_gaintable_is_not_recorded(
@@ -308,7 +330,7 @@ def _first_then_reader(first_gaintable):
 
 
 def test_should_get_cable_delays_section_of_a_field(
-    plot_services, build_field_metadata, delaytable_paths
+    build_field_metadata, delaytable_paths
 ):
     # Three MSs: their delay tables are joined along time and each station
     # gets its median delay, unmoved by the badly solved scan of ms_c
@@ -332,10 +354,7 @@ def test_should_get_cable_delays_section_of_a_field(
                 "y_delay": pytest.approx(80.0),
             },
         ],
-        plots=PlotsSection("Delay Plots", ["/qa/report/ms_a/plots/delay.png"]),
-    )
-    plot_services[CableDelaysSection].assert_called_once_with(
-        field_metadata, REPORT_FOLDER
+        plots=PlotsSection("Delay Plots", DELAY_PLOTS),
     )
 
 
@@ -359,7 +378,6 @@ def test_should_get_error_section_if_no_delaytable_is_recorded(
 def test_should_get_bandpass_fit_section_of_a_field(
     read_gaintable_mock,
     bandpass_fit_quality_mock,
-    plot_services,
     build_field_metadata,
     gaintable,
 ):
@@ -402,9 +420,7 @@ def test_should_get_bandpass_fit_section_of_a_field(
             # Not in the gaintable: a row with only its ID and name
             {"station": "1"},
         ],
-        plots=PlotsSection(
-            "Bandpass Plots", ["/qa/report/ms_a/plots/bandpass.png"]
-        ),
+        plots=PlotsSection("Bandpass Plots", BANDPASS_PLOTS),
     )
     # The bandpass gaintables of all MSs are read as one
     read_gaintable_mock.assert_called_once_with(
@@ -412,9 +428,6 @@ def test_should_get_bandpass_fit_section_of_a_field(
     )
     bandpass_fit_quality_mock.assert_called_once_with(
         read_gaintable_mock.return_value
-    )
-    plot_services[BandpassFitSection].assert_called_once_with(
-        field_metadata, REPORT_FOLDER
     )
 
 
@@ -522,7 +535,7 @@ def test_should_get_error_section_of_each_section_if_no_stations_are_recorded(
     ],
 )
 def test_should_draw_no_plots_if_section_cannot_be_built(
-    section_type, not_recorded, plot_services, build_field_metadata
+    section_type, not_recorded, build_field_metadata
 ):
     field_metadata = build_field_metadata(**not_recorded)
 
@@ -532,7 +545,6 @@ def test_should_draw_no_plots_if_section_cannot_be_built(
 
     assert isinstance(section, ErrorSection)
     assert section.plots is None
-    plot_services[section_type].assert_not_called()
 
 
 def test_should_get_metadata_section_without_plots(field_metadata):

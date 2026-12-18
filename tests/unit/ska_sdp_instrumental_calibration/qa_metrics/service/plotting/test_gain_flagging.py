@@ -65,51 +65,44 @@ def plt_mock():
 def test_should_save_weights_plots_of_all_stations_on_one_page(plt_mock):
     gain_fits = _gain_fits(nstations=17)
 
-    paths = plot_flag_gain(
-        gain_fits, "/plots/gain_flagging", figure_title="Gain Flagging"
+    plot_flag_gain(
+        gain_fits, "/plots/gain_flagging.png", figure_title="Gain Flagging"
     )
 
-    assert paths == ["/plots/gain_flagging-weights_freq-s00-s16.png"]
-    plt_mock.figure.return_value.savefig.assert_called_once_with(paths[0])
+    plt_mock.figure.return_value.subfigures.assert_called_once_with(5, 4)
+    plt_mock.figure.return_value.savefig.assert_called_once_with(
+        "/plots/gain_flagging.png"
+    )
 
 
 def test_should_save_curve_fit_plots_of_all_stations_on_one_page(plt_mock):
     gain_fits = _gain_fits(nstations=5)
 
-    paths = plot_curve_fit(
+    plot_curve_fit(
         gain_fits,
         gain_fits,
         "amp-phase",
-        "/plots/curve_fit_gain",
+        "/plots/curve_fit_gain.png",
         figure_title="Curve fit",
     )
 
-    assert paths == ["/plots/curve_fit_gain-curve-amp-phase_freq-s00-s04.png"]
-    plt_mock.figure.return_value.savefig.assert_called_once_with(paths[0])
+    plt_mock.figure.return_value.subfigures.assert_called_once_with(3, 2)
+    plt_mock.figure.return_value.savefig.assert_called_once_with(
+        "/plots/curve_fit_gain.png"
+    )
 
 
 @pytest.mark.parametrize(
-    "soltype, path_suffix",
-    [
-        ("amplitude", "amp-phase"),
-        ("phase", "amp-phase"),
-        ("amp-phase", "amp-phase"),
-        ("real-imag", "real-imag"),
-    ],
+    "soltype", ["amplitude", "phase", "amp-phase", "real-imag"]
 )
-def test_should_draw_curve_fits_of_each_soltype(
-    plt_mock, soltype, path_suffix
-):
+def test_should_draw_curve_fits_of_each_soltype(plt_mock, soltype):
     gain_fits = _gain_fits(nstations=1, soltype=soltype)
 
-    paths = plot_curve_fit(
-        gain_fits, gain_fits, soltype, "/plots/curve_fit_gain"
-    )
+    plot_curve_fit(gain_fits, gain_fits, soltype, "/plots/curve_fit_gain.png")
 
-    assert paths == [
-        f"/plots/curve_fit_gain-curve-{path_suffix}_freq-s00-s00.png"
-    ]
-    plt_mock.figure.return_value.savefig.assert_called_once_with(paths[0])
+    plt_mock.figure.return_value.savefig.assert_called_once_with(
+        "/plots/curve_fit_gain.png"
+    )
 
 
 @patch(f"{GAIN_FLAGGING}._normalize_data", wraps=_normalize_data)
@@ -120,7 +113,7 @@ def test_should_draw_curve_fits_of_normalized_gains(normalize_mock, plt_mock):
         gain_fits,
         gain_fits,
         "amplitude",
-        "/plots/curve_fit_gain",
+        "/plots/curve_fit_gain.png",
         normalize_gains=True,
     )
 

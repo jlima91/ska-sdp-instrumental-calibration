@@ -35,10 +35,22 @@ from ..repository.gaintable import (
     read_gaintable,
 )
 from ..service.bandpass_fit import bandpass_fit_quality, check_for_threshold
-from ..service.bandpass_plots import get_bandpass_plots
+from ..service.bandpass_plots import (
+    bandpass_all_stations_plot,
+    bandpass_gain_amp_plot,
+    bandpass_gain_phase_plot,
+    bandpass_leakage_amp_plot,
+    bandpass_leakage_phase_plot,
+)
 from ..service.cable_delays import get_cable_delays
-from ..service.delay_plots import get_delay_plots
-from ..service.flagging_plots import get_flagging_plots
+from ..service.delay_plots import (
+    delay_gain_amp_plot,
+    delay_gain_phase_plot,
+    delay_leakage_amp_plot,
+    delay_leakage_phase_plot,
+    station_delays_plot,
+)
+from ..service.flagging_plots import curve_fit_plot, gain_flagging_plot
 from ..service.flagging_statistics import get_flagged_from_gaintable
 from ..service.metadata_plots import get_metadata_plots
 from ..service.metadata_summary import (
@@ -48,6 +60,7 @@ from ..service.metadata_summary import (
     get_station_configuration,
     get_timestamps,
 )
+from ..service.plots import get_plot_dir
 from ..view.sections import (
     BandpassFitSection,
     CableDelaysSection,
@@ -114,6 +127,9 @@ def flagging_statistics_section(
     flagging_statistics = get_flagged_from_gaintable(
         initial_gaintable, flagging_gaintable
     )
+    plots_dir = os.path.relpath(
+        get_plot_dir(report_folder, field_metadata), report_folder
+    )
 
     return FlaggingStatisticsSection(
         columns=FLAGGING_STATISTICS_COLUMNS,
@@ -124,7 +140,16 @@ def flagging_statistics_section(
         totals=flagging_statistics.totals,
         plots=PlotsSection(
             "Gain Flagging Plots",
-            get_flagging_plots(field_metadata, report_folder),
+            [
+                (
+                    os.path.join(plots_dir, "gain_flagging.png"),
+                    gain_flagging_plot,
+                ),
+                (
+                    os.path.join(plots_dir, "curve_fit_gain.png"),
+                    curve_fit_plot,
+                ),
+            ],
         ),
     )
 
@@ -213,6 +238,9 @@ def cable_delays_section(
     """
     delaytable = read_delaytable(get_delaytable_paths(field_metadata))
     cable_delays = get_cable_delays(delaytable)
+    plots_dir = os.path.relpath(
+        get_plot_dir(report_folder, field_metadata), report_folder
+    )
 
     return CableDelaysSection(
         columns=CABLE_DELAYS_COLUMNS,
@@ -221,7 +249,29 @@ def cable_delays_section(
             cable_delays,
         ),
         plots=PlotsSection(
-            "Delay Plots", get_delay_plots(field_metadata, report_folder)
+            "Delay Plots",
+            [
+                (
+                    os.path.join(plots_dir, "delay_station_delay.png"),
+                    station_delays_plot,
+                ),
+                (
+                    os.path.join(plots_dir, "delay-gain-phase-freq.png"),
+                    delay_gain_phase_plot,
+                ),
+                (
+                    os.path.join(plots_dir, "delay-gain-amp-freq.png"),
+                    delay_gain_amp_plot,
+                ),
+                (
+                    os.path.join(plots_dir, "delay-leakage-phase-freq.png"),
+                    delay_leakage_phase_plot,
+                ),
+                (
+                    os.path.join(plots_dir, "delay-leakage-amp-freq.png"),
+                    delay_leakage_amp_plot,
+                ),
+            ],
         ),
     )
 
@@ -274,6 +324,9 @@ def bandpass_fit_section(
     """
     gaintable = read_gaintable(get_bandpass_gaintable_paths(field_metadata))
     bandpass_fit = bandpass_fit_quality(gaintable)
+    plots_dir = os.path.relpath(
+        get_plot_dir(report_folder, field_metadata), report_folder
+    )
     exit_status = None
     try:
         check_for_threshold(
@@ -291,7 +344,31 @@ def bandpass_fit_section(
             bandpass_fit,
         ),
         plots=PlotsSection(
-            "Bandpass Plots", get_bandpass_plots(field_metadata, report_folder)
+            "Bandpass Plots",
+            [
+                (
+                    os.path.join(
+                        plots_dir, "bandpass-all_station_amp_vs_freq.png"
+                    ),
+                    bandpass_all_stations_plot,
+                ),
+                (
+                    os.path.join(plots_dir, "bandpass-gain-phase-freq.png"),
+                    bandpass_gain_phase_plot,
+                ),
+                (
+                    os.path.join(plots_dir, "bandpass-gain-amp-freq.png"),
+                    bandpass_gain_amp_plot,
+                ),
+                (
+                    os.path.join(plots_dir, "bandpass-leakage-phase-freq.png"),
+                    bandpass_leakage_phase_plot,
+                ),
+                (
+                    os.path.join(plots_dir, "bandpass-leakage-amp-freq.png"),
+                    bandpass_leakage_amp_plot,
+                ),
+            ],
         ),
         exit_status=exit_status,
     )

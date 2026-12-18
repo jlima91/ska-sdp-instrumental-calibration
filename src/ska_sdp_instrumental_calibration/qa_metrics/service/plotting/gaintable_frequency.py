@@ -141,105 +141,36 @@ class PlotGaintable:
             gaintable.time[0] / 86400.0, format="mjd", scale="utc"
         ).datetime64
 
-    def plot(
+    def plot_bandpass_term(
         self,
         gaintable,
+        jones_term,
+        phase,
+        path,
         figure_title="",
-        drop_cross_pols=False,
         fixed_axis=False,
-        phase_only=False,
-        plot_all_stations=False,
-    ) -> list[str]:
+    ):
         """
-        Generate and save the phase and amplitude plots of the gains and,
-        unless dropped, of the leakages.
+        Generate and save the facet plot of the phase or the amplitude of a
+        Jones term, faceted by station and colored by Jones solution.
 
         Parameters
         ----------
         gaintable : xarray.Dataset
             The input gaintable dataset to plot.
+        jones_term : _BANDPASS_PLOTS__.GAINS or _BANDPASS_PLOTS__.LEAKAGES
+            The Jones term to plot.
+        phase : bool
+            If True, the phase is plotted, else the amplitude.
+        path : str
+            Path to save the plot to.
         figure_title : str, optional
             A prefix for the main figure title. Defaults to "".
-        drop_cross_pols : bool, optional
-            If True, the leakages (J_XY, J_YX) are not plotted. Defaults
-            to False.
         fixed_axis : bool, optional
             If True, the y-axes are fixed: phase between -180 and 180,
             amplitude between 0 and 1. Defaults to False.
-        phase_only : bool, optional
-            If True, only the phase plots are generated and saved.
-            Defaults to False.
-        plot_all_stations : bool, optional
-            If True, an overview plot of the gains of all stations is
-            added. Defaults to False.
-
-        Returns
-        -------
-        list[str]
-            Paths of the saved plots.
-        """
-        jones_sols = (
-            [_BANDPASS_PLOTS__.GAINS]
-            if drop_cross_pols
-            else [_BANDPASS_PLOTS__.GAINS, _BANDPASS_PLOTS__.LEAKAGES]
-        )
-
-        return [
-            path
-            for sol in jones_sols
-            for path in self._plot_bandpass_terms(
-                gaintable=gaintable,
-                figure_title=figure_title,
-                fixed_axis=fixed_axis,
-                phase_only=phase_only,
-                plot_all_stations=plot_all_stations,
-                jones_term=sol,
-            )
-        ]
-
-    def _plot_bandpass_terms(
-        self,
-        gaintable,
-        figure_title,
-        fixed_axis,
-        phase_only,
-        plot_all_stations,
-        jones_term,
-    ):
-        """
-        Generate and save facet plots for gaintable phase and amplitude.
-
-        Creates two plots (unless
-        `phase_only` is True): one for the phase and one for the amplitude
-        of the gains, faceted by station and colored by Jones solution.
-        The plots are saved to disk using the `path_prefix`.
-
-        Parameters
-        ----------
-        gaintable : xarray.Dataset
-            The input gaintable dataset to plot.
-        figure_title : str
-            A prefix for the main figure title.
-        fixed_axis : bool
-            If True, the y-axes are fixed: phase between -180 and 180,
-            amplitude between 0 and 1.
-        phase_only : bool
-            If True, only the phase plot is generated and saved.
-        plot_all_stations : bool
-            If True and ``jones_term`` is the gains, calls the
-            `_plot_all_stations` method to generate an additional
-            overview plot.
-        jones_term : namedtuple
-            Jones solutions to plot, ``_BANDPASS_PLOTS__.GAINS`` or
-            ``_BANDPASS_PLOTS__.LEAKAGES``.
-
-        Returns
-        -------
-        list[str]
-            Paths of the saved plots.
         """
         sol_term = jones_term.name
-        paths = [self.__plot_path.format(plot_type=f"{sol_term}-phase")]
         figure_sub_title = sol_term.capitalize()
         logger.info(
             "Gaintable plotting started for figure: %s %s",
@@ -247,24 +178,25 @@ class PlotGaintable:
             figure_sub_title,
         )
         gaintable = self._prepare_gaintable(gaintable, jones_term.sols)
-        gain_phase = gaintable.CALPARAM_GAIN.copy()
-        gain_phase.data = np.angle(gaintable.CALPARAM_GAIN, deg=True)
-        ylim = (-180, 180) if fixed_axis else None
-        gain_phase_fig = self._get_gain_facet(
-            gain_phase, ylim, "Phase (degree)"
-        ).fig
 
-        gain_phase_fig.suptitle(
-            f"{figure_title} {figure_sub_title} Solutions (Phase)"
-            f"{self._post_title}",
-            fontsize="x-large",
-            y=1.02,
-        )
-        gain_phase_fig.tight_layout()
+        if phase:
+            gain_phase = gaintable.CALPARAM_GAIN.copy()
+            gain_phase.data = np.angle(gaintable.CALPARAM_GAIN, deg=True)
+            ylim = (-180, 180) if fixed_axis else None
+            gain_phase_fig = self._get_gain_facet(
+                gain_phase, ylim, "Phase (degree)"
+            ).fig
 
-        gain_phase_fig.savefig(paths[0], bbox_inches="tight")
+            gain_phase_fig.suptitle(
+                f"{figure_title} {figure_sub_title} Solutions (Phase)"
+                f"{self._post_title}",
+                fontsize="x-large",
+                y=1.02,
+            )
+            gain_phase_fig.tight_layout()
 
-        if not phase_only:
+            gain_phase_fig.savefig(path, bbox_inches="tight")
+        else:
             gain_amplitude = np.abs(gaintable.CALPARAM_GAIN)
             ylim = (0, 1) if fixed_axis else None
             gain_amp_fig = self._get_gain_facet(
@@ -280,16 +212,9 @@ class PlotGaintable:
                 y=1.02,
             )
             gain_amp_fig.tight_layout()
-            paths.append(self.__plot_path.format(plot_type=f"{sol_term}-amp"))
-            gain_amp_fig.savefig(paths[-1], bbox_inches="tight")
+            gain_amp_fig.savefig(path, bbox_inches="tight")
 
         plt.close()
-
-        if plot_all_stations and jones_term == _BANDPASS_PLOTS__.GAINS:
-            paths = [self._plot_all_stations(gaintable)] + paths
-
-        logger.info(f"Gaintable plots saved with prefix {self._path_prefix}.")
-        return paths
 
     def _get_cmap(self, gain_component):
         """
@@ -476,7 +401,7 @@ class PlotGaintable:
         self._add_secondary_axis(facet_plot)
         self._add_subplot_titles(facet_plot)
 
-    def _plot_all_stations(self, gaintable):
+    def _plot_all_stations(self, gaintable, path):
         """
         Generate a summary plot of all stations on a single figure.
 
@@ -486,11 +411,8 @@ class PlotGaintable:
         ----------
         gaintable : xarray.Dataset
             The processed gaintable dataset.
-
-        Returns
-        -------
-        str
-            Path of the saved plot.
+        path : str
+            Path to save the plot to.
 
         Raises
         ------
@@ -647,26 +569,22 @@ class PlotGaintableFrequency(PlotGaintable):
 
         return lambda ch: np.interp(ch, channel, frequency)
 
-    def _plot_all_stations(self, gaintable):
+    def _plot_all_stations(self, gaintable, path):
         """
         Plot amplitude vs. frequency for all stations on one figure.
 
         Generates a summary line plot showing the amplitude of the J_XX and
         J_YY solutions (at the first time-slice) against frequency. Each
         station is represented by a different colored line. The resulting
-        figure is saved to disk using the configured path prefix.
+        figure is saved to disk at ``path``.
 
         Parameters
         ----------
         gaintable : xarray.Dataset
             The processed gaintable dataset (must have 'Channel' coord).
-
-        Returns
-        -------
-        str
-            Path of the saved plot.
+        path : str
+            Path to save the plot to.
         """
-        path = f"{self._path_prefix}-all_station_amp_vs_freq.png"
         amplitude = np.abs(
             gaintable.CALPARAM_GAIN.sel(Jones_Solutions=["J_XX", "J_YY"]).isel(
                 time=0
@@ -682,4 +600,3 @@ class PlotGaintableFrequency(PlotGaintable):
 
         facet_plot.fig.savefig(path, bbox_inches="tight")
         plt.close(facet_plot.fig)
-        return path

@@ -5,6 +5,7 @@ sections with the Jinja templates of this package.
 
 import logging
 import os
+from typing import Callable
 
 import jinja2
 
@@ -100,6 +101,16 @@ class QAMetricReport:
         self.sections.append(section_data)
         return self
 
+    @property
+    def plots(self) -> list[tuple[str, Callable]]:
+        """Plots of every section of the report, in section order."""
+        return [
+            plot
+            for section in self.sections
+            if section.plots is not None
+            for plot in section.plots.plots
+        ]
+
     def write_main_report(self, report_folder: str):
         """
         Write the report page, ``index.html``, to ``report_folder``.
@@ -133,9 +144,7 @@ class QAMetricReport:
             title=plots.title,
             field_name=self.field_name,
             report_page=self.file_name,
-            plots=[
-                os.path.relpath(plot, report_folder) for plot in plots.plots
-            ],
+            plots=[path for path, _ in plots.plots],
         )
         self._write_to_disk(report_folder, plots.page_name, html)
 

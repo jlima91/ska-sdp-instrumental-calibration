@@ -10,10 +10,14 @@ directory, looks up and reads its input products through
 :mod:`..repository`, e.g. its delay table, draws its plots to the plots
 directory and returns their paths. To add the plots of a section, write a
 ``<part>_plots`` service module with its drawings, and draw them with
-:func:`draw_plots`.
+:func:`draw_uv_plot`.
+
+The plots of the report sections are drawn in parallel, one process per
+plot, by :func:`draw_plots`.
 """
 
 import logging
+import multiprocessing
 import os
 import traceback
 from typing import Callable
@@ -26,6 +30,8 @@ logger = logging.getLogger(__name__)
 InputPathLookup = Callable[[FieldMetadata], dict[str, str]]
 
 MSPlotDrawer = Callable[[FieldMetadata, str, str], list[str]]
+
+Plotter = Callable[[FieldMetadata, str], None]
 
 
 def get_plot_dir(report_folder: str, field_metadata: FieldMetadata) -> str:
@@ -54,7 +60,7 @@ def get_plot_dir(report_folder: str, field_metadata: FieldMetadata) -> str:
     return plots_dir
 
 
-def draw_plots(
+def draw_uv_plot(
     field_metadata: FieldMetadata,
     plot_kinds: list[MSPlotDrawer],
     report_folder: str,
@@ -113,3 +119,81 @@ def draw_plots(
         )
 
     return plot_paths
+
+
+def _run_plotter(path: str, plotter: Plotter, field_metadata: FieldMetadata):
+    """
+    Draw one plot of a field to ``path``, in a process of
+    :func:`draw_plots`.
+
+    As INST's ``@safe`` plots, an error is logged and never raised, so a
+    plot that cannot be drawn leaves out only itself: a missing or
+    unreadable input is logged as a warning, any other error, a bug, with
+    its traceback.
+
+    Parameters
+    ----------
+    path : str
+        Path to save the plot to.
+    plotter : Plotter
+        Drawing of the plot, ``plotter(field_metadata, path)``.
+    field_metadata : FieldMetadata
+        Run metadata of the field, with the input of the plot.
+    """
+    try:
+        plotter(field_metadata, path)
+    except RunMetadataError as error:
+        logger.warning(
+            "Plot %s of field %s not drawn: %s",
+            path,
+            field_metadata.field_name,
+            error,
+        )
+    except Exception:
+        logger.exception(
+            "Plot %s of field %s not drawn", path, field_metadata.field_name
+        )
+
+
+def draw_plots(
+    field_metadata: FieldMetadata,
+    plots: list[tuple[str, Plotter]],
+    report_folder: str,
+):
+    """
+    Draw plots of a field in parallel, one process per plot, up to one per
+    CPU, and wait for every plot.
+
+    Each plot is drawn by :func:`_run_plotter`, so a plot that cannot be drawn
+    is logged and left out, and never stops the others.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with the input of the plots.
+    plots : list[tuple[str, Plotter]]
+        ``(path, plotter)`` of each plot: where it is saved, relative to
+        ``report_folder``, and its drawing, ``plotter(field_metadata,
+        path)``, e.g. ``report.plots``.
+    report_folder : str
+        Report folder of the measurement set.
+
+    Raises
+    ------
+    Exception
+        An error :func:`_run_plotter` cannot catch, e.g. a plotter that
+        cannot be sent to its process.
+    """
+    if not plots:
+        return
+
+    with multiprocessing.Pool(
+        processes=min(len(plots), os.cpu_count() or 1)
+    ) as pool:
+        pool.starmap(
+            _run_plotter,
+            [
+                (os.path.join(report_folder, path), plotter, field_metadata)
+                for path, plotter in plots
+            ],
+        )
