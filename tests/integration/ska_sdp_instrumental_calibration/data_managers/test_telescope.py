@@ -8,8 +8,8 @@ from pathlib import Path
 import everybeam as eb
 import numpy as np
 import pytest
+from arcae import table
 from astropy.coordinates import SkyCoord
-from casacore.tables import table
 
 from ska_sdp_instrumental_calibration.data_managers.beams import (
     convert_time_to_solution_time,
@@ -142,8 +142,9 @@ def test_should_match_loaded_telescope_for_off_axis_direction(
 def test_should_disable_flagged_elements(eb_ms, direction, tmp_path):
     flagged_ms = (tmp_path / "flagged.ms").as_posix()
     shutil.copytree(eb_ms, flagged_ms)
-    with table(f"{flagged_ms}/PHASED_ARRAY", readonly=False, ack=False) as tb:
-        element_flag = tb.getcol("ELEMENT_FLAG")
+    with table(f"{flagged_ms}/PHASED_ARRAY", readonly=False) as tb:
+        # arcae reads Bool columns as uint8
+        element_flag = tb.getcol("ELEMENT_FLAG").astype(bool)
         # Flag the X dipole of the first half of the elements of station 0,
         # and the Y dipole of the last element of station 1
         nelements = element_flag.shape[2]

@@ -9,7 +9,7 @@ from string import Template
 import numpy
 import oskar  # pylint: disable=import-error
 import pandas as pd
-from casacore.tables import table
+from arcae import table
 from resources import (  # pylint: disable=import-error
     CABLE_DELAYS,
     SKY_MODEL,
@@ -90,11 +90,19 @@ def add_field_id_and_scan_intent_to_source(ms_path, field_id, scan_intent):
     logger.info("Add field_id %s and scan_intent %s", field_id, scan_intent)
     if scan_intent is not None:
         with table(os.path.join(ms_path, "STATE"), readonly=False) as ms:
-            ms.putcell("OBS_MODE", 0, scan_intent)
+            ms.putcol(
+                "OBS_MODE",
+                numpy.array([scan_intent], dtype=object),
+                (numpy.array([0]),),
+            )
 
     if field_id is not None:
         with table(os.path.join(ms_path, "FIELD"), readonly=False) as ms:
-            ms.putcell("NAME", 0, field_id)
+            ms.putcol(
+                "NAME",
+                numpy.array([field_id], dtype=object),
+                (numpy.array([0]),),
+            )
 
 
 def init_config(

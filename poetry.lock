@@ -7070,14 +7070,14 @@ viz = ["cartopy (>=0.24)", "matplotlib (>=3.10)", "nc-time-axis", "seaborn"]
 
 [[package]]
 name = "xarray-ms"
-version = "0.5.15"
+version = "0.5.16"
 description = "xarray MSv4 views over MSv2 Measurement Sets"
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "xarray_ms-0.5.15-py3-none-any.whl", hash = "sha256:a5534cdef5906babfe369c08d8eda824b0b11f0b722fd851b2ba32139439453c"},
-    {file = "xarray_ms-0.5.15.tar.gz", hash = "sha256:38077527f688dfe12b070511100e51dee2dc6c0aa95adbe9127a66b7bb94f126"},
+    {file = "xarray_ms-0.5.16-py3-none-any.whl", hash = "sha256:293cc2fab1d3b422413615f6089c209f04ef15bd4f63ded4d01fd8587f3c1bd3"},
+    {file = "xarray_ms-0.5.16.tar.gz", hash = "sha256:394aa77710f3058fb06e4b4038ba1f7565a2c85aba5b17eacdb9e4c0bf724dbc"},
 ]
 
 [package.dependencies]
@@ -7415,4 +7415,4 @@ ska-sdp-func = ["ska-sdp-func"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<3.14"
-content-hash = "554b0bb0de471bc43b4055f67de5c7429f759060fdea72fdcdd8646ebc12ea43"
+content-hash = "826a89ebcb680e8da2292d359aa53f6c7241ec659f074e3c4e236ac81e2acab5"

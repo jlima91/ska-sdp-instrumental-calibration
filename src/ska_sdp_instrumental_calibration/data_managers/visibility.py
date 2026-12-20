@@ -9,11 +9,11 @@ import dask.array as da
 import numpy as np
 import pandas
 import xarray as xr
+from arcae import table
 from astropy import units as u
 from astropy.coordinates import EarthLocation, SkyCoord
 from astropy.time import Time
 from astropy.units import Quantity
-from casacore.tables import table, taql
 from dask.delayed import Delayed
 from ska_sdp_datamodels.configuration.config_model import Configuration
 from ska_sdp_datamodels.science_data_model.polarisation_model import (
@@ -29,6 +29,47 @@ logger = logging.getLogger(__name__)
 ATTRS_FILE_NAME = "attrs.pickle"
 VIS_FILE_NAME = "vis.zarr"
 BASELINE_FILE_NAME = "baselines.pickle"
+
+
+def _getcol(tab, column: str, rows: Optional[np.ndarray] = None) -> np.ndarray:
+    """
+    Read a column of an arcae table, as python-casacore ``getcol`` does.
+
+    arcae reads Bool columns as uint8, and String columns as object
+    arrays: they are cast to bool and to fixed width strings, as numpy does
+    for the lists python-casacore returns. ``rows`` selects rows by index.
+    arcae reads every row for an empty index, so an empty selection reads
+    no rows.
+    """
+    if rows is None:
+        data = tab.getcol(column)
+    elif len(rows) == 0:
+        data = tab.getcol(column, (np.zeros(1, dtype=np.int64),))[:0]
+    else:
+        data = tab.getcol(column, (np.asarray(rows, dtype=np.int64),))
+    data = np.asarray(data)
+    value_type = tab.getcoldesc(column).get("valueType")
+    if value_type == "boolean":
+        data = data.astype(bool)
+    elif value_type == "string" and data.size:
+        data = data.astype(str)
+    return data
+
+
+def _select_rows(tab, field_id: int, data_desc_id: int) -> np.ndarray:
+    """
+    Indices of the rows of an MSv2 main table with a FIELD_ID and
+    DATA_DESC_ID, in table order, as an unsorted TaQL query selects them.
+    """
+    return np.flatnonzero(
+        (tab.getcol("FIELD_ID") == field_id)
+        & (tab.getcol("DATA_DESC_ID") == data_desc_id)
+    )
+
+
+def _field_rows(tab, field_id: int) -> np.ndarray:
+    """Indices of the rows of an MSv2 main table with a FIELD_ID."""
+    return np.flatnonzero(tab.getcol("FIELD_ID") == field_id)
 
 
 def create_template_vis_from_ms(
@@ -89,256 +130,244 @@ def create_template_vis_from_ms(
 
     vis_list = []
 
-    with table(msname, ack=ack, readonly=True) as tab:
+    del ack  # Kept for compatibility: arcae has no acknowledgement option
+    with table(msname, readonly=True) as tab:
         for field in field_ids:
-            with tab.query(f"FIELD_ID=={field}", style="") as ftab:
-                if ftab.nrows() <= 0:
-                    raise ValueError(f"Empty selection for FIELD_ID={field}")
+            if len(_field_rows(tab, field)) == 0:
+                raise ValueError(f"Empty selection for FIELD_ID={field}")
 
-                for dd in data_desc_ids:
-                    with table(
-                        f"{msname}/DATA_DESCRIPTION", ack=ack, readonly=True
-                    ) as ddtab:
-                        spwid = ddtab.getcol("SPECTRAL_WINDOW_ID")[dd]
-                        polid = ddtab.getcol("POLARIZATION_ID")[dd]
+            for dd in data_desc_ids:
+                with table(
+                    f"{msname}/DATA_DESCRIPTION", readonly=True
+                ) as ddtab:
+                    spwid = ddtab.getcol("SPECTRAL_WINDOW_ID")[dd]
+                    polid = ddtab.getcol("POLARIZATION_ID")[dd]
 
-                    meta = {"MSV2": {"FIELD_ID": field, "DATA_DESC_ID": dd}}
+                meta = {"MSV2": {"FIELD_ID": field, "DATA_DESC_ID": dd}}
 
-                    with ftab.query(f"DATA_DESC_ID=={dd}", style="") as ms:
-                        if ms.nrows() <= 0:
-                            raise ValueError(
-                                f"Empty selection for FIELD_ID= {field} "
-                                f"and DATA_DESC_ID={dd}"
-                            )
-
-                        time = ms.getcol("TIME")
-                        antenna1 = ms.getcol("ANTENNA1")
-                        antenna2 = ms.getcol("ANTENNA2")
-                        integration_time = ms.getcol("INTERVAL")
-
-                        vis_dtype = ms.getcol(datacolumn, nrow=1).dtype
-                        flags_dtype = ms.getcol("FLAG", nrow=1).dtype
-                        weight_dtype = ms.getcol("WEIGHT", nrow=1).dtype
-                        uvw_dtype = ms.getcol("UVW", nrow=1).dtype
-
-                    start_time = np.min(time) / 86400.0
-                    end_time = np.max(time) / 86400.0
-
-                    logger.debug(
-                        "create_visibility_from_ms: Observation from %s to %s",
-                        Time(start_time, format="mjd").iso,
-                        Time(end_time, format="mjd").iso,
+                rows = _select_rows(tab, field, dd)
+                if len(rows) == 0:
+                    raise ValueError(
+                        f"Empty selection for FIELD_ID= {field} "
+                        f"and DATA_DESC_ID={dd}"
                     )
 
-                    with table(
-                        f"{msname}/SPECTRAL_WINDOW", ack=ack, readonly=True
-                    ) as spwtab:
-                        cfrequency = np.array(
-                            spwtab.getcol("CHAN_FREQ")[spwid]
-                        )
-                        cchannel_bandwidth = np.array(
-                            spwtab.getcol("CHAN_WIDTH")[spwid]
-                        )
+                time = _getcol(tab, "TIME", rows)
+                antenna1 = _getcol(tab, "ANTENNA1", rows)
+                antenna2 = _getcol(tab, "ANTENNA2", rows)
+                integration_time = _getcol(tab, "INTERVAL", rows)
 
-                    nchan = cfrequency.shape[0]
+                vis_dtype = _getcol(tab, datacolumn, rows[:1]).dtype
+                flags_dtype = _getcol(tab, "FLAG", rows[:1]).dtype
+                weight_dtype = _getcol(tab, "WEIGHT", rows[:1]).dtype
+                uvw_dtype = _getcol(tab, "UVW", rows[:1]).dtype
 
-                    # Get polarisation info
-                    with table(
-                        f"{msname}/POLARIZATION", ack=ack, readonly=True
-                    ) as poltab:
-                        corr_type = poltab.getcol("CORR_TYPE")[polid]
+                start_time = np.min(time) / 86400.0
+                end_time = np.max(time) / 86400.0
 
-                    # These correspond to the CASA Stokes enumerations
-                    if np.array_equal(corr_type, [1, 2, 3, 4]):
-                        polarisation_frame = PolarisationFrame("stokesIQUV")
-                        npol = 4
-                    elif np.array_equal(corr_type, [1, 2]):
-                        polarisation_frame = PolarisationFrame("stokesIQ")
-                        npol = 2
-                    elif np.array_equal(corr_type, [1, 4]):
-                        polarisation_frame = PolarisationFrame("stokesIV")
-                        npol = 2
-                    elif np.array_equal(corr_type, [5, 6, 7, 8]):
-                        polarisation_frame = PolarisationFrame("circular")
-                        npol = 4
-                    elif np.array_equal(corr_type, [5, 8]):
-                        polarisation_frame = PolarisationFrame("circularnp")
-                        npol = 2
-                    elif np.array_equal(corr_type, [9, 10, 11, 12]):
-                        polarisation_frame = PolarisationFrame("linear")
-                        npol = 4
-                    elif np.array_equal(corr_type, [9, 12, 10, 11]):
-                        polarisation_frame = PolarisationFrame("linearFITS")
-                        npol = 4
-                    elif np.array_equal(corr_type, [9, 12]):
-                        polarisation_frame = PolarisationFrame("linearnp")
-                        npol = 2
-                    elif np.array_equal(corr_type, [9]) or np.array_equal(
-                        corr_type, [1]
-                    ):
-                        npol = 1
-                        polarisation_frame = PolarisationFrame("stokesI")
-                    else:
-                        raise KeyError(
-                            f"Polarisation not understood: {str(corr_type)}"
-                        )
+                logger.debug(
+                    "create_visibility_from_ms: Observation from %s to %s",
+                    Time(start_time, format="mjd").iso,
+                    Time(end_time, format="mjd").iso,
+                )
 
-                    # Get configuration
-                    with table(
-                        f"{msname}/ANTENNA", ack=ack, readonly=True
-                    ) as anttab:
-                        names = np.array(anttab.getcol("NAME"))
-
-                        # pylint: disable=cell-var-from-loop
-                        ant_map = []
-                        actual = 0
-                        # This assumes that the names are actually filled in!
-                        for name in names:
-                            if name != "":
-                                ant_map.append(actual)
-                                actual += 1
-                            else:
-                                ant_map.append(-1)
-
-                        if actual == 0:
-                            ant_map = list(range(len(names)))
-                            names = np.repeat("No name", len(names))
-
-                        mount = np.array(anttab.getcol("MOUNT"))[names != ""]
-                        # logger.info("mount is: %s" % (mount))
-                        diameter = np.array(anttab.getcol("DISH_DIAMETER"))[
-                            names != ""
-                        ]
-                        xyz = np.array(anttab.getcol("POSITION"))[names != ""]
-                        offset = np.array(anttab.getcol("OFFSET"))[names != ""]
-                        stations = np.array(anttab.getcol("STATION"))[
-                            names != ""
-                        ]
-                        names = np.array(anttab.getcol("NAME"))[names != ""]
-                        nants = len(names)
-
-                    antenna1 = list(map(lambda i: ant_map[i], antenna1))
-                    antenna2 = list(map(lambda i: ant_map[i], antenna2))
-
-                    baselines = pandas.MultiIndex.from_arrays(
-                        np.triu_indices(nants, k=0),
-                        names=("antenna1", "antenna2"),
-                    )
-                    nbaselines = len(baselines)
-
-                    location = EarthLocation(
-                        x=Quantity(xyz[0][0], "m"),
-                        y=Quantity(xyz[0][1], "m"),
-                        z=Quantity(xyz[0][2], "m"),
+                with table(
+                    f"{msname}/SPECTRAL_WINDOW", readonly=True
+                ) as spwtab:
+                    cfrequency = np.array(spwtab.getcol("CHAN_FREQ")[spwid])
+                    cchannel_bandwidth = np.array(
+                        spwtab.getcol("CHAN_WIDTH")[spwid]
                     )
 
-                    configuration = Configuration.constructor(
-                        name="",
-                        location=location,
-                        names=names,
-                        xyz=xyz,
-                        mount=mount,
-                        frame="ITRF",
-                        receptor_frame=ReceptorFrame("linear"),
-                        diameter=diameter,
-                        offset=offset,
-                        stations=stations,
-                    )
-                    # Get phasecentres
-                    with table(
-                        f"{msname}/FIELD", ack=ack, readonly=True
-                    ) as fieldtab:
-                        pc = fieldtab.getcol("PHASE_DIR")[field, 0, :]
-                        source = fieldtab.getcol("NAME")[field]
+                nchan = cfrequency.shape[0]
 
-                    phasecentre = SkyCoord(
-                        ra=pc[0] * u.rad,
-                        dec=pc[1] * u.rad,
-                        frame="icrs",
-                        equinox="J2000",
-                    )
+                # Get polarisation info
+                with table(f"{msname}/POLARIZATION", readonly=True) as poltab:
+                    corr_type = poltab.getcol("CORR_TYPE")[polid]
 
-                    time_index_row = np.zeros_like(time, dtype="int")
-                    time_last = time[0]
-                    time_index = 0
-                    for row, _ in enumerate(time):
-                        if time[row] > time_last + 0.5 * integration_time[row]:
-                            assert (
-                                time[row] > time_last
-                            ), "MS is not time-sorted - cannot convert"
-                            time_index += 1
-                            time_last = time[row]
-                        time_index_row[row] = time_index
-
-                    ntimes = time_index + 1
-
-                    assert ntimes == len(
-                        np.unique(time_index_row)
-                    ), "Error in finding data times"
-
-                    bv_vis = da.empty(
-                        [ntimes, nbaselines, nchan, npol], dtype=vis_dtype
-                    )
-                    bv_flags = da.empty(
-                        [ntimes, nbaselines, nchan, npol], dtype=flags_dtype
-                    )
-                    bv_weight = da.empty(
-                        [ntimes, nbaselines, nchan, npol], dtype=weight_dtype
-                    )
-                    bv_uvw = da.empty([ntimes, nbaselines, 3], dtype=uvw_dtype)
-                    # Pass explicitly, else constructor materialises a
-                    # numpy broadcast of time to [ntimes, nbaselines, nchan]
-                    bv_time_centroid = da.empty(
-                        [ntimes, nbaselines, nchan], dtype=np.float64
+                # These correspond to the CASA Stokes enumerations
+                if np.array_equal(corr_type, [1, 2, 3, 4]):
+                    polarisation_frame = PolarisationFrame("stokesIQUV")
+                    npol = 4
+                elif np.array_equal(corr_type, [1, 2]):
+                    polarisation_frame = PolarisationFrame("stokesIQ")
+                    npol = 2
+                elif np.array_equal(corr_type, [1, 4]):
+                    polarisation_frame = PolarisationFrame("stokesIV")
+                    npol = 2
+                elif np.array_equal(corr_type, [5, 6, 7, 8]):
+                    polarisation_frame = PolarisationFrame("circular")
+                    npol = 4
+                elif np.array_equal(corr_type, [5, 8]):
+                    polarisation_frame = PolarisationFrame("circularnp")
+                    npol = 2
+                elif np.array_equal(corr_type, [9, 10, 11, 12]):
+                    polarisation_frame = PolarisationFrame("linear")
+                    npol = 4
+                elif np.array_equal(corr_type, [9, 12, 10, 11]):
+                    polarisation_frame = PolarisationFrame("linearFITS")
+                    npol = 4
+                elif np.array_equal(corr_type, [9, 12]):
+                    polarisation_frame = PolarisationFrame("linearnp")
+                    npol = 2
+                elif np.array_equal(corr_type, [9]) or np.array_equal(
+                    corr_type, [1]
+                ):
+                    npol = 1
+                    polarisation_frame = PolarisationFrame("stokesI")
+                else:
+                    raise KeyError(
+                        f"Polarisation not understood: {str(corr_type)}"
                     )
 
-                    bv_times = np.zeros([ntimes])
-                    bv_integration_time = np.zeros([ntimes])
+                # Get configuration
+                with table(f"{msname}/ANTENNA", readonly=True) as anttab:
+                    names = _getcol(anttab, "NAME")
 
-                    for row, _ in enumerate(time):
-                        time_index = time_index_row[row]
-                        bv_times[time_index] = time[row]
-                        bv_integration_time[time_index] = integration_time[row]
+                    # pylint: disable=cell-var-from-loop
+                    ant_map = []
+                    actual = 0
+                    # This assumes that the names are actually filled in!
+                    for name in names:
+                        if name != "":
+                            ant_map.append(actual)
+                            actual += 1
+                        else:
+                            ant_map.append(-1)
 
-                    vis_template = Visibility.constructor(
-                        uvw=bv_uvw,
-                        baselines=baselines,
-                        time=bv_times,
-                        time_centroid=bv_time_centroid,
-                        frequency=cfrequency,
-                        channel_bandwidth=cchannel_bandwidth,
-                        vis=bv_vis,
-                        flags=bv_flags,
-                        weight=bv_weight,
-                        integration_time=bv_integration_time,
-                        configuration=configuration,
-                        phasecentre=phasecentre,
-                        polarisation_frame=polarisation_frame,
-                        source=source,
-                        meta=meta,
-                        low_precision="float64",
-                    )
+                    if actual == 0:
+                        ant_map = list(range(len(names)))
+                        names = np.repeat("No name", len(names))
 
-                    # time_centroid (datamodels >= 3.1.0) is never read
-                    # from the MS nor used in calibration; keeping it would
-                    # only add a large per-baseline/channel array to the
-                    # template and every dataset derived from it. The
-                    # export_visibilities stage adds it back for MS export
-                    vis_template = vis_template.drop_vars("time_centroid")
+                    mount = _getcol(anttab, "MOUNT")[names != ""]
+                    # logger.info("mount is: %s" % (mount))
+                    diameter = _getcol(anttab, "DISH_DIAMETER")[names != ""]
+                    xyz = _getcol(anttab, "POSITION")[names != ""]
+                    offset = _getcol(anttab, "OFFSET")[names != ""]
+                    stations = _getcol(anttab, "STATION")[names != ""]
+                    names = _getcol(anttab, "NAME")[names != ""]
+                    nants = len(names)
 
-                    # Need to reassign with correct dtype
-                    vis_template = vis_template.assign(
-                        {
-                            "weight": vis_template.weight.variable.astype(
-                                weight_dtype
-                            ),
-                            "flags": vis_template.flags.variable.astype(
-                                flags_dtype
-                            ),
-                        }
-                    )
+                antenna1 = list(map(lambda i: ant_map[i], antenna1))
+                antenna2 = list(map(lambda i: ant_map[i], antenna2))
 
-                    vis_list.append(vis_template)
+                baselines = pandas.MultiIndex.from_arrays(
+                    np.triu_indices(nants, k=0),
+                    names=("antenna1", "antenna2"),
+                )
+                nbaselines = len(baselines)
+
+                location = EarthLocation(
+                    x=Quantity(xyz[0][0], "m"),
+                    y=Quantity(xyz[0][1], "m"),
+                    z=Quantity(xyz[0][2], "m"),
+                )
+
+                configuration = Configuration.constructor(
+                    name="",
+                    location=location,
+                    names=names,
+                    xyz=xyz,
+                    mount=mount,
+                    frame="ITRF",
+                    receptor_frame=ReceptorFrame("linear"),
+                    diameter=diameter,
+                    offset=offset,
+                    stations=stations,
+                )
+                # Get phasecentres
+                with table(f"{msname}/FIELD", readonly=True) as fieldtab:
+                    pc = fieldtab.getcol("PHASE_DIR")[field, 0, :]
+                    source = fieldtab.getcol("NAME")[field]
+
+                phasecentre = SkyCoord(
+                    ra=pc[0] * u.rad,
+                    dec=pc[1] * u.rad,
+                    frame="icrs",
+                    equinox="J2000",
+                )
+
+                time_index_row = np.zeros_like(time, dtype="int")
+                time_last = time[0]
+                time_index = 0
+                for row, _ in enumerate(time):
+                    if time[row] > time_last + 0.5 * integration_time[row]:
+                        assert (
+                            time[row] > time_last
+                        ), "MS is not time-sorted - cannot convert"
+                        time_index += 1
+                        time_last = time[row]
+                    time_index_row[row] = time_index
+
+                ntimes = time_index + 1
+
+                assert ntimes == len(
+                    np.unique(time_index_row)
+                ), "Error in finding data times"
+
+                bv_vis = da.empty(
+                    [ntimes, nbaselines, nchan, npol], dtype=vis_dtype
+                )
+                bv_flags = da.empty(
+                    [ntimes, nbaselines, nchan, npol], dtype=flags_dtype
+                )
+                bv_weight = da.empty(
+                    [ntimes, nbaselines, nchan, npol], dtype=weight_dtype
+                )
+                bv_uvw = da.empty([ntimes, nbaselines, 3], dtype=uvw_dtype)
+                # Pass explicitly, else constructor materialises a
+                # numpy broadcast of time to [ntimes, nbaselines, nchan]
+                bv_time_centroid = da.empty(
+                    [ntimes, nbaselines, nchan], dtype=np.float64
+                )
+
+                bv_times = np.zeros([ntimes])
+                bv_integration_time = np.zeros([ntimes])
+
+                for row, _ in enumerate(time):
+                    time_index = time_index_row[row]
+                    bv_times[time_index] = time[row]
+                    bv_integration_time[time_index] = integration_time[row]
+
+                vis_template = Visibility.constructor(
+                    uvw=bv_uvw,
+                    baselines=baselines,
+                    time=bv_times,
+                    time_centroid=bv_time_centroid,
+                    frequency=cfrequency,
+                    channel_bandwidth=cchannel_bandwidth,
+                    vis=bv_vis,
+                    flags=bv_flags,
+                    weight=bv_weight,
+                    integration_time=bv_integration_time,
+                    configuration=configuration,
+                    phasecentre=phasecentre,
+                    polarisation_frame=polarisation_frame,
+                    source=source,
+                    meta=meta,
+                    low_precision="float64",
+                )
+
+                # time_centroid (datamodels >= 3.1.0) is never read
+                # from the MS nor used in calibration; keeping it would
+                # only add a large per-baseline/channel array to the
+                # template and every dataset derived from it. The
+                # export_visibilities stage adds it back for MS export
+                vis_template = vis_template.drop_vars("time_centroid")
+
+                # Need to reassign with correct dtype
+                vis_template = vis_template.assign(
+                    {
+                        "weight": vis_template.weight.variable.astype(
+                            weight_dtype
+                        ),
+                        "flags": vis_template.flags.variable.astype(
+                            flags_dtype
+                        ),
+                    }
+                )
+
+                vis_list.append(vis_template)
 
     return vis_list
 
@@ -401,26 +430,26 @@ def get_col_from_ms(
 
     start_row = start_time_idx * num_baselines
     n_rows = ntimes * num_baselines
+    end_row = start_row + n_rows
 
     col_data_per_field_dd = []
 
-    with table(msname, ack=ack, readonly=True) as tab:
+    del ack  # Kept for compatibility: arcae has no acknowledgement option
+    with table(msname, readonly=True) as tab:
         for field in field_ids:
-            with tab.query(f"FIELD_ID=={field}", style="") as ftab:
-                if ftab.nrows() <= 0:
-                    raise ValueError(f"Empty selection for FIELD_ID={field}")
+            if len(_field_rows(tab, field)) == 0:
+                raise ValueError(f"Empty selection for FIELD_ID={field}")
 
-                for dd in data_desc_ids:
-                    with ftab.query(f"DATA_DESC_ID=={dd}", style="") as ms:
-                        if ms.nrows() <= 0:
-                            raise ValueError(
-                                f"Empty selection for FIELD_ID= {field} "
-                                f"and DATA_DESC_ID={dd}"
-                            )
-                        col_data = ms.getcol(
-                            colname, startrow=start_row, nrow=n_rows
-                        )
-                        col_data_per_field_dd.append(col_data)
+            for dd in data_desc_ids:
+                rows = _select_rows(tab, field, dd)
+                if len(rows) == 0:
+                    raise ValueError(
+                        f"Empty selection for FIELD_ID= {field} "
+                        f"and DATA_DESC_ID={dd}"
+                    )
+                # Rows start_row to start_row + n_rows of the selection
+                col_data = _getcol(tab, colname, rows[start_row:end_row])
+                col_data_per_field_dd.append(col_data)
 
     return col_data_per_field_dd
 
@@ -627,62 +656,34 @@ def _load_data_vars(
         are absent in MS, auto-correlations in the Visibility dataset
         are set to zero.
     """
-    with table(ms_name, readonly=True, ack=False) as tab:
-        with tab.query(
-            f"FIELD_ID=={field_id} AND DATA_DESC_ID=={data_desc_id}", style=""
-        ) as ms:
-            num_rows_in_ms = ms.nrows()
-            if num_rows_in_ms <= 0:
-                raise ValueError(
-                    f"Empty selection for FIELD_ID={field_id} "
-                    f"and DATA_DESC_ID={data_desc_id}"
-                )
-
-            ms_contains_autocorrelations = False
-            if (
-                taql(
-                    "select ANTENNA1 from $1 where "
-                    "ANTENNA1 == ANTENNA2 limit 1",
-                    tables=[ms],
-                ).nrows()
-                > 0
-            ):
-                ms_contains_autocorrelations = True
-            logger.info(
-                "Does measurement set contain autocorrelations? %s",
-                ms_contains_autocorrelations,
+    with table(ms_name, readonly=True) as tab:
+        rows = _select_rows(tab, field_id, data_desc_id)
+        num_rows_in_ms = len(rows)
+        if num_rows_in_ms <= 0:
+            raise ValueError(
+                f"Empty selection for FIELD_ID={field_id} "
+                f"and DATA_DESC_ID={data_desc_id}"
             )
+        ms_ant1_col = _getcol(tab, "ANTENNA1", rows)
+        ms_ant2_col = _getcol(tab, "ANTENNA2", rows)
 
-            ms_is_baseline_order_reversed = False
-            if (
-                taql(
-                    "select ANTENNA1 from $1 where "
-                    "ANTENNA1 > ANTENNA2 limit 1",
-                    tables=[ms],
-                ).nrows()
-                > 0
-            ):
-                ms_is_baseline_order_reversed = True
-            logger.info(
-                "In the measurement set, is the baseline antenna "
-                "order reversed (i.e. is antenna1 > antenna2)? %s",
-                ms_is_baseline_order_reversed,
-            )
+    ms_contains_autocorrelations = bool(np.any(ms_ant1_col == ms_ant2_col))
+    logger.info(
+        "Does measurement set contain autocorrelations? %s",
+        ms_contains_autocorrelations,
+    )
 
-            if ms_is_baseline_order_reversed and (
-                taql(
-                    "select ANTENNA1 from $1 where "
-                    "ANTENNA1 < ANTENNA2 limit 1",
-                    tables=[ms],
-                ).nrows()
-                > 0
-            ):
-                raise RuntimeError(
-                    "Order of antennas in baseline pairs is not consistent."
-                )
+    ms_is_baseline_order_reversed = bool(np.any(ms_ant1_col > ms_ant2_col))
+    logger.info(
+        "In the measurement set, is the baseline antenna "
+        "order reversed (i.e. is antenna1 > antenna2)? %s",
+        ms_is_baseline_order_reversed,
+    )
 
-            ms_ant1_col = ms.getcol("ANTENNA1")
-            ms_ant2_col = ms.getcol("ANTENNA2")
+    if ms_is_baseline_order_reversed and np.any(ms_ant1_col < ms_ant2_col):
+        raise RuntimeError(
+            "Order of antennas in baseline pairs is not consistent."
+        )
 
     time_index_xdr = xr.DataArray(
         da.arange(vis.time.size), coords={"time": vis.time}
@@ -1131,7 +1132,7 @@ def read_antenna_response_data(ms_path: str) -> dict[str, np.ndarray]:
     with table(f"{ms_path}/PHASED_ARRAY", readonly=True) as tb:
         coordinate_axes = tb.getcol("COORDINATE_AXES")
         element_offset = tb.getcol("ELEMENT_OFFSET")
-        element_flag = tb.getcol("ELEMENT_FLAG")
+        element_flag = _getcol(tb, "ELEMENT_FLAG")
         # MSs exist with ELEMENT_OFFSET and ELEMENT_FLAG stored either as
         # (3, nelements) and (2, nelements), or transposed, per station
         # (see EveryBeam ReadAntennaFieldMSv3). Normalise to
@@ -1149,12 +1150,12 @@ def read_antenna_response_data(ms_path: str) -> dict[str, np.ndarray]:
                 f"{offset_shape} and ELEMENT_FLAG cell shape {flag_shape}"
             )
     with table(f"{ms_path}/ANTENNA", readonly=True) as anttab:
-        names = np.array(anttab.getcol("NAME"))
+        names = _getcol(anttab, "NAME")
 
         if not all(names[names != ""] == names):
             raise RuntimeError("Empty names for stations")
 
-        positions = np.array(anttab.getcol("POSITION"))
+        positions = _getcol(anttab, "POSITION")
 
     return dict(
         station_names=names,

@@ -5,8 +5,8 @@ lazily as a tree of MSv4 nodes.
 MSv2 inputs are read in place with xarray-ms, and their nodes aligned
 with the MSv4 that xradio converts an MSv2 to, so that the rest of the
 pipeline only deals with the xradio MSv4 schema. MSv2 subtables are read
-with casacore where xarray-ms does not give what is needed (selection by
-FIELD_ID and DATA_DESC_ID, the PHASED_ARRAY table).
+with arcae where xarray-ms does not give what is needed (selection by
+FIELD_ID and DATA_DESC_ID).
 """
 
 import logging
@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 import zarr
-from casacore.tables import table
+from arcae import table
 
 from .node import MSv4Node, _station_layout
 
@@ -46,6 +46,10 @@ PARTITION_SCHEMA = [
 
 # Variables of xarray-ms MSv4 nodes that xradio does not convert
 _EXTRA_VARIABLES = ("SIGMA_SPECTRUM",)
+
+# Coordinates of the xarray-ms phased_array_xds, copied from its
+# antenna_xds, that xradio does not convert
+_EXTRA_PHASED_ARRAY_COORDS = ("telescope_name", "mount", "station_name")
 
 # casacore Stokes types of the MSv2 POLARIZATION CORR_TYPE column
 _CORR_TYPE_NAMES = {
@@ -93,17 +97,22 @@ def open_tree(
     )
 
 
+def _getcell(tb, column: str, row: int):
+    """One cell of an arcae table, as python-casacore ``getcell``."""
+    return tb.getcol(column, (np.array([row]),))[0]
+
+
 def _ddi_spw_and_pol(ms_path: str, ddi_id: int) -> tuple[int, int]:
     """SPECTRAL_WINDOW_ID and POLARIZATION_ID of a DATA_DESC_ID."""
-    with table(f"{ms_path}/DATA_DESCRIPTION", ack=False) as tb:
-        if not 0 <= ddi_id < tb.nrows():
+    with table(f"{ms_path}/DATA_DESCRIPTION") as tb:
+        if not 0 <= ddi_id < tb.nrow():
             raise ValueError(
                 f"DATA_DESC_ID {ddi_id} not found in {ms_path}, which has "
-                f"{tb.nrows()} data descriptions"
+                f"{tb.nrow()} data descriptions"
             )
         return (
-            tb.getcell("SPECTRAL_WINDOW_ID", ddi_id),
-            tb.getcell("POLARIZATION_ID", ddi_id),
+            _getcell(tb, "SPECTRAL_WINDOW_ID", ddi_id),
+            _getcell(tb, "POLARIZATION_ID", ddi_id),
         )
 
 
@@ -128,22 +137,20 @@ def read_selection_shape(
     """
     spw_id, pol_id = _ddi_spw_and_pol(ms_path, ddi_id)
 
-    with table(f"{ms_path}/SPECTRAL_WINDOW", ack=False) as tb:
-        nchannels = int(tb.getcell("NUM_CHAN", spw_id))
+    with table(f"{ms_path}/SPECTRAL_WINDOW") as tb:
+        nchannels = int(_getcell(tb, "NUM_CHAN", spw_id))
 
-    with table(f"{ms_path}/POLARIZATION", ack=False) as tb:
-        npols = int(tb.getcell("NUM_CORR", pol_id))
+    with table(f"{ms_path}/POLARIZATION") as tb:
+        npols = int(_getcell(tb, "NUM_CORR", pol_id))
 
-    with table(ms_path, ack=False) as tb:
-        selected = tb.query(
-            f"FIELD_ID=={field_id} AND DATA_DESC_ID=={ddi_id}",
-            columns="TIME",
+    with table(ms_path) as tb:
+        rows = np.flatnonzero(
+            (tb.getcol("FIELD_ID") == field_id)
+            & (tb.getcol("DATA_DESC_ID") == ddi_id)
         )
-        try:
-            nrows = selected.nrows()
-            ntimes = len(np.unique(selected.getcol("TIME"))) if nrows else 0
-        finally:
-            selected.close()
+        nrows = len(rows)
+        # arcae reads every row for an empty index
+        ntimes = len(np.unique(tb.getcol("TIME", (rows,)))) if nrows else 0
 
     if nrows == 0:
         raise ValueError(
@@ -155,7 +162,7 @@ def read_selection_shape(
 
 
 def _field_names(ms_path: str) -> list[str]:
-    with table(f"{ms_path}/FIELD", ack=False) as tb:
+    with table(f"{ms_path}/FIELD") as tb:
         return list(tb.getcol("NAME"))
 
 
@@ -208,13 +215,13 @@ def _read_selection(
 
     spw_id, pol_id = _ddi_spw_and_pol(ms_path, ddi_id)
 
-    with table(f"{ms_path}/SPECTRAL_WINDOW", ack=False) as tb:
-        frequency = np.asarray(tb.getcell("CHAN_FREQ", spw_id))
+    with table(f"{ms_path}/SPECTRAL_WINDOW") as tb:
+        frequency = np.asarray(_getcell(tb, "CHAN_FREQ", spw_id))
 
-    with table(f"{ms_path}/POLARIZATION", ack=False) as tb:
+    with table(f"{ms_path}/POLARIZATION") as tb:
         polarization = [
             _CORR_TYPE_NAMES.get(int(corr), str(corr))
-            for corr in tb.getcell("CORR_TYPE", pol_id)
+            for corr in _getcell(tb, "CORR_TYPE", pol_id)
         ]
 
     return field_name, frequency, polarization
@@ -245,132 +252,9 @@ def partition_names(
     return names
 
 
-def read_phased_array_xds(
-    ms_path: str, antenna_xds: xr.Dataset
-) -> Optional[xr.Dataset]:
-    """
-    Read the MSv2 PHASED_ARRAY table as an MSv4 ``phased_array_xds``.
-
-    The dataset has the schema of the one xradio converts an MSv2 to. Only
-    the antennas of ``antenna_xds`` are kept, in its order.
-
-    MSv2s exist with ELEMENT_OFFSET and ELEMENT_FLAG cells stored either as
-    (3, nelements) and (2, nelements), or transposed (see EveryBeam
-    ReadAntennaFieldMSv3). Both are read, as in
-    :func:`~..visibility.read_antenna_response_data`.
-
-    Parameters
-    ----------
-    ms_path
-        Path to the MSv2.
-    antenna_xds
-        MSv4 ``antenna_xds`` of the node the phased array belongs to.
-
-    Returns
-    -------
-        The ``phased_array_xds``, or None if the MSv2 has no PHASED_ARRAY
-        table, or an empty one.
-
-    Raises
-    ------
-    ValueError
-        If the cell shapes of ELEMENT_OFFSET and ELEMENT_FLAG match neither
-        supported layout, or an antenna of ``antenna_xds`` is missing from
-        the PHASED_ARRAY table.
-    """
-    phased_array_path = f"{ms_path}/PHASED_ARRAY"
-    if not os.path.isdir(phased_array_path):
-        return None
-
-    with table(phased_array_path, ack=False) as tb:
-        if tb.nrows() == 0:
-            return None
-        antenna_ids = tb.getcol("ANTENNA_ID")
-        coordinate_axes = tb.getcol("COORDINATE_AXES")
-        element_offset = tb.getcol("ELEMENT_OFFSET")
-        element_flag = tb.getcol("ELEMENT_FLAG")
-
-    # Normalise to the xradio layout, (nrows, 3, nelements) and
-    # (nrows, 2, nelements). Both shapes are checked together, as either
-    # one alone is ambiguous with 2 or 3 elements per station.
-    offset_shape, flag_shape = element_offset.shape[1:], element_flag.shape[1:]
-    if not (offset_shape[0] == 3 and flag_shape[0] == 2):
-        if offset_shape[1] == 3 and flag_shape[1] == 2:
-            element_offset = element_offset.transpose(0, 2, 1)
-            element_flag = element_flag.transpose(0, 2, 1)
-        else:
-            raise ValueError(
-                "Unsupported PHASED_ARRAY layout: ELEMENT_OFFSET cell shape "
-                f"{offset_shape} and ELEMENT_FLAG cell shape {flag_shape}"
-            )
-
-    with table(f"{ms_path}/ANTENNA", ack=False) as tb:
-        all_antenna_names = np.asarray(tb.getcol("NAME"))
-    row_of_antenna = {
-        str(all_antenna_names[antenna_id]): row
-        for row, antenna_id in enumerate(antenna_ids)
-    }
-
-    antenna_names = [str(name) for name in antenna_xds.antenna_name.values]
-    missing = [name for name in antenna_names if name not in row_of_antenna]
-    if missing:
-        raise ValueError(
-            f"Antennas {missing} are missing from the PHASED_ARRAY table of "
-            f"{ms_path}"
-        )
-    rows = [row_of_antenna[name] for name in antenna_names]
-    nelements = element_offset.shape[2]
-
-    return xr.Dataset(
-        data_vars={
-            "PHASED_ARRAY_COORDINATE_AXES": (
-                (
-                    "antenna_name",
-                    "cartesian_pos_label_local",
-                    "cartesian_pos_label",
-                ),
-                coordinate_axes[rows],
-                {"type": "rotation_matrix", "units": "dimensionless"},
-            ),
-            "PHASED_ARRAY_ELEMENT_OFFSET": (
-                ("antenna_name", "cartesian_pos_label_local", "element_id"),
-                element_offset[rows],
-                {
-                    "type": "location",
-                    "units": "m",
-                    "coordinate_system": "topocentric",
-                    "origin": "ANTENNA_POSITION",
-                },
-            ),
-            "PHASED_ARRAY_ELEMENT_FLAG": (
-                ("antenna_name", "receptor_label", "element_id"),
-                element_flag[rows].astype(bool),
-            ),
-            # Cells of a fixed shape column, so every station has them all
-            "PHASED_ARRAY_ELEMENT_COUNT": (
-                ("antenna_name",),
-                np.full(len(rows), nelements, dtype=np.int64),
-            ),
-        },
-        coords={
-            "antenna_name": antenna_names,
-            "element_id": np.arange(nelements),
-            "receptor_label": antenna_xds.receptor_label.values,
-            "polarization_type": (
-                ("antenna_name", "receptor_label"),
-                antenna_xds.polarization_type.values,
-            ),
-            "cartesian_pos_label": ["x", "y", "z"],
-            "cartesian_pos_label_local": ["p", "q", "r"],
-        },
-        attrs={"type": "phased_array"},
-    )
-
-
 def align_node(
     node: xr.DataTree,
     field_id_: int,
-    phased_array: Optional[xr.Dataset],
 ) -> xr.DataTree:
     """
     Align an xarray-ms MSv4 node, selected with a single data group, with
@@ -382,7 +266,9 @@ def align_node(
       :func:`~.node.field_name_without_xradio_suffix` removes again.
       Without it, an MSv2 field name ending in ``_<digits>`` would be
       truncated.
-    - ``phased_array_xds`` is the one read by :func:`read_phased_array_xds`.
+    - ``phased_array_xds`` is the one xarray-ms (>= 0.5.16) reads from the
+      MSv2 PHASED_ARRAY table, without the antenna coordinates xradio does
+      not convert (telescope_name, mount, station_name).
     """
     aligned = node.copy(deep=False)
     ds = node.to_dataset(inherit=False)
@@ -414,10 +300,17 @@ def align_node(
                 )
             )
 
-    if "phased_array_xds" in aligned.children:
-        del aligned["phased_array_xds"]
-    if phased_array is not None:
-        aligned["phased_array_xds"] = xr.DataTree(phased_array)
+    if "phased_array_xds" in node.children:
+        phased_array = node["phased_array_xds"].to_dataset(inherit=False)
+        aligned["phased_array_xds"] = xr.DataTree(
+            phased_array.drop_vars(
+                [
+                    name
+                    for name in _EXTRA_PHASED_ARRAY_COORDS
+                    if name in phased_array.coords
+                ]
+            )
+        )
 
     return aligned
 
@@ -618,12 +511,7 @@ class ProcessingSet:
 
     def _align_msv2_node(self, tree: xr.DataTree) -> xr.DataTree:
         field_name = str(tree.ds.field_name.values[0])
-        antenna_xds = tree["antenna_xds"].to_dataset(inherit=False)
-        return align_node(
-            tree,
-            field_id(self.path, field_name),
-            read_phased_array_xds(self.path, antenna_xds),
-        )
+        return align_node(tree, field_id(self.path, field_name))
 
     def _require_msv2(self, val: str):
         if self.input_type != "msv2":

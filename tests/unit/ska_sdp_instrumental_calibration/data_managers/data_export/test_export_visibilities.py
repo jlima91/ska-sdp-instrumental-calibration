@@ -3,7 +3,7 @@ import dask.array as da
 import numpy as np
 import pytest
 import xarray as xr
-from casacore.tables import table
+from arcae import table
 
 from ska_sdp_instrumental_calibration.data_managers.data_export.export_visibilities import (  # noqa: E501
     export_msv4_to_ps,
@@ -121,13 +121,14 @@ def test_should_write_msv2_rows_as_stored_in_msv4(make_ms_xdt, tmp_path):
     # The pipeline task manager computes the Visibility before writing
     _export_visibility_to_ms(ms_path, [msv4_to_visibility(ms_xdt).compute()])
 
-    with table(ms_path, ack=False) as ms:
+    with table(ms_path) as ms:
         antenna1 = ms.getcol("ANTENNA1")
         antenna2 = ms.getcol("ANTENNA2")
         time = ms.getcol("TIME")
         uvw = ms.getcol("UVW")
         data = ms.getcol("DATA")
-        flags = ms.getcol("FLAG")
+        # arcae reads Bool columns as uint8
+        flags = ms.getcol("FLAG").astype(bool)
     ntimes, nbaselines = ms_xdt.ds.time.size, ms_xdt.ds.baseline_id.size
     # The MSv2 writer sorts the rows of each time by (antenna1, antenna2),
     # keeping the antenna order of each baseline: (0, 1), (0, 2), (2, 1)

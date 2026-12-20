@@ -1,4 +1,3 @@
-import shutil
 import tarfile
 from pathlib import Path
 
@@ -6,7 +5,7 @@ import dask
 import numpy as np
 import pytest
 import xarray as xr
-from casacore.tables import table
+from arcae import table
 from xradio.measurement_set import convert_msv2_to_processing_set
 
 from ska_sdp_instrumental_calibration.data_managers.msv4 import (
@@ -14,9 +13,6 @@ from ska_sdp_instrumental_calibration.data_managers.msv4 import (
     MSv4Node,
     ProcessingSet,
     msv4_time_to_mjd_seconds,
-)
-from ska_sdp_instrumental_calibration.data_managers.msv4.processing_set import (  # noqa: E501
-    read_phased_array_xds,
 )
 from ska_sdp_instrumental_calibration.data_managers.msv4.reader import (
     concat_along_time,
@@ -294,7 +290,7 @@ def _msv2_baseline_index(msv2_vis, antenna1, antenna2):
 
 
 def test_should_convert_msv4_time_to_msv2_time(ms_path, ms_xdt):
-    with table(ms_path, ack=False) as tb:
+    with table(ms_path) as tb:
         msv2_times = np.unique(tb.getcol("TIME"))
 
     np.testing.assert_array_equal(
@@ -490,44 +486,3 @@ def test_should_raise_for_absent_msv2_selection(
 ):
     with pytest.raises(error, match=message):
         _read(ms_path, 30, **kwargs)
-
-
-def test_should_read_phased_array_as_xradio(ms_path, unchunked_ps_path):
-    expected = _read(unchunked_ps_path)
-
-    phased_array = read_phased_array_xds(
-        ms_path, expected["antenna_xds"].to_dataset(inherit=False)
-    )
-
-    xr.testing.assert_identical(
-        phased_array, expected["phased_array_xds"].to_dataset(inherit=False)
-    )
-
-
-def test_should_read_phased_array_of_antenna_subset_in_order(
-    ms_path, unchunked_ps_path
-):
-    antenna_xds = _read(unchunked_ps_path)["antenna_xds"].to_dataset(
-        inherit=False
-    )
-    subset = antenna_xds.isel(antenna_name=[5, 1])
-
-    phased_array = read_phased_array_xds(ms_path, subset)
-    full = read_phased_array_xds(ms_path, antenna_xds)
-
-    xr.testing.assert_identical(
-        phased_array, full.sel(antenna_name=subset.antenna_name.values)
-    )
-
-
-def test_should_not_read_phased_array_without_table(
-    ms_path, unchunked_ps_path, tmp_path
-):
-    antenna_xds = _read(unchunked_ps_path)["antenna_xds"].to_dataset(
-        inherit=False
-    )
-    copied_ms = (tmp_path / "copy.ms").as_posix()
-    shutil.copytree(ms_path, copied_ms)
-    shutil.rmtree(f"{copied_ms}/PHASED_ARRAY")
-
-    assert read_phased_array_xds(copied_ms, antenna_xds) is None
