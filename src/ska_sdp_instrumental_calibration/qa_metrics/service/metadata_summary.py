@@ -1,11 +1,10 @@
 """
 Metadata summary of a field: its observation parameters, computed from
-the timestamps of its measurement sets, and its timestamps, channels,
-stations and measurement sets, looked up by :mod:`..repository.metadata`,
-with a ``RunMetadataError`` where one a section needs is not recorded.
+the timestamps and integration time of its measurement sets, and its
+timestamps, integration time, channels, stations and measurement sets,
+looked up by :mod:`..repository.metadata`, with a ``RunMetadataError``
+where one a section needs is not recorded.
 """
-
-import numpy as np
 
 from ..domain.metadata import (
     FileInformation,
@@ -18,15 +17,16 @@ from ..repository.field_metadata import FieldMetadata
 
 
 def get_observation_parameters(
-    timestamps: list[list[float]], channels: int | None
+    timestamps: list[list[float]],
+    integration_time: float,
+    channels: int | None,
 ) -> ObservationParameters:
     """
-    Get the observation parameters of a field from the timestamps of its
-    measurement sets.
+    Get the observation parameters of a field from the timestamps and
+    integration time of its measurement sets.
 
-    The integration time is the median spacing of the timestamps of the
-    first measurement set. The observation spans the timestamps of all
-    measurement sets, which mark the centre of each integration.
+    The observation spans the timestamps of all measurement sets, which
+    mark the centre of each integration.
 
     Parameters
     ----------
@@ -34,6 +34,8 @@ def get_observation_parameters(
         Timestamps of each measurement set of the field, at least one, in
         MJD seconds, in any order. See
         :func:`..repository.metadata.get_timestamps`.
+    integration_time : float
+        Integration time, in seconds.
     channels : int or None
         Number of frequency channels, or None if not recorded.
 
@@ -43,10 +45,6 @@ def get_observation_parameters(
         Start time, observation length, integration time and channels of
         the field.
     """
-    # Measurement sets of a field share the integration time, so it is
-    # taken from the first one
-    integration_time = float(np.median(np.diff(timestamps[0])))
-
     # Timestamps mark the centre of each integration, so the observation
     # spans half an integration beyond the first and last ones
     start_time = (
@@ -160,6 +158,39 @@ def get_timestamps(field_metadata: FieldMetadata) -> list[list[float]]:
 
     raise RunMetadataError(
         f"No timestamps recorded for field {field_metadata.field_name}"
+    )
+
+
+def get_integration_time(field_metadata: FieldMetadata) -> float:
+    """
+    Get the integration time of a field from its run metadata.
+
+    Measurement sets of a field share the integration time, so it is taken
+    from the first one.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with the integration time of each of its
+        measurement sets as recorded by load_data.
+
+    Returns
+    -------
+    float
+        Integration time, in seconds.
+
+    Raises
+    ------
+    RunMetadataError
+        If no integration time is recorded for the field.
+    """
+
+    integration_times = repository.get_integration_times(field_metadata)
+    if integration_times is not None:
+        return integration_times[0]
+
+    raise RunMetadataError(
+        f"No integration time recorded for field {field_metadata.field_name}"
     )
 
 

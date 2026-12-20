@@ -282,6 +282,9 @@ class ManifestSchema:
 
         MS = "MS", LabelSpec(Level.PREFIX_SINGLE, str)
         TIMESTAMPS = "timestamps", LabelSpec(Level.PREFIX_SINGLE, list[float])
+        INTEGRATION_TIME = "integration_time", LabelSpec(
+            Level.PREFIX_SINGLE, float
+        )
         # Only one writer per field: data_exports groups by field
         FINAL_GAINTABLE = "final_gaintable", LabelSpec(Level.FIELD_SINGLE, str)
         # Can be overwritten, as its source of truth does not change

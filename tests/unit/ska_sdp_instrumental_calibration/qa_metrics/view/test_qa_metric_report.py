@@ -88,6 +88,20 @@ def test_should_show_plots_relative_to_their_page(text_files, delay_plots):
     assert f'data-href="{os.path.basename(REPORT_PAGE)}"' in page
 
 
+def test_should_encode_special_characters_in_plot_paths(text_files):
+    _report(
+        _cable_delays_section(
+            PlotsSection(
+                "Delay Plots",
+                [("plots/field#a/delay-amp-freq.png", MagicMock())],
+            )
+        )
+    ).write_report_to_dir(REPORT_FOLDER)
+
+    page = text_files[DELAY_PLOTS_PAGE]
+    assert 'src="plots/field%23a/delay-amp-freq.png"' in page
+
+
 def test_should_show_message_if_no_plots_could_be_drawn(text_files):
     _report(
         _cable_delays_section(PlotsSection("Delay Plots", []))

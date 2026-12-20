@@ -1,4 +1,4 @@
-/* Colours: SKAO palette (ska_ser_sphinx_theme ska.css). Layout sizes. */
+/* Colours: SKAO palette (ska_ser_sphinx_theme ska.css). */
 :root {
   --ska-navy: #070068; --ska-magenta: #e40769; --ska-grey: #c2c7ca;
   --page: #f5f6f9; --card: #ffffff; --line: #e4e6ec;
@@ -6,8 +6,6 @@
   --section-bar: #e8e9f1; --section-bar-hover: #dcdeea;
   --error: #c4122f; --error-background: #fdecee;
   --not-a-number: #d9536b;
-
-  --stations-width: 40%; --array-configuration-gap: 48px;
 }
 
 /* Page */
@@ -109,21 +107,12 @@ dd { margin: 0; font-weight: 600; min-width: 0; }
 }
 .truncate-start bdi { direction: ltr; unicode-bidi: isolate; }
 
-/* Array configuration: stations, then the UV coverage plot */
-.array-configuration-title { width: var(--stations-width); }
-.array-configuration {
-  display: grid; grid-template-columns: var(--stations-width) 1fr;
-  gap: var(--array-configuration-gap); align-items: start;
-}
 .stations {
-  display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
-  align-content: start; box-sizing: border-box;
-  max-height: 200px; overflow-y: auto;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px; align-content: start; box-sizing: border-box;
+  max-height: 260px; overflow-y: auto;
   margin: 0; padding: 16px; list-style: none;
   border: 1px solid var(--ska-navy); border-radius: 12px;
-}
-.array-configuration:has(.uv-coverage) .stations {
-  height: 0; min-height: 100%; max-height: none;
 }
 .station-pill {
   display: flex; gap: 8px; padding: 6px 12px; font-size: 14px;
@@ -131,7 +120,7 @@ dd { margin: 0; font-weight: 600; min-width: 0; }
 }
 .pill-id { font-weight: 700; }
 .pill-name { font-family: monospace; color: var(--label); }
-.uv-coverage { display: block; max-width: 100%; height: auto; }
+.uv-coverage { display: block; width: min(100%, 720px); height: auto; margin: 0 auto; }
 
 /* Tables: sortable headers and pagination footer */
 .table-card { border: 1px solid var(--line); border-radius: 4px; }

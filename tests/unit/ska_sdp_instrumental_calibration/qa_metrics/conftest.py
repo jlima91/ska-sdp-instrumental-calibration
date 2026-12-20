@@ -146,6 +146,7 @@ def _build_field_metadata(
     stations,
     ms={"ms_a": "/data/a.ms"},
     timestamps={"ms_a": [10.0, 20.0, 30.0]},
+    integration_time={"ms_a": 10.0},
     channels=64,
     phase_centre={"ra": 90.0, "dec": -30.0},
     final_gaintable="/qa/dir/field_a.h5parm",
@@ -212,6 +213,7 @@ def _build_field_metadata(
         "metadata_summary": {
             "MS": ms,
             "timestamps": timestamps,
+            "integration_time": integration_time,
             "stations": stations,
             "channels": channels,
             "phase_centre": phase_centre,

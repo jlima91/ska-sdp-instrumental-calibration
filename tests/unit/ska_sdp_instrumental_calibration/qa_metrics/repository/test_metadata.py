@@ -5,6 +5,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.domain.metadata import (
 )
 from ska_sdp_instrumental_calibration.qa_metrics.repository.metadata import (
     get_channels,
+    get_integration_times,
     get_ms_prefixes,
     get_station_configuration,
     get_timestamps,
@@ -42,6 +43,14 @@ def test_should_get_no_timestamps_if_not_recorded(build_field_metadata):
     field_metadata = build_field_metadata(timestamps=None)
 
     assert get_timestamps(field_metadata) is None
+
+
+def test_should_get_integration_time_of_each_ms(build_field_metadata):
+    field_metadata = build_field_metadata(
+        integration_time={"a": 10.0, "b": 20.0}
+    )
+
+    assert get_integration_times(field_metadata) == [10.0, 20.0]
 
 
 def test_should_get_ms_prefixes_of_a_field(build_field_metadata):

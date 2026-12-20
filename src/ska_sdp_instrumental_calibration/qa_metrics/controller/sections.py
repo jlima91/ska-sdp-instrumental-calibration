@@ -56,6 +56,7 @@ from ..service.metadata_plots import get_metadata_plots
 from ..service.metadata_summary import (
     get_channels,
     get_file_information,
+    get_integration_time,
     get_observation_parameters,
     get_station_configuration,
     get_timestamps,
@@ -162,14 +163,15 @@ def metadata_section(
     Build the metadata summary section of a field.
 
     The observation spans the timestamps of all measurement sets. The
-    files, timestamps, channels and stations are read from the run
-    metadata of the field.
+    files, timestamps, integration time, channels and stations are read
+    from the run metadata of the field.
 
     Parameters
     ----------
     field_metadata : FieldMetadata
         Run metadata of the field, with its measurement sets, their
-        timestamps, its stations, optionally its channels.
+        timestamps and integration time, its stations, optionally its
+        channels.
     report_folder : str
         Report folder of the measurement set; the metadata plots are
         saved in its plots directory.
@@ -185,13 +187,16 @@ def metadata_section(
     Raises
     ------
     RunMetadataError
-        If the measurement sets, timestamps or stations are not recorded.
+        If the measurement sets, timestamps, integration time or stations
+        are not recorded.
     """
 
     return MetadataSection(
         file_information=get_file_information(field_metadata),
         observation_parameters=get_observation_parameters(
-            get_timestamps(field_metadata), get_channels(field_metadata)
+            get_timestamps(field_metadata),
+            get_integration_time(field_metadata),
+            get_channels(field_metadata),
         ),
         station_configuration=get_station_configuration(field_metadata),
         uv_coverage_plots=[

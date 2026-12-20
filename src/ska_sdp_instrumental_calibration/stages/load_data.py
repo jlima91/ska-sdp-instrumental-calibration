@@ -5,6 +5,7 @@ import time
 from typing import Annotated, Literal, Optional, Union
 
 import dask
+import numpy as np
 from pydantic import Field
 from ska_sdp_piper.piper import CLIArgument, ConfigurableStage
 
@@ -184,7 +185,7 @@ def load_data_stage(
 def _write_run_metadata(run_metadata, upstream_output):
     """
     Record the metadata of a measurement set in the run metadata: its
-    path, stations, phase centre and timestamps.
+    path, stations, phase centre, timestamps and integration time.
 
     Parameters
     ----------
@@ -233,6 +234,12 @@ def _write_run_metadata(run_metadata, upstream_output):
         upstream_output.field_id,
         ManifestSchema.METADATA_SUMMARY.TIMESTAMPS,
         upstream_output.vis.time.data.tolist(),
+        prefix=upstream_output.ms_prefix,
+    )
+    run_metadata.add_for_field(
+        upstream_output.field_id,
+        ManifestSchema.METADATA_SUMMARY.INTEGRATION_TIME,
+        float(np.median(upstream_output.vis.integration_time.values)),
         prefix=upstream_output.ms_prefix,
     )
 

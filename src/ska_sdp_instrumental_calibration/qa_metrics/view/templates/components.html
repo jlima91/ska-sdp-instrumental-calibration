@@ -12,8 +12,12 @@
 {%- endmacro %}
 
 {% macro page_button(label, page, icon="") -%}
-<button type="button" data-href="{{ page }}"
+<button type="button" data-href="{{ page | urlencode }}"
         onclick="window.location.href = this.dataset.href">{{ icon }}{{ label }}</button>
+{%- endmacro %}
+
+{% macro plot_image(path, alt, css_class="") -%}
+<img{% if css_class %} class="{{ css_class }}"{% endif %} src="{{ path | urlencode }}" alt="{{ alt }}" loading="lazy">
 {%- endmacro %}
 
 {% macro plots_icon() -%}

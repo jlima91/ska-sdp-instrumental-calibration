@@ -30,6 +30,7 @@ def _mock_vis(timestamps=(1.0, 2.0)):
     # list[float] and dict[str, str], so a bare MagicMock is not enough
     vis = MagicMock(name="vis")
     vis.time.data = np.array(timestamps)
+    vis.integration_time.values = np.full(len(timestamps), 10.0)
     vis.configuration.names.data = np.array(STATION_NAMES)
     vis.configuration.stations.data = np.array(STATION_IDS)
     vis.configuration.xyz.data = np.array(STATION_XYZ)
@@ -155,6 +156,9 @@ def test_should_load_data_from_existing_cached_zarr_file(
     assert field_metadata.get_data_for(
         ManifestSchema.METADATA_SUMMARY.TIMESTAMPS
     ) == {"vis": [10.0, 20.0, 30.0]}
+    assert field_metadata.get_data_for(
+        ManifestSchema.METADATA_SUMMARY.INTEGRATION_TIME
+    ) == {"vis": 10.0}
     # MS station ID keyed by station name, in configuration order
     assert (
         field_metadata.get_data_for(

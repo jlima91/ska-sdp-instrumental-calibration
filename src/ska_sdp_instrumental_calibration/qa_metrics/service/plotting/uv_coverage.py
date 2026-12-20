@@ -35,7 +35,7 @@ def plot_uv_coverage(uv_coverage: UVCoverage, path_prefix: str) -> str:
     ax.plot(np.concatenate([u, -u]), np.concatenate([v, -v]), ".", ms=1)
     ax.set_xlabel("u (km)")
     ax.set_ylabel("v (km)")
-    ax.set_aspect("equal")
+    ax.set_aspect("equal", adjustable="datalim")
     ax.grid()
 
     path = f"{path_prefix}_uv_coverage.png"

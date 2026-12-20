@@ -1,4 +1,4 @@
-{% from "components.html" import error_message, page_button %}
+{% from "components.html" import error_message, page_button, plot_image %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -26,7 +26,7 @@
   <div class="plots">
     {% for plot in plots %}
     <figure class="plot">
-      <img src="{{ plot }}" alt="{{ plot }}" loading="lazy">
+      {{ plot_image(plot, alt=plot) }}
     </figure>
     {% endfor %}
   </div>

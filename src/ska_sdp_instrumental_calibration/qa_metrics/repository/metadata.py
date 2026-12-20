@@ -1,7 +1,7 @@
 """
 Metadata of a field recorded by load_data: its stations, their positions,
-its measurement sets, their timestamps, its number of channels and its
-phase centre, looked up in its run metadata.
+its measurement sets, their timestamps and integration times, its number
+of channels and its phase centre, looked up in its run metadata.
 """
 
 from ..domain.metadata import FileInformation, StationConfiguration
@@ -137,6 +137,31 @@ def get_timestamps(
     if not timestamps:
         return None
     return list(timestamps.values())
+
+
+def get_integration_times(field_metadata: FieldMetadata) -> list[float] | None:
+    """
+    Get the integration time of each measurement set of a field from its
+    run metadata.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with the integration time of each of its
+        measurement sets as recorded by load_data.
+
+    Returns
+    -------
+    list[float] or None
+        Integration time of each measurement set of the field, in seconds,
+        or None if not recorded.
+    """
+    integration_times = field_metadata.get_data_for(
+        ManifestSchema.METADATA_SUMMARY.INTEGRATION_TIME
+    )
+    if not integration_times:
+        return None
+    return list(integration_times.values())
 
 
 def get_channels(field_metadata: FieldMetadata) -> int | None:

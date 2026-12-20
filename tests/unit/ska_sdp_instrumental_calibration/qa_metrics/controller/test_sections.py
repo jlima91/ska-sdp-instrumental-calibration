@@ -178,11 +178,16 @@ def _assert_metadata_error_section(section, cause_match):
         # is optional, so it is recorded in every case
         ({"ms": None}, "QA metadata missing for field field_a"),
         ({"timestamps": None}, "No timestamps recorded for field field_a"),
+        (
+            {"integration_time": None},
+            "No integration time recorded for field field_a",
+        ),
         ({"stations": None}, "No stations recorded for field field_a"),
         (
             {
                 "ms": None,
                 "timestamps": None,
+                "integration_time": None,
                 "stations": None,
                 "channels": None,
             },
