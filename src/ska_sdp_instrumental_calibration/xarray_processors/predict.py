@@ -7,14 +7,7 @@ import xarray as xr
 from astropy.coordinates import SkyCoord
 
 from ..data_managers.beams import BeamsFactory
-from ..data_managers.processing_set import (
-    get_array_location,
-    get_baseline_antenna_indices,
-    get_correlated_data,
-    get_phase_centre,
-    get_uvw_for_prediction,
-    with_correlated_data,
-)
+from ..data_managers.msv4 import MSv4Node
 from ..data_managers.schema.polarization import LINEAR_POLS
 from ..data_managers.sky_model import GlobalSkyModel, LocalSkyModel
 from ._utils import as_dask_scalar, unwrap_dask_scalar, with_chunks
@@ -75,13 +68,13 @@ def _predict_vis_ufunc(
 
 
 def predict_vis(
-    ms_xdt: xr.DataTree,
+    ms_xdt: MSv4Node,
     gsm: GlobalSkyModel,
     soln_time: np.ndarray,
     soln_interval_slices: list[slice],
     beams_factory: Optional[BeamsFactory] = None,
     station_rm: Optional[xr.DataArray | da.Array] = None,
-) -> xr.DataTree:
+) -> MSv4Node:
     """
     Predict visibilities of an MSv4 node from a Global Sky Model.
 
@@ -99,7 +92,7 @@ def predict_vis(
     The MSv4 node supplies the prediction inputs:
 
     - UVW, negated to the sign convention of the prediction (see
-      :func:`~.processing_set.get_uvw_for_prediction`),
+      :attr:`~..data_managers.msv4.MSv4Node.uvw_for_prediction`),
     - baseline antenna indices, in ``antenna_xds`` order, with baselines in
       the antenna order of the data,
     - phase centre and array location.
@@ -145,7 +138,7 @@ def predict_vis(
         soln_time
     ), "lengths of soln_interval_slices and soln_time do not match"
 
-    correlated_data = get_correlated_data(ms_xdt)
+    correlated_data = ms_xdt.correlated_data
     polarization = np.asarray(correlated_data.polarization.values, dtype=str)
     # The sky model is predicted as linear XX XY YX YY, and only the number
     # of polarizations is passed to it. So check the labels and their order.
@@ -155,9 +148,9 @@ def predict_vis(
             f"got {polarization.tolist()}"
         )
 
-    antenna1, antenna2 = get_baseline_antenna_indices(ms_xdt)
-    uvw = get_uvw_for_prediction(ms_xdt)
-    array_location = get_array_location(ms_xdt)
+    antenna1, antenna2 = ms_xdt.baseline_antenna_indices
+    uvw = ms_xdt.uvw_for_prediction
+    array_location = ms_xdt.array_location
 
     common_input_args = []
     common_input_core_dims = []
@@ -166,7 +159,7 @@ def predict_vis(
         polarisation=polarization,
         antenna1=antenna1,
         antenna2=antenna2,
-        phasecentre=get_phase_centre(ms_xdt),
+        phasecentre=ms_xdt.phase_centre,
         output_dtype=correlated_data.dtype,
     )
 
@@ -198,7 +191,7 @@ def predict_vis(
 
         if isinstance(station_rm, da.Array):
             # In antenna_xds order, like gaintables
-            antenna_names = ms_xdt["antenna_xds"].ds.antenna_name.values
+            antenna_names = ms_xdt.antenna_names
             station_rm = xr.DataArray(
                 station_rm, coords={"antenna_name": antenna_names}
             )
@@ -243,4 +236,4 @@ def predict_vis(
 
     predicted: xr.DataArray = xr.concat(predicted_across_soln_time, dim="time")
 
-    return with_correlated_data(ms_xdt, predicted)
+    return ms_xdt.with_correlated_data(predicted)

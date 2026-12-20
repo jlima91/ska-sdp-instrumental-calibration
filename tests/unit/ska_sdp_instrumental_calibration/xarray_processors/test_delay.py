@@ -7,9 +7,7 @@ import xarray as xr
 from ska_sdp_instrumental_calibration.data_managers.gaintable import (
     create_gaintable_from_msv4,
 )
-from ska_sdp_instrumental_calibration.data_managers.processing_set import (
-    with_correlated_data,
-)
+from ska_sdp_instrumental_calibration.data_managers.msv4 import MSv4Node
 from ska_sdp_instrumental_calibration.data_managers.schema.calibration_set import (  # noqa: E501
     GainCalibrationSetXds,
 )
@@ -311,8 +309,7 @@ def _node_with_antenna_delays(make_ms_xdt):
     visibility = np.zeros(ds.VISIBILITY.shape, dtype=ds.VISIBILITY.dtype)
     visibility[..., 0] = baseline_vis[None]
     visibility[..., 3] = baseline_vis[None]
-    return with_correlated_data(
-        ms_xdt,
+    return ms_xdt.with_correlated_data(
         ds.VISIBILITY.copy(
             data=da.from_array(visibility, chunks=ds.VISIBILITY.chunks)
         ),
@@ -348,8 +345,9 @@ def test_create_delaytable_from_vis(make_ms_xdt, refant):
 def test_create_delaytable_from_vis_without_refant_baseline(make_ms_xdt):
     vis = _node_with_antenna_delays(make_ms_xdt)
     # Drop (a0, a2): antenna 0 has no baseline with refant 2
-    without_baseline = vis.copy(deep=False)
-    without_baseline.ds = vis.to_dataset().isel(baseline_id=[0, 1])
+    tree = vis.tree.copy(deep=False)
+    tree.ds = vis.to_dataset().isel(baseline_id=[0, 1])
+    without_baseline = MSv4Node(tree)
     gaintable = create_gaintable_from_msv4(without_baseline, "full", "B")
 
     delaytable = create_delaytable_from_vis(without_baseline, gaintable, 2, 1)

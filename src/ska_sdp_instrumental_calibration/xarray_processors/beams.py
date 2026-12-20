@@ -1,6 +1,7 @@
 import logging
 
 import numpy as np
+import numpy.typing as npt
 import xarray as xr
 
 from ..data_managers.beams import BeamsFactory
@@ -15,11 +16,13 @@ def _prediction_central_beams_ufunc(
     frequency: np.ndarray,
     beams_factory: np.ndarray | BeamsFactory,
     soln_time: float,
+    dtype: npt.DTypeLike = np.complex128,
 ):
     """
     frequency: np.ndarray, (frequency,)
     beams_factory: BeamsFactory, or 0-d object array wrapping it
     soln_time: float
+    dtype: dtype of the returned response
 
     Returns
     -------
@@ -34,12 +37,15 @@ def _prediction_central_beams_ufunc(
     response = beams.array_response(direction=beams.beam_direction)
 
     # Tranpose to apply_ufunc expected dimensions order
-    return jones_to_pol(response.transpose(1, 0, 2, 3))
+    return jones_to_pol(response.transpose(1, 0, 2, 3)).astype(
+        dtype, copy=False
+    )
 
 
 def prediction_central_beams(
     gaintable: GainCalibrationSetXds,
     beams_factory: BeamsFactory,
+    dtype: npt.DTypeLike = np.complex128,
 ) -> GainCalibrationSetXds:
     """
     Predict the central beam response for the provided gaintable configuration.
@@ -63,6 +69,9 @@ def prediction_central_beams(
     beams_factory : BeamsFactory
         The factory object responsible for generating or retrieving the
         antenna beam models (e.g., based on antenna type, time, and frequency).
+    dtype : numpy dtype, optional
+        Complex dtype of the predicted responses. Defaults to double
+        precision.
 
     Returns
     -------
@@ -89,9 +98,7 @@ def prediction_central_beams(
                 input_core_dims=[[], []],
                 output_core_dims=[("antenna_name", "polarization")],
                 dask="parallelized",
-                output_dtypes=[
-                    np.complex128,
-                ],
+                output_dtypes=[dtype],
                 join="outer",
                 dataset_join="outer",
                 dask_gufunc_kwargs={
@@ -102,6 +109,7 @@ def prediction_central_beams(
                 },
                 kwargs={
                     "soln_time": val,
+                    "dtype": dtype,
                 },
             ).transpose("antenna_name", "frequency", "polarization")
             for val in gaintable.time.data

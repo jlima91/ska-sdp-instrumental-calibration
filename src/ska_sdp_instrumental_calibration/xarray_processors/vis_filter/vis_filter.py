@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-import xarray as xr
+from ...data_managers.msv4 import MSv4Node
 
 
 class VisibilityFilter(ABC):
@@ -26,7 +26,7 @@ class VisibilityFilter(ABC):
 
     @classmethod
     @abstractmethod
-    def _filter(cls, filters: str, ms_xdt: xr.DataTree):
+    def _filter(cls, filters: str, ms_xdt: MSv4Node):
         """
         Apply specific filtering logic to the dataset.
 
@@ -38,7 +38,7 @@ class VisibilityFilter(ABC):
         filters : str
             The filter expression or configuration string specific to this
             filter implementation.
-        ms_xdt : xr.DataTree
+        ms_xdt : MSv4Node
             The MSv4 node to apply the filter on.
 
         Returns
@@ -49,7 +49,7 @@ class VisibilityFilter(ABC):
         raise NotImplementedError("Filter function not implemented")
 
     @classmethod
-    def filter(cls, filters: dict, ms_xdt: xr.DataTree):
+    def filter(cls, filters: dict, ms_xdt: MSv4Node):
         """
         Apply a set of registered filters to the visibility dataset.
 
@@ -63,22 +63,15 @@ class VisibilityFilter(ABC):
             (defined via `_FILTER_NAME_` in subclasses) and values are the
             filter expressions or configurations to be passed to the specific
             filter implementation.
-        ms_xdt : xr.DataTree
+        ms_xdt : MSv4Node
             The input MSv4 node containing the data to be filtered.
 
         Returns
         -------
-        xr.DataTree
-            The MSv4 node with a "flag" variable holding the flags of the
-            last applied filter.
-
-        Notes
-        -----
-        Known issue, kept from the pre-migration implementation: the
-        filters write a separate "flag" variable, and each filter starts
-        from the data group flags, not from the previous filter. Solvers
-        use the data group flags (``FLAG``), so the filters currently have
-        no effect on calibration.
+        MSv4Node
+            The MSv4 node with the flags of its data group (e.g. ``FLAG``)
+            updated. Filters are applied in turn, each one adding to the
+            flags of the previous ones, so flagged data stays flagged.
 
         Raises
         ------
@@ -93,12 +86,8 @@ class VisibilityFilter(ABC):
                 raise ValueError(f"Strategy for {key} filter not known")
 
             if filter_expr is not None:
-                ms_xdt = ms_xdt.assign(
-                    {
-                        "flag": cls._data_filters[key]._filter(
-                            filter_expr, ms_xdt
-                        )
-                    }
+                ms_xdt = ms_xdt.with_flag(
+                    cls._data_filters[key]._filter(filter_expr, ms_xdt)
                 )
 
         return ms_xdt

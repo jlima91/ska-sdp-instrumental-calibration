@@ -6,11 +6,7 @@ import numpy as np
 import xarray as xr
 from numpy.exceptions import ComplexWarning
 
-from ..data_managers.processing_set import (
-    get_baseline_antenna_indices,
-    get_correlated_data,
-    get_data_group,
-)
+from ..data_managers.msv4 import MSv4Node
 from ..data_managers.schema.calibration_set import GainCalibrationSetXds
 from ._utils import with_chunks
 
@@ -432,7 +428,7 @@ def calculate_gain_rot(
 
 
 def _refant_baselines(
-    ms_xdt: xr.DataTree, refant: int
+    ms_xdt: MSv4Node, refant: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     For each antenna, the baseline it forms with the reference antenna.
@@ -457,8 +453,8 @@ def _refant_baselines(
     ValueError
         If an antenna has more than one baseline with the reference antenna.
     """
-    antenna1, antenna2 = get_baseline_antenna_indices(ms_xdt)
-    nants = ms_xdt["antenna_xds"].ds.antenna_name.size
+    antenna1, antenna2 = ms_xdt.baseline_antenna_indices
+    nants = ms_xdt.antenna_names.size
 
     baseline_index = np.zeros(nants, dtype=np.int64)
     conjugate = np.zeros(nants, dtype=bool)
@@ -480,7 +476,7 @@ def _refant_baselines(
 
 
 def create_delaytable_from_vis(
-    ms_xdt: xr.DataTree,
+    ms_xdt: MSv4Node,
     gaintable: GainCalibrationSetXds,
     refant: int,
     oversample: int,
@@ -497,7 +493,7 @@ def create_delaytable_from_vis(
     Parameters
     ----------
     ms_xdt
-        MSv4 node holding a single data group. If backed by a dask array,
+        MSv4 node. If backed by a dask array,
         can be chunked in time and frequency axis.
     gaintable
         Gaintable containing solution intervals, created from ``ms_xdt``.
@@ -516,8 +512,8 @@ def create_delaytable_from_vis(
     def per_antenna(mask: np.ndarray) -> xr.DataArray:
         return xr.DataArray(mask, dims="antenna_name")
 
-    correlated_data = get_correlated_data(ms_xdt)
-    weight = ms_xdt.ds[get_data_group(ms_xdt)["weight"]]
+    correlated_data = ms_xdt.correlated_data
+    weight = ms_xdt.weight
 
     gaintable = gaintable.rename(time="solution_time")
 

@@ -19,15 +19,9 @@ from ska_sdp_datamodels.science_data_model import (
 )
 from ska_sdp_datamodels.visibility import Visibility
 
-from ..processing_set import (
+from ..msv4 import (
+    MSv4Node,
     field_name_without_xradio_suffix,
-    get_array_location,
-    get_baseline_antenna_indices,
-    get_correlated_data,
-    get_data_group,
-    get_field_name,
-    get_phase_centre,
-    get_uvw_for_prediction,
     msv4_time_to_mjd_seconds,
 )
 from .xarray_lazy_zarr import xdt_to_zarr
@@ -96,7 +90,7 @@ def _zarr_writable(ds: xr.Dataset) -> xr.Dataset:
 
 
 def export_msv4_to_ps(
-    ps_path: str, ms_xdt: xr.DataTree, node_name: str
+    ps_path: str, ms_xdt: MSv4Node, node_name: str
 ) -> tuple[da.Array, ...] | da.Array | None:
     """
     Write an MSv4 node to a new Processing Set, lazily.
@@ -129,7 +123,7 @@ def export_msv4_to_ps(
     ps_xdt = xr.DataTree.from_dict(
         {
             "/": xr.Dataset(attrs={"type": "processing_set"}),
-            node_name: ms_xdt,
+            node_name: ms_xdt.tree,
         }
     )
     for node in ps_xdt[node_name].subtree:
@@ -145,12 +139,12 @@ def export_msv4_to_ps(
     return writes
 
 
-def _field_name(ms_xdt: xr.DataTree) -> str:
+def _field_name(ms_xdt: MSv4Node) -> str:
     """
     MSv2 name of the single field of an MSv4 node, without the
     ``_<FIELD_ID>`` suffix added by xradio.
     """
-    return field_name_without_xradio_suffix(get_field_name(ms_xdt))
+    return field_name_without_xradio_suffix(ms_xdt.field_name)
 
 
 def _optional_antenna_values(
@@ -163,7 +157,7 @@ def _optional_antenna_values(
 
 
 def _msv4_configuration(
-    ms_xdt: xr.DataTree, receptor_frame: str
+    ms_xdt: MSv4Node, receptor_frame: str
 ) -> Configuration:
     """
     ska-sdp-datamodels Configuration of the antennas of an MSv4 node, in
@@ -179,7 +173,7 @@ def _msv4_configuration(
 
     return Configuration.constructor(
         name="",
-        location=get_array_location(ms_xdt),
+        location=ms_xdt.array_location,
         names=names,
         xyz=xyz,
         mount=_optional_antenna_values(
@@ -196,7 +190,7 @@ def _msv4_configuration(
     )
 
 
-def msv4_to_visibility(ms_xdt: xr.DataTree) -> Visibility:
+def msv4_to_visibility(ms_xdt: MSv4Node) -> Visibility:
     """
     Lazy ska-sdp-datamodels Visibility of an MSv4 node, for export to MSv2.
 
@@ -218,7 +212,7 @@ def msv4_to_visibility(ms_xdt: xr.DataTree) -> Visibility:
     Parameters
     ----------
     ms_xdt
-        MSv4 node holding a single field and data group.
+        MSv4 node holding a single field.
 
     Returns
     -------
@@ -230,8 +224,7 @@ def msv4_to_visibility(ms_xdt: xr.DataTree) -> Visibility:
         If the polarizations cannot be written to MSv2, or the integration
         time or channel width is missing.
     """
-    correlated_data = get_correlated_data(ms_xdt)
-    data_group = get_data_group(ms_xdt)
+    correlated_data = ms_xdt.correlated_data
     data_dims = ("time", "baseline_id", "frequency", "polarization")
 
     polarization = tuple(
@@ -255,15 +248,15 @@ def msv4_to_visibility(ms_xdt: xr.DataTree) -> Visibility:
             "MSv2 export"
         ) from err
 
-    antenna1, antenna2 = get_baseline_antenna_indices(ms_xdt)
-    flags = ms_xdt.ds[data_group["flag"]].transpose(*data_dims)
-    weight = ms_xdt.ds[data_group["weight"]].transpose(*data_dims)
+    antenna1, antenna2 = ms_xdt.baseline_antenna_indices
+    flags = ms_xdt.flag.transpose(*data_dims)
+    weight = ms_xdt.weight.transpose(*data_dims)
     vis_data = correlated_data.transpose(*data_dims).data
 
     visibility = Visibility.constructor(
-        uvw=get_uvw_for_prediction(ms_xdt)
-        .transpose("time", "baseline_id", "uvw_label")
-        .data,
+        uvw=ms_xdt.uvw_for_prediction.transpose(
+            "time", "baseline_id", "uvw_label"
+        ).data,
         baselines=pd.MultiIndex.from_arrays(
             [antenna1, antenna2], names=("antenna1", "antenna2")
         ),
@@ -278,7 +271,7 @@ def msv4_to_visibility(ms_xdt: xr.DataTree) -> Visibility:
         weight=weight.data,
         integration_time=np.full(time.size, integration_time),
         configuration=_msv4_configuration(ms_xdt, receptor_frame),
-        phasecentre=get_phase_centre(ms_xdt),
+        phasecentre=ms_xdt.phase_centre,
         polarisation_frame=PolarisationFrame(polarisation_frame),
         source=_field_name(ms_xdt),
         low_precision="float64",

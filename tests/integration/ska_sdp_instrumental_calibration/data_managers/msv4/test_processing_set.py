@@ -9,26 +9,19 @@ import xarray as xr
 from casacore.tables import table
 from xradio.measurement_set import convert_msv2_to_processing_set
 
-from ska_sdp_instrumental_calibration.data_managers.processing_set import (
-    _concat_along_time,
-    _resolve_single,
-    _select_field_times,
-    chunk_ms_xdt,
-    detect_input_type,
-    get_array_location,
-    get_baseline_antenna_indices,
-    get_field_name,
-    get_phase_centre,
-    get_uvw_for_prediction,
-    input_prefix,
-    is_msv2,
-    is_processing_set,
+from ska_sdp_instrumental_calibration.data_managers.msv4 import (
+    MSReader,
+    MSv4Node,
+    ProcessingSet,
     msv4_time_to_mjd_seconds,
-    open_msv2_selection,
-    open_msv4_selection,
-    read_antenna_response_data_from_msv4,
-    read_msv2_selection_shape,
+)
+from ska_sdp_instrumental_calibration.data_managers.msv4.processing_set import (  # noqa: E501
     read_phased_array_xds,
+)
+from ska_sdp_instrumental_calibration.data_managers.msv4.reader import (
+    concat_along_time,
+    resolve_single,
+    select_field_times,
 )
 from ska_sdp_instrumental_calibration.data_managers.telescope import Telescope
 from ska_sdp_instrumental_calibration.data_managers.visibility import (
@@ -37,7 +30,7 @@ from ska_sdp_instrumental_calibration.data_managers.visibility import (
     write_ms_to_zarr,
 )
 
-TEST_ROOT = Path(__file__).resolve().parent / "../../../"
+TEST_ROOT = Path(__file__).resolve().parent / "../../../../"
 MS_TAR = TEST_ROOT / "e2e/resources/test.ms.tgz"
 
 # Shape of the test MS: (time, baseline, frequency, polarization)
@@ -56,8 +49,7 @@ def ms_path(tmp_path_factory):
 @pytest.fixture(scope="module")
 def ps_path(ms_path, tmp_path_factory):
     path = (tmp_path_factory.mktemp("ps") / "test.ps.zarr").as_posix()
-    # Stored with time chunks, unlike Processing Sets converted by
-    # load_data, so that chunk_ms_xdt has to rechunk
+    # Stored with time chunks, unlike the chunks the pipeline reads with
     convert_msv2_to_processing_set(
         in_file=ms_path,
         out_file=path,
@@ -68,63 +60,96 @@ def ps_path(ms_path, tmp_path_factory):
     return path
 
 
-@pytest.mark.parametrize(
-    "path, expected",
-    [
-        ("/data/obs1.ms", "obs1"),
-        ("/data/obs1.ms/", "obs1"),
-        ("/data/obs1.ps.zarr", "obs1"),
-        ("/data/obs1.zarr", "obs1"),
-        ("/data/obs1.ps", "obs1"),
-        ("/data/obs1", "obs1"),
-        ("/data/.ms", ".ms"),
-    ],
-)
-def test_input_prefix_should_strip_known_suffixes(path, expected):
-    assert input_prefix(path) == expected
+def _read(path, nchannels_per_chunk=MS_SHAPE[2], **selection) -> MSv4Node:
+    """The node MSReader reads from a single input."""
+    (node,) = MSReader([path], **selection).read(nchannels_per_chunk)
+    return node
 
 
 def test_should_detect_msv2_and_processing_sets(ms_path, ps_path):
-    assert is_msv2(ms_path)
-    assert not is_processing_set(ms_path)
-    assert is_processing_set(ps_path)
-    assert not is_msv2(ps_path)
-
-    assert detect_input_type([ms_path]) == "msv2"
-    assert detect_input_type([ps_path]) == "ps"
+    assert ProcessingSet(ms_path).input_type == "msv2"
+    assert ProcessingSet(ps_path).input_type == "ps"
 
 
 def test_should_raise_for_mixed_inputs(ms_path, ps_path):
     with pytest.raises(ValueError, match="mix MSv2"):
-        detect_input_type([ms_path, ps_path])
+        MSReader([ms_path, ps_path])
 
 
 def test_should_raise_for_unknown_or_missing_inputs(tmp_path):
     with pytest.raises(ValueError, match="neither an MSv2"):
-        detect_input_type([tmp_path.as_posix()])
+        MSReader([tmp_path.as_posix()])
 
     with pytest.raises(ValueError, match="No input"):
-        detect_input_type([])
+        MSReader([])
+
+
+def test_should_list_nodes_and_summary(ms_path, ps_path):
+    assert ProcessingSet(ps_path).node_names() == ["test_0"]
+    assert ProcessingSet(ms_path).node_names() == ["test_partition_000"]
+    assert (
+        ProcessingSet(ps_path).node_names(["OBSERVE_TARGET#ON_SOURCE"]) == []
+    )
+
+    summary = ProcessingSet(ps_path).summary()
+    assert list(summary["name"]) == ["test_0"]
+    assert summary["shape"][0] == MS_SHAPE
+    # MSv2 field names are those of the MSv2, without the xradio suffix
+    assert list(ProcessingSet(ms_path).summary()["field_name"][0]) == [
+        "CAL_FIELD"
+    ]
+
+
+def test_should_open_one_node_with_requested_chunks(ps_path):
+    node = ProcessingSet(ps_path).node("test_0", chunks={"frequency": 30})
+
+    assert node.name == "test_0"
+    # Read with these chunks, although stored with time chunks of 5
+    assert node.ds.chunksizes == {
+        "time": (20,),
+        "baseline_id": (153,),
+        "frequency": (30, 30, 30, 10),
+        "polarization": (4,),
+        "uvw_label": (3,),
+    }
+    assert node.field_name == "CAL_FIELD_0"
+
+
+def test_should_raise_opening_absent_node(ps_path):
+    with pytest.raises(KeyError, match="No MSv4 node 'other'"):
+        ProcessingSet(ps_path).node("other")
+
+
+@pytest.mark.parametrize("path", ["ms_path", "ps_path"])
+def test_should_read_station_layout_of_any_input(request, ms_path, path):
+    expected = dict(read_antenna_response_data(ms_path))
+    del expected["delay_directions"]
+
+    layout = ProcessingSet(request.getfixturevalue(path)).station_layout()
+
+    assert layout.keys() == expected.keys()
+    for key, value in layout.items():
+        np.testing.assert_array_equal(value, expected[key], err_msg=key)
 
 
 def test_should_read_msv2_selection_shape(ms_path):
-    assert read_msv2_selection_shape(ms_path, 0, 0) == MS_SHAPE
+    assert ProcessingSet(ms_path).msv2_selection_shape(0, 0) == MS_SHAPE
 
 
 def test_should_raise_reading_shape_for_absent_selection(ms_path):
     with pytest.raises(ValueError, match="DATA_DESC_ID 5 not found"):
-        read_msv2_selection_shape(ms_path, 0, 5)
+        ProcessingSet(ms_path).msv2_selection_shape(0, 5)
 
     with pytest.raises(ValueError, match="No rows with FIELD_ID 3"):
-        read_msv2_selection_shape(ms_path, 3, 0)
+        ProcessingSet(ms_path).msv2_selection_shape(3, 0)
 
 
 def test_should_open_the_only_field_and_spw(ps_path):
-    ms_xdt = open_msv4_selection(ps_path)
+    ms_xdt = _read(ps_path)
 
-    assert get_field_name(ms_xdt) == "CAL_FIELD_0"
+    assert ms_xdt.field_name == "CAL_FIELD_0"
     assert ms_xdt.ds.frequency.attrs["spectral_window_name"] == "spw_0"
-    assert ms_xdt.ds.VISIBILITY.shape == MS_SHAPE
+    assert ms_xdt.correlated_data.shape == MS_SHAPE
     assert list(ms_xdt.attrs["data_groups"]) == ["base"]
     # Variables of other data groups are dropped
     assert "VISIBILITY_MODEL" not in ms_xdt.ds
@@ -133,7 +158,7 @@ def test_should_open_the_only_field_and_spw(ps_path):
 
 
 def test_should_select_data_group_field_and_spw_by_name(ps_path):
-    ms_xdt = open_msv4_selection(
+    ms_xdt = _read(
         ps_path,
         field_name="CAL_FIELD_0",
         spw_name="spw_0",
@@ -157,19 +182,19 @@ def test_should_select_data_group_field_and_spw_by_name(ps_path):
 )
 def test_should_raise_for_absent_selection(ps_path, kwargs, message):
     with pytest.raises(ValueError, match=message):
-        open_msv4_selection(ps_path, **kwargs)
+        _read(ps_path, **kwargs)
 
 
 def test_resolve_single_should_require_a_name_when_ambiguous():
-    assert _resolve_single("field", None, {"A"}, "ps") == "A"
-    assert _resolve_single("field", "B", {"A", "B"}, "ps") == "B"
+    assert resolve_single("field", None, {"A"}, "ps") == "A"
+    assert resolve_single("field", "B", {"A", "B"}, "ps") == "B"
 
     with pytest.raises(ValueError, match=r"2 fields \['A', 'B'\]"):
-        _resolve_single("field", None, {"A", "B"}, "ps")
+        resolve_single("field", None, {"A", "B"}, "ps")
 
 
 def test_should_keep_only_time_steps_of_the_selected_field(ps_path):
-    ms_xdt = open_msv4_selection(ps_path)
+    ms_xdt = _read(ps_path).tree
     field_names = np.where(
         np.arange(MS_SHAPE[0]) % 2 == 0, "CAL_FIELD_0", "OTHER_1"
     )
@@ -178,17 +203,17 @@ def test_should_keep_only_time_steps_of_the_selected_field(ps_path):
         field_name=("time", field_names)
     )
 
-    selected = _select_field_times(two_fields, "CAL_FIELD_0")
+    selected = select_field_times(two_fields, "CAL_FIELD_0")
 
     np.testing.assert_array_equal(
         selected.ds.time.values, ms_xdt.ds.time.values[::2]
     )
     assert set(selected.ds.field_name.values) == {"CAL_FIELD_0"}
-    assert _select_field_times(ms_xdt, "CAL_FIELD_0") is ms_xdt
+    assert select_field_times(ms_xdt, "CAL_FIELD_0") is ms_xdt
 
 
 def test_should_concat_nodes_along_time(ps_path):
-    ms_xdt = open_msv4_selection(ps_path)
+    ms_xdt = _read(ps_path).tree
     ds = ms_xdt.to_dataset()
     halves = []
     # Pass the later half first, to check the result is sorted by time
@@ -197,7 +222,7 @@ def test_should_concat_nodes_along_time(ps_path):
         node.ds = ds.isel(time=time_slice)
         halves.append(node)
 
-    combined = _concat_along_time(halves)
+    combined = concat_along_time(halves)
 
     np.testing.assert_array_equal(combined.ds.time.values, ds.time.values)
     np.testing.assert_array_equal(
@@ -209,30 +234,26 @@ def test_should_concat_nodes_along_time(ps_path):
 def test_should_raise_concatenating_nodes_with_different_frequencies(
     ps_path,
 ):
-    ms_xdt = open_msv4_selection(ps_path)
+    ms_xdt = _read(ps_path).tree
     shifted = ms_xdt.copy(deep=False)
     shifted.ds = ms_xdt.to_dataset().assign_coords(
         frequency=ms_xdt.ds.frequency.values + 1.0
     )
 
     with pytest.raises(ValueError, match="their frequency differ"):
-        _concat_along_time([ms_xdt, shifted])
+        concat_along_time([ms_xdt, shifted])
 
 
-def test_should_chunk_along_frequency_only(ps_path):
-    ms_xdt = open_msv4_selection(ps_path)
+def test_should_read_processing_set_with_pipeline_chunks(ps_path):
+    ms_xdt = _read(ps_path, 30)
 
-    chunked = chunk_ms_xdt(ms_xdt, 30)
-
-    assert chunked.ds.chunksizes == {
+    assert ms_xdt.ds.chunksizes == {
         "time": (20,),
         "baseline_id": (153,),
         "frequency": (30, 30, 30, 10),
         "polarization": (4,),
         "uvw_label": (3,),
     }
-    # The original node is left untouched
-    assert ms_xdt.ds.VISIBILITY.chunks != chunked.ds.VISIBILITY.chunks
 
 
 # The MSv4 helpers below replace attributes of the MSv2 Visibility. They are
@@ -259,9 +280,7 @@ def ms_xdt(request, ms_path, ps_path):
     MSv4 node of the test MS, from the Processing Set converted by xradio
     or read in place from the MSv2 with xarray-ms.
     """
-    if request.param == "ps":
-        return open_msv4_selection(ps_path)
-    return open_msv2_selection(ms_path, 0, 0, MS_SHAPE[2])
+    return _read(ps_path if request.param == "ps" else ms_path)
 
 
 def _msv2_baseline_index(msv2_vis, antenna1, antenna2):
@@ -286,8 +305,8 @@ def test_should_convert_msv4_time_to_msv2_time(ms_path, ms_xdt):
 def test_should_read_phase_centre_and_location_as_msv2_reader(
     ms_xdt, msv2_vis
 ):
-    phase_centre = get_phase_centre(ms_xdt)
-    location = get_array_location(ms_xdt)
+    phase_centre = ms_xdt.phase_centre
+    location = ms_xdt.array_location
 
     assert phase_centre.frame.name == msv2_vis.phasecentre.frame.name
     assert phase_centre.ra.rad == msv2_vis.phasecentre.ra.rad
@@ -301,14 +320,14 @@ def test_should_read_phase_centre_and_location_as_msv2_reader(
 def test_should_read_baseline_antennas_and_uvw_as_msv2_reader(
     ms_xdt, msv2_vis
 ):
-    antenna1, antenna2 = get_baseline_antenna_indices(ms_xdt)
+    antenna1, antenna2 = ms_xdt.baseline_antenna_indices
     np.testing.assert_array_equal(
-        ms_xdt["antenna_xds"].ds.antenna_name.values,
+        ms_xdt.antenna_names,
         msv2_vis.configuration.names.values,
     )
     baseline_index = _msv2_baseline_index(msv2_vis, antenna1, antenna2)
 
-    uvw = get_uvw_for_prediction(ms_xdt)
+    uvw = ms_xdt.uvw_for_prediction
 
     assert uvw.dims == ("time", "baseline_id", "uvw_label")
     # MSv4 keeps the MSv2 UVW sign, the Visibility reader negates it
@@ -321,7 +340,7 @@ def test_should_read_baseline_antennas_and_uvw_as_msv2_reader(
 def test_should_read_antenna_response_data_as_msv2_reader(ms_path, ms_xdt):
     expected = read_antenna_response_data(ms_path)
 
-    actual = read_antenna_response_data_from_msv4(ms_xdt)
+    actual = ms_xdt.antenna_response_data
 
     assert actual.keys() == expected.keys()
     for key, value in actual.items():
@@ -330,11 +349,11 @@ def test_should_read_antenna_response_data_as_msv2_reader(ms_path, ms_xdt):
 
 
 def test_should_raise_without_phased_array(ms_xdt):
-    without_phased_array = ms_xdt.copy(deep=False)
-    del without_phased_array["phased_array_xds"]
+    tree = ms_xdt.tree.copy(deep=False)
+    del tree["phased_array_xds"]
 
     with pytest.raises(ValueError, match="no phased_array_xds"):
-        read_antenna_response_data_from_msv4(without_phased_array)
+        _ = MSv4Node(tree).antenna_response_data
 
 
 def test_should_compute_same_beams_from_msv4_and_msv2(ms_path, ms_xdt):
@@ -390,14 +409,16 @@ def unchunked_ps_path(ms_path, tmp_path_factory):
 def test_should_read_msv2_as_the_processing_set_converted_by_xradio(
     ms_path, unchunked_ps_path, data_group
 ):
-    expected = open_msv4_selection(unchunked_ps_path, data_group=data_group)
+    expected = _read(unchunked_ps_path, data_group=data_group).tree
 
-    actual = open_msv2_selection(
-        ms_path, 0, 0, MS_SHAPE[2], data_group=data_group
-    )
+    actual = _read(ms_path, data_group=data_group).tree
 
     assert actual.attrs["data_groups"].keys() == {data_group}
-    assert get_field_name(actual) == get_field_name(expected) == "CAL_FIELD_0"
+    assert (
+        MSv4Node(actual).field_name
+        == MSv4Node(expected).field_name
+        == "CAL_FIELD_0"
+    )
     actual_ds = actual.to_dataset(inherit=False)
     expected_ds = expected.to_dataset(inherit=False)
     assert sorted(actual_ds.data_vars) == sorted(expected_ds.data_vars)
@@ -431,7 +452,7 @@ def test_should_read_msv2_as_the_processing_set_converted_by_xradio(
 
 
 def test_should_read_msv2_lazily_with_pipeline_chunks(ms_path):
-    ms_xdt = open_msv2_selection(ms_path, 0, 0, 30)
+    ms_xdt = _read(ms_path, 30)
 
     assert ms_xdt.ds.VISIBILITY.chunks == (
         (MS_SHAPE[0],),
@@ -442,11 +463,9 @@ def test_should_read_msv2_lazily_with_pipeline_chunks(ms_path):
 
 
 def test_should_select_msv2_scan_intents(ms_path):
-    ms_xdt = open_msv2_selection(
-        ms_path, 0, 0, 30, scan_intents=["CALIBRATE_BANDPASS#ON_SOURCE"]
-    )
+    ms_xdt = _read(ms_path, 30, scan_intents=["CALIBRATE_BANDPASS#ON_SOURCE"])
 
-    assert get_field_name(ms_xdt) == "CAL_FIELD_0"
+    assert ms_xdt.field_name == "CAL_FIELD_0"
 
 
 @pytest.mark.parametrize(
@@ -469,15 +488,12 @@ def test_should_select_msv2_scan_intents(ms_path):
 def test_should_raise_for_absent_msv2_selection(
     ms_path, kwargs, error, message
 ):
-    selection = {"field_id": 0, "ddi_id": 0, "nchannels_per_chunk": 30}
-    selection.update(kwargs)
-
     with pytest.raises(error, match=message):
-        open_msv2_selection(ms_path, **selection)
+        _read(ms_path, 30, **kwargs)
 
 
 def test_should_read_phased_array_as_xradio(ms_path, unchunked_ps_path):
-    expected = open_msv4_selection(unchunked_ps_path)
+    expected = _read(unchunked_ps_path)
 
     phased_array = read_phased_array_xds(
         ms_path, expected["antenna_xds"].to_dataset(inherit=False)
@@ -491,9 +507,9 @@ def test_should_read_phased_array_as_xradio(ms_path, unchunked_ps_path):
 def test_should_read_phased_array_of_antenna_subset_in_order(
     ms_path, unchunked_ps_path
 ):
-    antenna_xds = open_msv4_selection(unchunked_ps_path)[
-        "antenna_xds"
-    ].to_dataset(inherit=False)
+    antenna_xds = _read(unchunked_ps_path)["antenna_xds"].to_dataset(
+        inherit=False
+    )
     subset = antenna_xds.isel(antenna_name=[5, 1])
 
     phased_array = read_phased_array_xds(ms_path, subset)
@@ -507,9 +523,9 @@ def test_should_read_phased_array_of_antenna_subset_in_order(
 def test_should_not_read_phased_array_without_table(
     ms_path, unchunked_ps_path, tmp_path
 ):
-    antenna_xds = open_msv4_selection(unchunked_ps_path)[
-        "antenna_xds"
-    ].to_dataset(inherit=False)
+    antenna_xds = _read(unchunked_ps_path)["antenna_xds"].to_dataset(
+        inherit=False
+    )
     copied_ms = (tmp_path / "copy.ms").as_posix()
     shutil.copytree(ms_path, copied_ms)
     shutil.rmtree(f"{copied_ms}/PHASED_ARRAY")

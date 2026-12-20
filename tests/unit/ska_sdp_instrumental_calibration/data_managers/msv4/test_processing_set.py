@@ -3,41 +3,26 @@ import pytest
 import xarray as xr
 from mock import MagicMock, patch
 
-from ska_sdp_instrumental_calibration.data_managers.processing_set import (
-    _align_xarray_ms_node,
+from ska_sdp_instrumental_calibration.data_managers.msv4 import (
+    MSv4Node,
+    ProcessingSet,
     field_name_without_xradio_suffix,
-    get_field_name,
-    get_phase_centre,
+)
+from ska_sdp_instrumental_calibration.data_managers.msv4.processing_set import (  # noqa: E501
+    align_node,
     read_phased_array_xds,
 )
 
-MODULE = "ska_sdp_instrumental_calibration.data_managers.processing_set"
+MODULE = "ska_sdp_instrumental_calibration.data_managers.msv4.processing_set"
 
 
-@pytest.mark.parametrize(
-    "field_name, expected",
-    [
-        ("CAL_FIELD_0", "CAL_FIELD"),
-        ("3C286_12", "3C286"),
-        # Only the last suffix is the field id added by xradio
-        ("FIELD_2_3", "FIELD_2"),
-        ("J1939-6342_1", "J1939-6342"),
-        # Unnamed MSv2 field
-        ("_0", "UNKNOWN_FIELD"),
-        ("NO_SUFFIX", "NO_SUFFIX"),
-    ],
-)
-def test_should_remove_xradio_field_id_suffix(field_name, expected):
-    assert field_name_without_xradio_suffix(field_name) == expected
-
-
-def _as_xarray_ms_node(ms_xdt: xr.DataTree, field_name: str) -> xr.DataTree:
+def _as_xarray_ms_node(ms_xdt: MSv4Node, field_name: str) -> xr.DataTree:
     """
     MSv4 node as read by xarray-ms: uint8 FLAG, SIGMA_SPECTRUM, field names
     without the xradio suffix, and its own phased_array_xds.
     """
-    node = ms_xdt.copy(deep=False)
-    ds = ms_xdt.to_dataset(inherit=False)
+    node = ms_xdt.tree.copy(deep=False)
+    ds = ms_xdt.tree.to_dataset(inherit=False)
     node.ds = ds.assign(
         FLAG=ds.FLAG.astype(np.uint8),
         SIGMA_SPECTRUM=ds.WEIGHT,
@@ -59,31 +44,34 @@ def test_should_align_xarray_ms_node_with_xradio(make_ms_xdt):
     node = _as_xarray_ms_node(make_ms_xdt(), "PKS_1934")
     phased_array = xr.Dataset(attrs={"type": "phased_array", "from": "inst"})
 
-    aligned = _align_xarray_ms_node(node, 3, phased_array)
+    aligned = align_node(node, 3, phased_array)
 
     assert aligned.ds.FLAG.dtype == bool
     np.testing.assert_array_equal(
         aligned.ds.FLAG.values, node.ds.FLAG.values.astype(bool)
     )
     assert "SIGMA_SPECTRUM" not in aligned.ds
-    assert get_field_name(aligned) == "PKS_1934_3"
+    assert MSv4Node(aligned).field_name == "PKS_1934_3"
     assert (aligned.ds.field_name.values == "PKS_1934_3").all()
-    assert field_name_without_xradio_suffix(get_field_name(aligned)) == (
+    assert field_name_without_xradio_suffix(MSv4Node(aligned).field_name) == (
         "PKS_1934"
     )
     # The phase centre is still found by field name
-    assert get_phase_centre(aligned).separation(get_phase_centre(node)) == 0
+    assert (
+        MSv4Node(aligned).phase_centre.separation(MSv4Node(node).phase_centre)
+        == 0
+    )
     assert aligned["phased_array_xds"].attrs["from"] == "inst"
     # The input node is unchanged
     assert node.ds.FLAG.dtype == np.uint8
-    assert get_field_name(node) == "PKS_1934"
+    assert MSv4Node(node).field_name == "PKS_1934"
     assert node["phased_array_xds"].attrs["from"] == "xarray-ms"
 
 
 def test_should_drop_xarray_ms_phased_array_without_inst_one(make_ms_xdt):
     node = _as_xarray_ms_node(make_ms_xdt(), "CAL")
 
-    aligned = _align_xarray_ms_node(node, 0, None)
+    aligned = align_node(node, 0, None)
 
     assert "phased_array_xds" not in aligned.children
 
@@ -237,3 +225,45 @@ def test_should_not_read_phased_array_without_table():
             read_phased_array_xds("/data/a.ms", _antenna_xds(["S0"])) is None
         )
     table.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("/data/obs1.ms", "obs1"),
+        ("/data/obs1.ms/", "obs1"),
+        ("/data/obs1.ps.zarr", "obs1"),
+        ("/data/obs1.zarr", "obs1"),
+        ("/data/obs1.ps", "obs1"),
+        ("/data/obs1", "obs1"),
+        ("/data/.ms", ".ms"),
+    ],
+)
+def test_prefix_should_strip_known_suffixes(path, expected):
+    assert ProcessingSet(path).prefix == expected
+
+
+def test_should_not_open_anything_on_construction(tmp_path):
+    # Neither an MSv2 nor a Processing Set: only fails when used
+    ps = ProcessingSet(tmp_path.as_posix())
+
+    with pytest.raises(ValueError, match="neither an MSv2"):
+        _ = ps.input_type
+
+
+def test_should_detect_msv2_by_its_table(tmp_path):
+    (tmp_path / "table.dat").touch()
+
+    assert ProcessingSet(tmp_path.as_posix()).input_type == "msv2"
+
+
+def test_should_select_by_ids_in_msv2_only(tmp_path, monkeypatch):
+    ps = ProcessingSet(tmp_path.as_posix())
+    monkeypatch.setattr(
+        ProcessingSet, "input_type", property(lambda self: "ps")
+    )
+
+    with pytest.raises(ValueError, match="only defined for MSv2"):
+        ps.msv2_node_names(0, 0)
+    with pytest.raises(ValueError, match="only defined for MSv2"):
+        ps.msv2_selection_shape(0, 0)

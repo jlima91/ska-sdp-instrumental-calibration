@@ -5,17 +5,9 @@ from typing import Annotated, Optional
 import everybeam as eb
 import numpy as np
 import numpy.typing as npt
-import xarray as xr
 from dask.base import tokenize
 
-from xradio.measurement_set import open_processing_set
-
-from .processing_set import (
-    detect_input_type,
-    get_delay_directions,
-    read_antenna_response_data_from_msv4,
-    read_station_layout_from_msv4,
-)
+from .msv4 import MSv4Node, ProcessingSet
 from .visibility import read_antenna_response_data
 
 
@@ -54,7 +46,7 @@ class Telescope:
     @classmethod
     def from_msv4(
         cls,
-        ms_xdt: xr.DataTree,
+        ms_xdt: MSv4Node,
         element_response_model: str,
     ) -> "Telescope":
         """
@@ -63,8 +55,7 @@ class Telescope:
         Parameters
         ----------
         ms_xdt
-            MSv4 node holding a single field, with ``antenna_xds`` and
-            ``phased_array_xds`` children.
+            MSv4 node with a ``phased_array_xds`` child.
         element_response_model
             Name of the element response model.
 
@@ -73,14 +64,14 @@ class Telescope:
             Telescope with the stations of ``antenna_xds``, in that order.
         """
         return cls._from_response_data(
-            read_antenna_response_data_from_msv4(ms_xdt),
+            ms_xdt.antenna_response_data,
             element_response_model,
         )
 
     @classmethod
     def for_visibilities(
         cls,
-        ms_xdt: xr.DataTree,
+        ms_xdt: MSv4Node,
         element_response_model: str,
         eb_ms: Optional[str] = None,
     ) -> "Telescope":
@@ -120,15 +111,15 @@ class Telescope:
         if eb_ms is None:
             return cls.from_msv4(ms_xdt, element_response_model)
 
-        response_data = _read_station_layout(eb_ms)
-        antenna_names = ms_xdt["antenna_xds"].ds.antenna_name.values
+        response_data = ProcessingSet(eb_ms).station_layout()
+        antenna_names = ms_xdt.antenna_names
         if not np.array_equal(response_data["station_names"], antenna_names):
             raise ValueError(
                 f"Stations of eb_ms {eb_ms} differ from the antennas of the "
                 "visibilities. They must have the same names in the same "
                 "order."
             )
-        response_data["delay_directions"] = get_delay_directions(ms_xdt)
+        response_data["delay_directions"] = ms_xdt.delay_directions
         return cls._from_response_data(response_data, element_response_model)
 
     @classmethod
@@ -411,37 +402,3 @@ class Telescope:
             beams *= scale[np.newaxis, np.newaxis, :, np.newaxis, np.newaxis]
 
         return beams
-
-
-def _read_station_layout(eb_ms: str) -> dict[str, np.ndarray]:
-    """
-    Station layout of an MSv2 or Processing Set, i.e. its antenna response
-    data without delay directions.
-
-    Parameters
-    ----------
-    eb_ms
-        Path to an MSv2 or a Processing Set.
-
-    Returns
-    -------
-        See :func:`~.processing_set.read_station_layout_from_msv4`.
-
-    Raises
-    ------
-    ValueError
-        If the Processing Set holds no MSv4 node.
-    """
-    if detect_input_type([eb_ms]) == "msv2":
-        response_data = read_antenna_response_data(eb_ms)
-        # DELAY_DIR holds one row per field, of any field of the MS
-        del response_data["delay_directions"]
-        return response_data
-
-    # The layout does not depend on the field or spectral window, so the
-    # first MSv4 node is used
-    nodes = iter(open_processing_set(eb_ms).children.values())
-    first_node = next(nodes, None)
-    if first_node is None:
-        raise ValueError(f"No MSv4 data in eb_ms {eb_ms}")
-    return read_station_layout_from_msv4(first_node)

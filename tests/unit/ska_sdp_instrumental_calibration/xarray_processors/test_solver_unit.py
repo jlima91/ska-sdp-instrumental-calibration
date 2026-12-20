@@ -12,9 +12,7 @@ import xarray as xr
 from ska_sdp_instrumental_calibration.data_managers.gaintable import (
     create_gaintable_from_msv4,
 )
-from ska_sdp_instrumental_calibration.data_managers.processing_set import (
-    with_correlated_data,
-)
+from ska_sdp_instrumental_calibration.data_managers.msv4 import MSv4Node
 from ska_sdp_instrumental_calibration.numpy_processors.solvers import Solver
 from ska_sdp_instrumental_calibration.xarray_processors.apply import (
     apply_gaintable_to_dataset,
@@ -188,7 +186,7 @@ def _corrupted_vis_and_model(ms_xdt):
     baseline_gain = _TRUE_GAINS[antenna1] * np.conj(_TRUE_GAINS[antenna2])
     corrupted = model * xr.DataArray(baseline_gain, dims="baseline_id")
     return (
-        with_correlated_data(ms_xdt, corrupted.astype(model.dtype)),
+        ms_xdt.with_correlated_data(corrupted.astype(model.dtype)),
         ms_xdt,
     )
 
@@ -224,8 +222,9 @@ def _canonical(ms_xdt):
             rev, ds.baseline_antenna1_name, ds.baseline_antenna2_name
         ),
     )
-    node = ms_xdt.copy(deep=False)
-    node.ds = canonical.assign_attrs(ds.attrs)
+    tree = ms_xdt.tree.copy(deep=False)
+    tree.ds = canonical.assign_attrs(ds.attrs)
+    node = MSv4Node(tree)
     return node
 
 
@@ -308,8 +307,9 @@ class TestRunSolverMSv4:
 
     def test_should_raise_for_model_on_other_coordinates(self, make_ms_xdt):
         vis = make_ms_xdt()
-        modelvis = vis.copy(deep=False)
-        modelvis.ds = vis.ds.isel(time=slice(1, None))
+        tree = vis.tree.copy(deep=False)
+        tree.ds = vis.ds.isel(time=slice(1, None))
+        modelvis = MSv4Node(tree)
 
         with pytest.raises(ValueError, match="cannot align"):
             _solver_inputs(vis, modelvis)

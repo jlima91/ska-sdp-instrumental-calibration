@@ -2,11 +2,10 @@ from typing import Literal, Union
 
 import dask.array as da
 import numpy as np
-import xarray as xr
 from ska_sdp_datamodels.visibility import Visibility
 
 from .h5parm import read_h5parm_gains
-from .processing_set import msv4_time_to_mjd_seconds
+from .msv4 import MSv4Node, msv4_time_to_mjd_seconds
 from .schema.calibration_set import GainCalibrationSetXds
 from .schema.polarization import (
     CIRCULAR_POLS,
@@ -231,7 +230,7 @@ def create_gaintable_from_visibility(
 
 
 def create_gaintable_from_msv4(
-    ms_xdt: xr.DataTree,
+    ms_xdt: MSv4Node,
     timeslice: Union[float, Literal["auto", "full"], None] = None,
     jones_type: Literal["T", "G", "B"] = "T",
     lower_precision: bool = True,
@@ -254,8 +253,7 @@ def create_gaintable_from_msv4(
     Parameters
     ----------
     ms_xdt
-        MSv4 node to create gaintable from. It must have an
-        ``antenna_xds`` child.
+        MSv4 node to create gaintable from.
     timeslice
         See :func:`create_gaintable_from_visibility`.
     jones_type
@@ -281,7 +279,7 @@ def create_gaintable_from_msv4(
         time=msv4_time_to_mjd_seconds(ds.time.data),
         frequency=ds.frequency.data,
         polarization=_check_polarization(ds.polarization.data),
-        antenna_names=ms_xdt["antenna_xds"].ds.antenna_name.data,
+        antenna_names=ms_xdt.antenna_names,
         frequency_chunks=ds.chunksizes.get("frequency"),
         timeslice=timeslice,
         jones_type=jones_type,

@@ -34,8 +34,10 @@ def test_should_predict_central_beams_for_numpy():
 
     array_response_mock.transpose.assert_called_once_with(1, 0, 2, 3)
     transposed_mock.reshape.assert_called_once_with(3, 5, -1)
+    reshaped_mock = transposed_mock.reshape.return_value
+    reshaped_mock.astype.assert_called_once_with(np.complex128, copy=False)
 
-    assert expected == transposed_mock.reshape.return_value
+    assert expected == reshaped_mock.astype.return_value
 
 
 @patch(
@@ -93,9 +95,7 @@ def test_should_predict_central_beams(
                 input_core_dims=[[], []],
                 output_core_dims=[("antenna_name", "polarization")],
                 dask="parallelized",
-                output_dtypes=[
-                    np.complex128,
-                ],
+                output_dtypes=[np.complex128],
                 join="outer",
                 dataset_join="outer",
                 dask_gufunc_kwargs={
@@ -106,6 +106,7 @@ def test_should_predict_central_beams(
                 },
                 kwargs={
                     "soln_time": 1,
+                    "dtype": np.complex128,
                 },
             ),
             call(
@@ -115,9 +116,7 @@ def test_should_predict_central_beams(
                 input_core_dims=[[], []],
                 output_core_dims=[("antenna_name", "polarization")],
                 dask="parallelized",
-                output_dtypes=[
-                    np.complex128,
-                ],
+                output_dtypes=[np.complex128],
                 join="outer",
                 dataset_join="outer",
                 dask_gufunc_kwargs={
@@ -128,6 +127,7 @@ def test_should_predict_central_beams(
                 },
                 kwargs={
                     "soln_time": 2,
+                    "dtype": np.complex128,
                 },
             ),
         ]

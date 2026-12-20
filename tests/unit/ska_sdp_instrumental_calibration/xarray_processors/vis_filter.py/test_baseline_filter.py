@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
+from ska_sdp_instrumental_calibration.data_managers.msv4 import MSv4Node
 from ska_sdp_instrumental_calibration.xarray_processors.vis_filter import (
     BaselineFilter,
     VisibilityFilter,
@@ -38,7 +39,9 @@ def _ms_xdt(baselines):
         attrs={"data_groups": {"base": {"flag": "FLAG"}}},
     )
     antenna_xds = xr.Dataset(coords={"antenna_name": ["ANT1", "ANT2"]})
-    return xr.DataTree.from_dict({"/": vis, "/antenna_xds": antenna_xds})
+    return MSv4Node(
+        xr.DataTree.from_dict({"/": vis, "/antenna_xds": antenna_xds})
+    )
 
 
 @pytest.fixture
@@ -70,16 +73,39 @@ def test_filter_baselines(vis):
         {"exclude_baselines": "ANT1&ANT2"}, vis
     )
 
-    result = filtered_vis.ds["flag"]
-
-    # Known issue kept from the pre-migration implementation: the filter
-    # writes a separate "flag" variable, so the data group flags used by
-    # the solvers are unchanged
-    assert filtered_vis.ds.FLAG.equals(vis.ds.FLAG)
+    # The data group flags, used by the solvers, are updated
+    result = filtered_vis.flag
+    assert result.name == "FLAG"
+    assert "flag" not in filtered_vis.ds
+    # The input is left untouched
     assert not vis.ds.FLAG.any()
     assert not result[:, 0, :, :].all()
     assert result[:, 1, :, :].all()
     assert not result[:, 2, :, :].all()
+
+
+def test_filters_should_add_to_the_flags_of_previous_filters(vis):
+    # Baselines ANT1&ANT1, ANT1&ANT2 and ANT2&ANT2: only the last one is
+    # longer than 10 m
+    uvw = xr.DataArray(
+        np.zeros((2, 3, 3)),
+        dims=["time", "baseline_id", "uvw_label"],
+        coords={"uvw_label": ["u", "v", "w"]},
+    )
+    uvw[:, 2, 0] = 100.0
+    tree = vis.tree.copy(deep=False)
+    tree.ds = vis.to_dataset().assign(UVW=uvw)
+    tree.attrs = {"data_groups": {"base": {"flag": "FLAG", "uvw": "UVW"}}}
+
+    filtered_vis = VisibilityFilter.filter(
+        {"exclude_baselines": "ANT1&ANT2", "uvdist": "<10m"}, MSv4Node(tree)
+    )
+
+    # ANT1&ANT2 is flagged by the first filter, ANT2&ANT2 by the second
+    result = filtered_vis.flag
+    assert not result[:, 0, :, :].any()
+    assert result[:, 1, :, :].all()
+    assert result[:, 2, :, :].all()
 
 
 def test_filter_multiple_baselines(vis):

@@ -11,18 +11,10 @@ from ..data_managers.chunking import (
     get_cluster_spec,
 )
 from ..data_managers.gaintable import create_gaintable_from_msv4
-from ..data_managers.processing_set import (
+from ..data_managers.msv4 import (
     DataGroup,
-    InputType,
-    chunk_ms_xdt,
-    detect_input_type,
+    MSReader,
     field_name_without_xradio_suffix,
-    get_correlated_data,
-    get_field_name,
-    input_prefix,
-    open_msv2_selection,
-    open_msv4_selection,
-    read_msv2_selection_shape,
 )
 from ..scheduler import UpstreamOutput
 from ..tagger import Tags
@@ -131,97 +123,43 @@ def load_data_stage(
     Raises
     ------
     ValueError
-        If the inputs mix MSv2 and Processing Sets, or if two inputs share
-        an output prefix.
+        If the inputs mix MSv2 and Processing Sets, if two inputs share
+        an output prefix, or if inputs of the same field have different
+        antennas, polarizations or frequencies (see
+        :class:`~..data_managers.msv4.MSReader`).
     """
-    input_paths = [os.path.realpath(path) for path in input_ms]
-    input_type = detect_input_type(input_paths)
-
-    prefixes = [input_prefix(path) for path in input_paths]
-    duplicates = sorted({p for p in prefixes if prefixes.count(p) > 1})
-    if duplicates:
-        raise ValueError(
-            f"Inputs must have unique names, found duplicates: {duplicates}"
-        )
-
-    return [
-        _load_data(
-            input_path,
-            input_type,
-            field_id,
-            ddi_id,
-            field_name,
-            spw_name,
-            scan_intents,
-            data_group,
-            nchannels_per_chunk,
-        )
-        for input_path in input_paths
-    ]
-
-
-def _load_data(
-    input_path: str,
-    input_type: InputType,
-    field_id: int,
-    ddi_id: int,
-    field_name: Optional[str],
-    spw_name: Optional[str],
-    scan_intents: Optional[list[str]],
-    data_group: DataGroup,
-    nchannels_per_chunk: Union[int, Literal["auto"]],
-) -> UpstreamOutput:
-    """
-    Load one input as an MSv4 node.
-    """
-    _upstream_output_ = UpstreamOutput()
-    prefix = input_prefix(input_path)
-
-    if input_type == "msv2":
-        if nchannels_per_chunk == "auto":
-            nchannels_per_chunk = _estimate_nchannels_per_chunk(
-                read_msv2_selection_shape(input_path, field_id, ddi_id)
-            )
-        ms_xdt = open_msv2_selection(
-            input_path,
-            field_id,
-            ddi_id,
-            nchannels_per_chunk,
-            scan_intents=scan_intents,
-            data_group=data_group,
-        )
-    else:
-        ms_xdt = open_msv4_selection(
-            input_path,
-            field_name=field_name,
-            spw_name=spw_name,
-            scan_intents=scan_intents,
-            data_group=data_group,
-        )
-
-    if nchannels_per_chunk == "auto":
-        nchannels_per_chunk = _estimate_nchannels_per_chunk(
-            get_correlated_data(ms_xdt).shape
-        )
-
-    ms_xdt = chunk_ms_xdt(ms_xdt, nchannels_per_chunk)
-
-    _upstream_output_["ms_prefix"] = prefix
-    _upstream_output_["vis"] = ms_xdt
-    _upstream_output_["gaintable"] = create_gaintable_from_msv4(
-        ms_xdt, "full", "B"
+    reader = MSReader(
+        [os.path.realpath(path) for path in input_ms],
+        field_id=field_id,
+        ddi_id=ddi_id,
+        field_name=field_name,
+        spw_name=spw_name,
+        scan_intents=scan_intents,
+        data_group=data_group,
     )
-    _upstream_output_["central_beams"] = None
-    _upstream_output_["beams_factory"] = None
-    # Holds the field name, which names the exported gain tables and their
-    # SDM paths, and groups them. The "_<FIELD_ID>" suffix added by xradio
-    # (e.g. "3C286_0") is removed, to keep the MSv2 field name ("3C286").
-    _upstream_output_["field_id"] = field_name_without_xradio_suffix(
-        get_field_name(ms_xdt)
+    nodes = reader.read(
+        _estimate_nchannels_per_chunk
+        if nchannels_per_chunk == "auto"
+        else nchannels_per_chunk
     )
-    _upstream_output_["calibration_purpose"] = "bandpass"
 
-    return _upstream_output_
+    upstream_outputs = []
+    for ps, ms_xdt in zip(reader.inputs, nodes, strict=True):
+        upstream_output = UpstreamOutput()
+        upstream_output["ms_prefix"] = ps.prefix
+        upstream_output["vis"] = ms_xdt
+        upstream_output["gaintable"] = create_gaintable_from_msv4(
+            ms_xdt, "full", "B"
+        )
+        upstream_output["central_beams"] = None
+        upstream_output["beams_factory"] = None
+        upstream_output["field_id"] = field_name_without_xradio_suffix(
+            ms_xdt.field_name
+        )
+        upstream_output["calibration_purpose"] = "bandpass"
+        upstream_outputs.append(upstream_output)
+
+    return upstream_outputs
 
 
 def _estimate_nchannels_per_chunk(vis_shape: tuple[int, ...]) -> int:

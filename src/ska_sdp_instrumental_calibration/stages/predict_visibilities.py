@@ -8,10 +8,6 @@ from ska_sdp_datamodels.science_data_model.science_data_model import (
 from ska_sdp_piper.piper import CLIArgument, ConfigurableStage
 
 from ..data_managers.beams import BeamsFactory
-from ..data_managers.processing_set import (
-    get_array_location,
-    get_phase_centre,
-)
 from ..data_managers.sky_model import GlobalSkyModel
 from ..data_managers.telescope import Telescope
 from ..xarray_processors.apply import apply_gaintable_to_dataset
@@ -153,7 +149,7 @@ def predict_visibilities(
     """
     ms_xdt = _upstream_output_.vis
     gaintable = _upstream_output_.gaintable
-    phasecentre = get_phase_centre(ms_xdt)
+    phasecentre = ms_xdt.phase_centre
 
     if sdm_path is not None:
         sdm = ScienceDataModel(sdm_path)
@@ -178,12 +174,10 @@ def predict_visibilities(
 
     beams_factory = None
 
-    # Process beam related parameters
-
     if use_everybeam:
         logger.info("Using EveryBeam model in predict")
         beams_factory = BeamsFactory(
-            array_location=get_array_location(ms_xdt),
+            array_location=ms_xdt.array_location,
             direction=phasecentre,
             telescope=Telescope.for_visibilities(
                 ms_xdt, element_response_model, eb_ms

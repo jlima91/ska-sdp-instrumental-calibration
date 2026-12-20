@@ -9,7 +9,8 @@ from ska_sdp_instrumental_calibration.data_managers.data_export.export_visibilit
     export_msv4_to_ps,
     msv4_to_visibility,
 )
-from ska_sdp_instrumental_calibration.data_managers.processing_set import (
+from ska_sdp_instrumental_calibration.data_managers.msv4 import MSv4Node
+from ska_sdp_instrumental_calibration.data_managers.msv4.node import (
     MJD_UNIX_OFFSET_SECONDS,
 )
 from ska_sdp_instrumental_calibration.stages.export_visibilities import (
@@ -206,8 +207,8 @@ class TestExportMSv4ToPS:
 
         visibility = ms_xdt.ds.VISIBILITY.data
         shared = visibility.map_blocks(count_calls, dtype=visibility.dtype)
-        ms_xdt.ds = ms_xdt.to_dataset().assign(
-            VISIBILITY=(ms_xdt.ds.VISIBILITY.dims, shared)
+        ms_xdt = ms_xdt.assign(
+            {"VISIBILITY": (ms_xdt.ds.VISIBILITY.dims, shared)}
         )
         ps_path = (tmp_path / "out.ps.zarr").as_posix()
 
@@ -229,7 +230,9 @@ class TestExportMSv4ToPS:
     def test_should_merge_irregular_chunks(self, make_ms_xdt, tmp_path):
         ms_xdt = make_ms_xdt()
         # e.g. model visibilities, chunked per solution interval
-        ms_xdt.ds = ms_xdt.to_dataset().chunk(time=(1, 3))
+        tree = ms_xdt.tree.copy(deep=False)
+        tree.ds = ms_xdt.to_dataset().chunk(time=(1, 3))
+        ms_xdt = MSv4Node(tree)
         ps_path = (tmp_path / "out.ps.zarr").as_posix()
 
         dask.compute(export_msv4_to_ps(ps_path, ms_xdt, "node"))

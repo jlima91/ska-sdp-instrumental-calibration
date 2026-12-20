@@ -14,6 +14,7 @@ from ska_sdp_instrumental_calibration.data_managers.gaintable import (
     reset_gaintable,
 )
 from ska_sdp_instrumental_calibration.data_managers.h5parm import SoltabData
+from ska_sdp_instrumental_calibration.data_managers.msv4 import MSv4Node
 from ska_sdp_instrumental_calibration.data_managers.schema.calibration_set import (  # noqa: E501
     GainCalibrationSetXds,
 )
@@ -152,9 +153,12 @@ def _make_ms_xdt(polarization=("XX", "XY", "YX", "YY")):
             "frequency": 1e8 + 1e6 * np.arange(nfreqs),
             "polarization": list(polarization),
         },
+        attrs={"data_groups": {"base": {"correlated_data": "VISIBILITY"}}},
     )
     antenna_xds = xr.Dataset(coords={"antenna_name": ["s2", "s0", "s1"]})
-    return xr.DataTree.from_dict({"/": vis, "/antenna_xds": antenna_xds})
+    return MSv4Node(
+        xr.DataTree.from_dict({"/": vis, "/antenna_xds": antenna_xds})
+    )
 
 
 def test_should_generate_gaintable_from_msv4_for_jonestype_B():

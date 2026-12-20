@@ -4,9 +4,6 @@ import pytest
 from mock import MagicMock
 from ska_sdp_datamodels.sky_model import SkyComponent
 
-from ska_sdp_instrumental_calibration.data_managers.processing_set import (
-    get_phase_centre,
-)
 from ska_sdp_instrumental_calibration.data_managers.sky_model import (
     LocalSkyModel,
 )
@@ -106,7 +103,7 @@ def _expected_prediction(ms_xdt, gsm_calls, station_rm=None):
                 uvw[slc],
                 ds.frequency.values,
                 ds.polarization.values,
-                get_phase_centre(ms_xdt),
+                ms_xdt.phase_centre,
                 antenna1,
                 antenna2,
                 None,

@@ -74,7 +74,7 @@ def _export(ms_xdt, path_prefix, node_name, export_format):
 
     Parameters
     -----------
-        ms_xdt: xr.DataTree
+        ms_xdt: MSv4Node
             MSv4 node to export.
         path_prefix: str
             Output path, without extension.

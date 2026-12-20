@@ -4,11 +4,7 @@ import numpy as np
 import xarray as xr
 from ska_sdp_func_python.calibration import apply_antenna_gains_to_visibility
 
-from ..data_managers.processing_set import (
-    get_baseline_antenna_indices,
-    get_correlated_data,
-    with_correlated_data,
-)
+from ..data_managers.msv4 import MSv4Node
 from ..data_managers.schema.calibration_set import GainCalibrationSetXds
 from ..data_managers.schema.polarization import pol_to_jones
 
@@ -60,10 +56,10 @@ def _apply_gaintable_to_dataset_ufunc(
 
 
 def apply_gaintable_to_dataset(
-    ms_xdt: xr.DataTree,
+    ms_xdt: MSv4Node,
     gaintable: GainCalibrationSetXds,
     inverse=False,
-) -> xr.DataTree:
+) -> MSv4Node:
     """
     Apply calibration gains from a GainCalibrationSetXds to the correlated
     data of an MSv4 node.
@@ -86,8 +82,8 @@ def apply_gaintable_to_dataset(
 
     Parameters
     ----------
-    ms_xdt : xr.DataTree
-        MSv4 node holding a single data group.
+    ms_xdt : MSv4Node
+        MSv4 node.
     gaintable : GainCalibrationSetXds
         The calibration solutions (Jones matrices) to apply. Must contain
         valid `soln_interval_slices` mapping gain times to visibility times,
@@ -100,7 +96,7 @@ def apply_gaintable_to_dataset(
 
     Returns
     -------
-    xr.DataTree
+    MSv4Node
         Copy of ``ms_xdt`` with the gains applied to its correlated data.
         Other variables and child datasets are those of ``ms_xdt``.
 
@@ -113,14 +109,11 @@ def apply_gaintable_to_dataset(
         If the gaintable antennas or polarizations differ from those of
         ``ms_xdt``.
     """
-    correlated_data = get_correlated_data(ms_xdt)
+    correlated_data = ms_xdt.correlated_data
 
     # Baseline antenna indices refer to the antenna_xds order, so the gains
     # must be in the same order.
-    if not np.array_equal(
-        gaintable.antenna_name.values,
-        ms_xdt["antenna_xds"].ds.antenna_name.values,
-    ):
+    if not np.array_equal(gaintable.antenna_name.values, ms_xdt.antenna_names):
         raise ValueError(
             "Gaintable antennas differ from the MSv4 antenna_xds antennas"
         )
@@ -151,7 +144,7 @@ def apply_gaintable_to_dataset(
         gains = gains.isel(frequency=0, drop=True)
 
     soln_interval_slices = gaintable.soln_interval_slices
-    antenna1, antenna2 = get_baseline_antenna_indices(ms_xdt)
+    antenna1, antenna2 = ms_xdt.baseline_antenna_indices
 
     applied: xr.DataArray = xr.concat(
         [
@@ -179,4 +172,4 @@ def apply_gaintable_to_dataset(
         dim="time",
     )
 
-    return with_correlated_data(ms_xdt, applied)
+    return ms_xdt.with_correlated_data(applied)

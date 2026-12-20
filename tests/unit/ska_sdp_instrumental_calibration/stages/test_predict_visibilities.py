@@ -1,4 +1,3 @@
-import pytest
 from mock import Mock, call, patch
 
 from ska_sdp_instrumental_calibration.scheduler import UpstreamOutput
@@ -9,15 +8,13 @@ PHASE_CENTRE = Mock(name="phase_centre")
 ARRAY_LOCATION = Mock(name="array_location")
 
 
-@pytest.fixture(autouse=True)
-def msv4_geometry():
-    """Phase centre and array location read from the upstream MSv4 node."""
-    with patch(
-        f"{STAGE}.get_phase_centre", return_value=PHASE_CENTRE
-    ) as phase_centre_mock, patch(
-        f"{STAGE}.get_array_location", return_value=ARRAY_LOCATION
-    ) as array_location_mock:
-        yield phase_centre_mock, array_location_mock
+def _vis_mock():
+    """Upstream MSv4 node, with its phase centre and array location."""
+    return Mock(
+        name="Visibilities",
+        phase_centre=PHASE_CENTRE,
+        array_location=ARRAY_LOCATION,
+    )
 
 
 def test_should_have_the_expected_default_configuration():
@@ -141,13 +138,9 @@ def test_should_update_call_count(
         "_qa_dir_": "./output_dir",
     }
 
-    upstream_output = predict_vis_stage(
-        upstream_output, **params
-    )
+    upstream_output = predict_vis_stage(upstream_output, **params)
 
-    upstream_output = predict_vis_stage(
-        upstream_output, **params
-    )
+    upstream_output = predict_vis_stage(upstream_output, **params)
 
     assert upstream_output.get_call_count("predict_vis") == 2
 
@@ -183,7 +176,7 @@ def test_should_normalise_at_beam_centre(
     telescope_mock,
 ):
     upstream_output = _get_prepopulated_upstream_output()
-    vis = Mock(name="Visibilities")
+    vis = _vis_mock()
     upstream_output["vis"] = vis
 
     model_vis = Mock(name="Model Visibilities")
@@ -212,7 +205,6 @@ def test_should_normalise_at_beam_centre(
 
     result = predict_vis_stage(
         upstream_output,
-
         **params,
     )
 
@@ -296,7 +288,7 @@ def test_should_export_sky_model_used_for_prediction_to_csv_file(
 
     global_sky_model_mock.return_value = global_sky_model_mock
     upstream_output = UpstreamOutput()
-    upstream_output["vis"] = Mock(name="Visibilities")
+    upstream_output["vis"] = _vis_mock()
     upstream_output["gaintable"] = Mock(name="Gaintable")
     upstream_output["field_id"] = "field_a"
     predict_vis_mock.return_value = [1, 2, 3]
@@ -314,9 +306,7 @@ def test_should_export_sky_model_used_for_prediction_to_csv_file(
         "export_sky_model": True,
     }
 
-    predict_vis_stage(
-        upstream_output, **params, _qa_dir_="./output_dir"
-    )
+    predict_vis_stage(upstream_output, **params, _qa_dir_="./output_dir")
 
     global_sky_model_mock.export_sky_model_csv.assert_called_once_with(
         "./output_dir/sky/sky_model.csv"
@@ -324,9 +314,7 @@ def test_should_export_sky_model_used_for_prediction_to_csv_file(
 
     global_sky_model_mock.reset_mock()
     upstream_output = _get_prepopulated_upstream_output()
-    predict_vis_stage(
-        upstream_output, **params, _qa_dir_="./output_dir"
-    )
+    predict_vis_stage(upstream_output, **params, _qa_dir_="./output_dir")
 
     global_sky_model_mock.export_sky_model_csv.assert_called_once_with(
         "./output_dir/sky/ms_prefix/sky_model.csv"
@@ -395,7 +383,6 @@ def test_should_use_sdm_lsm_csv_file_when_sdm_path_is_provided(
         upstream_output,
         **params,
         _qa_dir_="./output_dir",
-
     )
     global_sky_model_mock.assert_called_once_with(
         PHASE_CENTRE,
@@ -415,7 +402,7 @@ def test_should_use_sdm_lsm_csv_file_when_sdm_path_is_provided(
 def _get_prepopulated_upstream_output():
     upstream_output = UpstreamOutput()
     upstream_output["ms_prefix"] = "ms_prefix"
-    upstream_output["vis"] = Mock(name="Visibilities")
+    upstream_output["vis"] = _vis_mock()
     upstream_output["gaintable"] = Mock(name="Gaintable")
     upstream_output["field_id"] = "field_a"
     return upstream_output

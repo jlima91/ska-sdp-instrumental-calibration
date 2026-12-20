@@ -5,10 +5,7 @@ import numpy as np
 import xarray as xr
 
 from ...data_managers.baseline_expression import BaselinesExpression
-from ...data_managers.processing_set import (
-    get_baseline_antenna_indices,
-    get_data_group,
-)
+from ...data_managers.msv4 import MSv4Node
 from .._utils import parse_antenna
 from .vis_filter import VisibilityFilter
 
@@ -44,12 +41,12 @@ class BaselineFilter(VisibilityFilter):
     _re_baseline = re.compile(_baseline_pattern)
 
     @classmethod
-    def _filter(cls, baselines: str, ms_xdt: xr.DataTree):
+    def _filter(cls, baselines: str, ms_xdt: MSv4Node):
         baseline_filter = BaselineFilter(baselines, _station_names(ms_xdt))
 
         return baseline_filter(
             _baseline_antenna_pairs(ms_xdt),
-            ms_xdt.ds[get_data_group(ms_xdt)["flag"]],
+            ms_xdt.flag,
         )
 
     def __init__(self, baselines: str, station_names: xr.DataArray):
@@ -136,7 +133,7 @@ class BaselineFilter(VisibilityFilter):
         return flags | new_flags
 
 
-def _station_names(ms_xdt: xr.DataTree) -> xr.DataArray:
+def _station_names(ms_xdt: MSv4Node) -> xr.DataArray:
     """
     Antenna names of an MSv4 node, in ``antenna_xds`` order, with an ``id``
     coordinate holding their index.
@@ -144,18 +141,18 @@ def _station_names(ms_xdt: xr.DataTree) -> xr.DataArray:
     Replaces ``Visibility.configuration.names``, as ``parse_antenna``
     resolves antenna names through that ``id`` coordinate.
     """
-    names = ms_xdt["antenna_xds"].ds.antenna_name.values
+    names = ms_xdt.antenna_names
     return xr.DataArray(names, dims="id", coords={"id": np.arange(names.size)})
 
 
-def _baseline_antenna_pairs(ms_xdt: xr.DataTree) -> xr.DataArray:
+def _baseline_antenna_pairs(ms_xdt: MSv4Node) -> xr.DataArray:
     """
     (antenna1, antenna2) index pairs of the baselines of an MSv4 node, in
     ``antenna_xds`` order and in the antenna order of the data.
 
     Replaces ``Visibility.baselines``, whose values are such pairs.
     """
-    antenna1, antenna2 = get_baseline_antenna_indices(ms_xdt)
+    antenna1, antenna2 = ms_xdt.baseline_antenna_indices
     pairs = np.empty(antenna1.size, dtype=object)
     pairs[:] = list(zip(antenna1.tolist(), antenna2.tolist()))
     return xr.DataArray(

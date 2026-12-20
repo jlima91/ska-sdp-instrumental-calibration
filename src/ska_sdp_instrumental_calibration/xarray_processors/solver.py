@@ -3,11 +3,7 @@ import logging
 import numpy as np
 import xarray as xr
 
-from ..data_managers.processing_set import (
-    get_baseline_antenna_indices,
-    get_correlated_data,
-    get_data_group,
-)
+from ..data_managers.msv4 import MSv4Node
 from ..data_managers.schema.calibration_set import GainCalibrationSetXds
 from ..data_managers.schema.polarization import (
     CIRCULAR_POLS,
@@ -100,7 +96,7 @@ def _run_solver_ufunc_with_broadcast_frequency(
 
 
 def _solver_inputs(
-    ms_xdt: xr.DataTree, modelvis: xr.DataTree
+    ms_xdt: MSv4Node, modelvis: MSv4Node
 ) -> tuple[xr.Dataset, np.ndarray, np.ndarray]:
     """
     Solver inputs of observed and model MSv4 nodes, with every baseline
@@ -135,21 +131,19 @@ def _solver_inputs(
         If there are reversed baselines and the polarizations are not
         XX XY YX YY or RR RL LR LL.
     """
-    vis_group = get_data_group(ms_xdt)
-    model_group = get_data_group(modelvis)
     inputs = xr.merge(
         [
-            get_correlated_data(ms_xdt).rename("vis"),
-            ms_xdt.ds[vis_group["flag"]].rename("flags"),
-            ms_xdt.ds[vis_group["weight"]].rename("weight"),
-            get_correlated_data(modelvis).rename("model_vis"),
-            modelvis.ds[model_group["flag"]].rename("model_flags"),
+            ms_xdt.correlated_data.rename("vis"),
+            ms_xdt.flag.rename("flags"),
+            ms_xdt.weight.rename("weight"),
+            modelvis.correlated_data.rename("model_vis"),
+            modelvis.flag.rename("model_flags"),
         ],
         join="exact",
         compat="override",
         combine_attrs="drop",
     )
-    antenna1, antenna2 = get_baseline_antenna_indices(ms_xdt)
+    antenna1, antenna2 = ms_xdt.baseline_antenna_indices
 
     reversed_baselines = antenna1 > antenna2
     if reversed_baselines.any():
@@ -191,8 +185,8 @@ def _swap_baseline_antennas(
 
 
 def run_solver(
-    ms_xdt: xr.DataTree,
-    modelvis: xr.DataTree,
+    ms_xdt: MSv4Node,
+    modelvis: MSv4Node,
     gaintable: GainCalibrationSetXds,
     solver: Solver,
 ) -> GainCalibrationSetXds:
@@ -228,10 +222,7 @@ def run_solver(
     ValueError
         If the gaintable antennas differ from those of ``ms_xdt``.
     """
-    if not np.array_equal(
-        gaintable.antenna_name.values,
-        ms_xdt["antenna_xds"].ds.antenna_name.values,
-    ):
+    if not np.array_equal(gaintable.antenna_name.values, ms_xdt.antenna_names):
         raise ValueError(
             "Gaintable antennas differ from the MSv4 antenna_xds antennas"
         )

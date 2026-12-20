@@ -4,7 +4,7 @@ import numpy as np
 import xarray as xr
 from astropy import constants as const
 
-from ...data_managers.processing_set import get_data_group
+from ...data_managers.msv4 import MSv4Node
 from ...data_managers.uv_range import UVRange
 from .vis_filter import VisibilityFilter
 
@@ -40,16 +40,15 @@ class UVRangeFilter(VisibilityFilter):
     _re_ineq = re.compile(rf"^(!?)\s*(>|<)\s*({_num_re})\s*([a-z]*)$")
 
     @classmethod
-    def _filter(cls, uvdist: str, ms_xdt: xr.DataTree):
+    def _filter(cls, uvdist: str, ms_xdt: MSv4Node):
         uvrange_filter = UVRangeFilter(uvdist)
-        data_group = get_data_group(ms_xdt)
         # Only the UV distance is used, so the UVW sign is irrelevant
-        uvw = ms_xdt.ds[data_group["uvw"]]
+        uvw = ms_xdt.uvw
 
         return uvrange_filter(
             uvw.sel(uvw_label="u", drop=True),
             uvw.sel(uvw_label="v", drop=True),
-            ms_xdt.ds[data_group["flag"]],
+            ms_xdt.flag,
             ms_xdt.ds.frequency,
         )
 

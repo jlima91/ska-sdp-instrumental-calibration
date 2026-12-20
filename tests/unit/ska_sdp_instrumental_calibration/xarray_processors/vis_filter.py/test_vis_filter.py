@@ -31,7 +31,7 @@ def test_should_not_filter_if_filter_expr_is_none():
     expected_vis = VisibilityFilter.filter({"uvdist": None}, vis)
     assert expected_vis == vis
 
-    vis.assign.assert_not_called()
+    vis.with_flag.assert_not_called()
 
 
 def test_should_raise_exception_for_not_implemented_filter_function():

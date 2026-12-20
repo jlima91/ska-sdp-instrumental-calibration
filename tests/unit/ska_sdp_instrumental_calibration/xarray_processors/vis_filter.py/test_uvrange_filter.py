@@ -4,6 +4,7 @@ import xarray as xr
 from astropy import constants as const
 from mock import ANY, call, patch
 
+from ska_sdp_instrumental_calibration.data_managers.msv4 import MSv4Node
 from ska_sdp_instrumental_calibration.xarray_processors.vis_filter import (
     UVRangeFilter,
     VisibilityFilter,
@@ -241,19 +242,24 @@ def test_should_update_flags(uvrange_mock):
     )
 
     flags = xr.zeros_like(expected_flags)
-    vis = xr.DataTree(
-        xr.Dataset(
-            {"FLAG": flags, "UVW": uvw},
-            attrs={"data_groups": {"base": {"flag": "FLAG", "uvw": "UVW"}}},
+    vis = MSv4Node(
+        xr.DataTree(
+            xr.Dataset(
+                {"FLAG": flags, "UVW": uvw},
+                attrs={
+                    "data_groups": {"base": {"flag": "FLAG", "uvw": "UVW"}}
+                },
+            )
         )
     )
 
     filtered_vis = VisibilityFilter.filter({"uvdist": "<10kl"}, vis)
 
-    xr.testing.assert_equal(filtered_vis.ds["flag"], expected_flags)
-    # Known issue kept from the pre-migration implementation: the data group
-    # flags used by the solvers are unchanged
-    xr.testing.assert_equal(filtered_vis.ds.FLAG, flags)
+    # The data group flags, used by the solvers, are updated
+    xr.testing.assert_equal(filtered_vis.flag, expected_flags.rename("FLAG"))
+    assert "flag" not in filtered_vis.ds
+    # The input is left untouched
+    assert not vis.flag.any()
 
 
 def test_should_raise_value_error_for_invalid_uvrange_string():
