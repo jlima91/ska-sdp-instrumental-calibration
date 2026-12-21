@@ -16,8 +16,9 @@ SKA SDP Instrumental Calibration (INST) Pipeline
    pipeline_flow
 
 ..
-   Hidden from the navigation for now. To show a page again, move its
-   name back into the "Pipeline Overview" toctree above.
+   Hidden from the Pipeline Overview section for now (they are listed
+   under How-to-Guides). To show a page here again, move its name back
+   into the "Pipeline Overview" toctree above.
 
    running_pipeline
    stage_config
@@ -34,29 +35,41 @@ SKA SDP Instrumental Calibration (INST) Pipeline
    :maxdepth: 1
    :caption: Installation
 
-   Getting Started <README>
+   Installation Guide <installation>
+
+..
+   Hidden from the Installation section for now. To show it again, move
+   it back into the "Installation" toctree above.
+
    DEVELOPMENT
 
 .. toctree::
    :maxdepth: 1
    :caption: Tutorial
 
-   Getting Started <README>
    DEVELOPMENT
+   cli_usage
 
-..
-   How-to-Guides section, hidden for now. To restore it, uncomment the
-   toctree below and remove "how_to/*" from exclude_patterns in conf.py.
+.. toctree::
+   :maxdepth: 1
+   :caption: How-to-Guides
 
-   .. toctree::
-      :maxdepth: 1
-      :caption: How-to-Guides
-
-      how_to/interpret_qa_diagnostics
-      how_to/verify_pipeline_outputs
-      how_to/configure_pipeline
-      how_to/setup_dev_environment
-      how_to/run_scripts
+   running_pipeline
+   stage_config
+   experimental_pipeline
+   sdm_mode
+   how_to/interpret_qa_diagnostics
+   how_to/verify_pipeline_outputs
+   how_to/configure_pipeline
+   how_to/setup_dev_environment
+   how_to/run_scripts
+   
+.. Hidden from the How-to-Guides section for now. To show it again, move it back into the "How-to-Guides" toctree above. 
+   how_to/interpret_qa_diagnostics
+   how_to/verify_pipeline_outputs
+   how_to/configure_pipeline
+   how_to/setup_dev_environment
+   how_to/run_scripts
 
 .. toctree::
    :maxdepth: 1
