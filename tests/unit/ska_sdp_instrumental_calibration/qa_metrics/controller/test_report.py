@@ -1,7 +1,7 @@
 import os
 
 import pytest
-from mock import Mock, call, patch
+from mock import Mock, patch
 
 from ska_sdp_instrumental_calibration.qa_metrics.controller.report import (
     REPORT_SECTIONS,
@@ -10,6 +10,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.controller.report import (
 from ska_sdp_instrumental_calibration.qa_metrics.controller.sections import (
     section_registry,
 )
+from ska_sdp_instrumental_calibration.qa_metrics.domain.plots import Plot
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     QAValidationError,
     RunMetadataError,
@@ -19,9 +20,6 @@ from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema impo
 )
 from ska_sdp_instrumental_calibration.qa_metrics.repository.run_manifest import (  # noqa: E501
     RunManifest,
-)
-from ska_sdp_instrumental_calibration.qa_metrics.service.plots import (
-    draw_plots,
 )
 from ska_sdp_instrumental_calibration.qa_metrics.view.qa_metric_report import (  # noqa: E501
     QAMetricReport,
@@ -50,9 +48,11 @@ REPORT_FOLDER = "/qa/report_folder"
 
 
 @pytest.fixture(autouse=True)
-def process_mock():
-    with patch(f"{REPORT}.multiprocessing.Process") as process_mock:
-        yield process_mock
+def draw_plots_mock():
+    # No process is started by the report tests: the drawing of the plots
+    # is tested in test_plots
+    with patch(f"{REPORT}.draw_plots") as draw_plots_mock:
+        yield draw_plots_mock
 
 
 def _field_report(report_folder, field_name):
@@ -330,25 +330,134 @@ def test_should_build_sections_with_report_folder_of_their_ms(build_mock):
     }
 
 
-def test_should_write_the_html_while_the_plots_are_drawn(process_mock):
-    _write_run_metadata(QA_DIR, ["field_a"])
-    calls = Mock()
-    calls.attach_mock(process_mock.return_value.start, "start")
-    calls.attach_mock(process_mock.return_value.join, "join")
+def _bandpass_section_with_plots(field_metadata, report_folder, **kwargs):
+    src = f"plots/{field_metadata.field_name}/bandpass.png"
+    return BandpassFitSection(
+        columns=[],
+        rows=[],
+        plots=PlotsSection(
+            "Bandpass Plots", [Plot(report_folder, src, _draw)]
+        ),
+    )
 
-    with patch.object(QAMetricReport, "write_report_to_dir") as write_mock:
+
+def _draw(path):
+    """Drawing of a plot, never called: the plots are not drawn"""
+
+
+def test_should_draw_plots_of_every_report_once_every_report_is_written(
+    draw_plots_mock,
+):
+    _write_run_metadata(QA_DIR, ["field_a", "field_b"])
+    calls = Mock()
+    calls.attach_mock(draw_plots_mock, "draw_plots")
+
+    with patch.dict(
+        section_registry._builders,
+        {BandpassFitSection: _bandpass_section_with_plots},
+    ), patch.object(QAMetricReport, "write_report_to_dir") as write_mock:
         calls.attach_mock(write_mock, "write_report_to_dir")
         generate_qa_metric(QA_DIR, **THRESHOLDS)
 
-    ms_report_folder = os.path.join(QA_DIR, "ms_field_a")
-    process = process_mock.call_args.kwargs
-    field_metadata, plots, report_folder = process["args"]
-    assert process["target"] is draw_plots
-    assert field_metadata.field_name == "field_a"
-    assert plots == []
-    assert report_folder == ms_report_folder
-    assert calls.mock_calls == [
-        call.start(),
-        call.write_report_to_dir(ms_report_folder),
-        call.join(),
+    # One pool for the whole run, started once every report is written
+    assert [name for name, _, _ in calls.mock_calls] == [
+        "write_report_to_dir",
+        "write_report_to_dir",
+        "draw_plots",
     ]
+    # Each plot keeps the report folder of its MS, for its absolute path
+    (plots,), _ = draw_plots_mock.call_args
+    assert [(plot.path, plot.draw) for plot in plots] == [
+        (
+            os.path.join(QA_DIR, "ms_field_a", "plots/field_a/bandpass.png"),
+            _draw,
+        ),
+        (
+            os.path.join(QA_DIR, "ms_field_b", "plots/field_b/bandpass.png"),
+            _draw,
+        ),
+    ]
+
+
+def test_should_not_draw_plots_of_a_report_that_cannot_be_written(
+    draw_plots_mock,
+):
+    _write_run_metadata(QA_DIR, ["field_a", "field_b"])
+    write_report_to_dir = QAMetricReport.write_report_to_dir
+
+    def _buggy_write(report, report_folder):
+        if report.field_name == "field_a":
+            raise ZeroDivisionError("bug in the report")
+        write_report_to_dir(report, report_folder)
+
+    with patch.dict(
+        section_registry._builders,
+        {BandpassFitSection: _bandpass_section_with_plots},
+    ), patch.object(QAMetricReport, "write_report_to_dir", _buggy_write):
+        generate_qa_metric(QA_DIR, **THRESHOLDS)
+
+    (plots,), _ = draw_plots_mock.call_args
+    assert [plot.src for plot in plots] == ["plots/field_b/bandpass.png"]
+
+
+def test_should_raise_after_writing_reports_if_plots_cannot_be_drawn(
+    text_files, draw_plots_mock
+):
+    # e.g. the pool cannot start: a failure of the run, not tied to a field,
+    # so it is listed once, as the plots, and no field gets an exit status
+    _write_run_metadata(QA_DIR, ["field_a", "field_b"])
+    draw_plots_mock.side_effect = OSError("cannot start the pool")
+
+    with patch.dict(
+        section_registry._builders,
+        {BandpassFitSection: _bandpass_section_with_plots},
+    ), patch(LOGGER) as logger_mock, pytest.raises(
+        QAValidationError
+    ) as raised:
+        generate_qa_metric(QA_DIR, fail_on_error=True, **THRESHOLDS)
+
+    failed = [line for line in str(raised.value).splitlines() if line]
+    assert failed == [
+        "QA metric report of the plots failed with exit status cannot be drawn"
+    ]
+    logger_mock.exception.assert_called_once_with(
+        "QA metric report plots cannot be drawn"
+    )
+    assert _field_report(QA_DIR, "field_a") in text_files
+    assert _field_report(QA_DIR, "field_b") in text_files
+
+
+def test_should_list_plots_failure_after_the_exit_status_of_each_field(
+    draw_plots_mock,
+):
+    _write_run_metadata(QA_DIR, ["field_a"])
+    draw_plots_mock.side_effect = OSError("cannot start the pool")
+
+    with patch.dict(
+        section_registry._builders,
+        {BandpassFitSection: _failing_bandpass_section},
+    ), patch(LOGGER), pytest.raises(QAValidationError) as raised:
+        generate_qa_metric(QA_DIR, fail_on_error=True, **THRESHOLDS)
+
+    failed = [line for line in str(raised.value).splitlines() if line]
+    assert failed == [
+        "QA metric report of field field_a failed with exit status "
+        "Station s1 fails",
+        "QA metric report of the plots failed with exit status "
+        "cannot be drawn",
+    ]
+
+
+def test_should_not_raise_if_plots_cannot_be_drawn_unless_fail_on_error(
+    text_files, draw_plots_mock
+):
+    _write_run_metadata(QA_DIR, ["field_a"])
+    draw_plots_mock.side_effect = TypeError("cannot pickle")
+
+    with patch.dict(
+        section_registry._builders,
+        {BandpassFitSection: _bandpass_section_with_plots},
+    ), patch(LOGGER):
+        generate_qa_metric(QA_DIR, **THRESHOLDS)
+
+    assert _field_report(QA_DIR, "field_a") in text_files

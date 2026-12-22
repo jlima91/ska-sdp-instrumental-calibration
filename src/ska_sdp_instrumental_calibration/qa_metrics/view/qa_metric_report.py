@@ -5,11 +5,11 @@ sections with the Jinja templates of this package.
 
 import logging
 import os
-from typing import Callable
 
 import jinja2
 
-from .sections import PlotsSection, Section
+from ..domain.plots import Plot
+from .sections import PlotsSection, Section, TableSection
 
 logger = logging.getLogger(__name__)
 
@@ -102,12 +102,22 @@ class QAMetricReport:
         return self
 
     @property
-    def plots(self) -> list[tuple[str, Callable]]:
-        """Plots of every section of the report, in section order."""
+    def plots(self) -> list[Plot]:
+        """
+        Plots of every :class:`.TableSection` of the report, in section
+        order, to be drawn by :func:`.report.generate_qa_metric` once the
+        report is written. The report does not draw them.
+
+        Returns
+        -------
+        list[Plot]
+            Each plot, with its path relative to the report folder, as
+            shown on its plots page, and its drawing.
+        """
         return [
             plot
             for section in self.sections
-            if section.plots is not None
+            if isinstance(section, TableSection)
             for plot in section.plots.plots
         ]
 
@@ -144,7 +154,7 @@ class QAMetricReport:
             title=plots.title,
             field_name=self.field_name,
             report_page=self.file_name,
-            plots=[path for path, _ in plots.plots],
+            plots=[plot.src for plot in plots.plots],
         )
         self._write_to_disk(report_folder, plots.page_name, html)
 
@@ -154,10 +164,12 @@ class QAMetricReport:
         ``report_folder``, created if missing, as ``index.html``: the report
         of a measurement set or, without a field name, of the whole run.
 
-        Each section with plots gets a page of its own next to the report,
-        named after the title of its plots, e.g. ``delay-plots.html`` for
-        ``Delay Plots``, opened by the Plots button of the section and with
-        a button back to the report. A section without plots gets no page.
+        Each :class:`.TableSection` gets a page of its own next to the
+        report, named after the title of its plots, e.g.
+        ``delay-plots.html`` for ``Delay Plots``, opened by the Plots button
+        of the section and with a button back to the report. The other
+        sections get no page. The plots themselves are not drawn here, see
+        :attr:`plots`.
 
         The plots are shown by their path relative to ``report_folder``, so
         the folder can be copied or moved with the plots saved in it.
@@ -171,7 +183,7 @@ class QAMetricReport:
         os.makedirs(report_folder, exist_ok=True)
         self.write_main_report(report_folder)
         for section in self.sections:
-            if section.plots is not None:
+            if isinstance(section, TableSection):
                 self.write_plots_page(section.plots, report_folder)
 
     def _write_to_disk(self, output_dir: str, file_name: str, html: str):

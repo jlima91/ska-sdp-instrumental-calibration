@@ -15,4 +15,7 @@ errors. The sections of the report are built from them.
     Fit metrics of the bandpass gains of a field, per station.
 ``cable_delays``
     X and Y cable delays of a field, per station.
+``plots``
+    A plot of the report and where it is saved, rather than a metric: shared
+    by the view, which shows it, and the service, which draws it.
 """

@@ -4,9 +4,9 @@ measurement set of each field, built from the run metadata.
 """
 
 import logging
-import multiprocessing
 import os
 
+from ..domain.plots import Plot
 from ..exceptions import QAReportException, QAValidationError, RunMetadataError
 from ..repository.run_manifest import RunManifest
 from ..service.field_service import get_fields_per_ms
@@ -55,6 +55,15 @@ def generate_qa_metric(
     error is logged with its traceback, that report is not written, and
     the other measurement sets are still reported.
 
+    The plots of every report are drawn together once every report is
+    written: the :class:`.Plot` of each plot of each report written is
+    collected, and every plot is drawn in one pool of processes, see
+    :func:`.plots.draw_plots`. A plot that cannot be drawn is logged and
+    left out, and never fails QA. If the plots cannot be drawn at all, e.g.
+    the pool cannot start or a plot cannot be sent to its process, the
+    error is logged with its traceback, and fails the run rather than a
+    field: it is not tied to one.
+
     Parameters
     ----------
     qa_dir : str
@@ -82,12 +91,16 @@ def generate_qa_metric(
         records no field, raised once the error report is written.
     QAValidationError
         If ``fail_on_error`` and a section of a field has an exit status,
-        i.e. fails QA, or a report cannot be written, raised once every
-        report is written.
+        i.e. fails QA, or a report cannot be written, each listed by its
+        field, e.g. ``field field_a``, or the plots of the run cannot be
+        drawn, listed once as ``the plots``; raised once every report is
+        written and its plots drawn.
     """
     if report_folder is None:
         report_folder = qa_dir
-    exit_status: dict[str, list] = {}
+    # Exit statuses of what fails, keyed by what it is, e.g. "field field_a"
+    # or "the plots": labelled, so a field cannot clash with the run
+    exit_status: dict[str, list[str]] = {}
     try:
         run_metadata = RunManifest.initialize(qa_dir)
         if not run_metadata.field_metadata:
@@ -113,8 +126,11 @@ def generate_qa_metric(
             raise
         return
 
+    # Plots of every report, drawn together once every report is written
+    plots: list[Plot] = []
     for ms_prefix, field_metadata in get_fields_per_ms(run_metadata).items():
         ms_report_folder = os.path.join(report_folder, f"{ms_prefix}")
+        field_label = f"field {field_metadata.field_name}"
         try:
             report = (
                 QAMetricReport(title)
@@ -131,33 +147,38 @@ def generate_qa_metric(
                 )
                 report.add_section(report_section)
                 if report_section.exit_status is not None:
-                    exit_status.setdefault(
-                        field_metadata.field_name, []
-                    ).append(report_section.exit_status)
+                    exit_status.setdefault(field_label, []).append(
+                        report_section.exit_status
+                    )
 
-            plots_process = multiprocessing.Process(
-                target=draw_plots,
-                args=(field_metadata, report.plots, ms_report_folder),
-            )
-            plots_process.start()
             report.write_report_to_dir(ms_report_folder)
-            plots_process.join()
+            plots += report.plots
+
         except Exception:
             logger.exception(
                 "QA metric report of field %s cannot be written",
                 field_metadata.field_name,
             )
-            exit_status.setdefault(field_metadata.field_name, []).append(
+            exit_status.setdefault(field_label, []).append(
                 "report cannot be written"
             )
 
+    try:
+        draw_plots(plots)
+    except Exception:
+        # Raised before any plot is drawn, e.g. the pool cannot start: a
+        # failure of the run, not of a field, as _run_plotter catches the
+        # errors of each plot
+        logger.exception("QA metric report plots cannot be drawn")
+        exit_status.setdefault("the plots", []).append("cannot be drawn")
+
     if exit_status and fail_on_error:
         messages = ""
-        for field_name, statuses in exit_status.items():
-            reason = "; ".join([status for status in statuses])
+        for failed, statuses in exit_status.items():
+            reason = "; ".join(statuses)
             messages += (
-                "\nQA metric report of field %s failed with exit status %s"
-                % (field_name, reason)
+                "\nQA metric report of %s failed with exit status %s"
+                % (failed, reason)
             )
         logger.error(messages)
         raise QAValidationError(messages)

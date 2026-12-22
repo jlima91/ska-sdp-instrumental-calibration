@@ -6,16 +6,20 @@ drawn by QAMetricReport.
 Each section type draws with its own template, a class variable, so it is
 never passed in. Sections with a fixed title set it as a default left out of
 ``__init__``; the others take it as their first argument.
+
+A section with a plots page is a :class:`TableSection`; the other sections
+have no ``plots`` attribute.
 """
 
 from dataclasses import dataclass, field
-from typing import Callable, ClassVar
+from typing import ClassVar
 
 from ..domain.metadata import (
     FileInformation,
     ObservationParameters,
     StationConfiguration,
 )
+from ..domain.plots import Plot
 from ..exceptions import QAReportException
 from .tables import Column, ColumnGroup
 
@@ -30,15 +34,14 @@ class PlotsSection:
     ----------
     title : str
         Header of the plots page, e.g. ``Delay Plots``.
-    plots : list[tuple[str, Callable]]
-        ``(path, plotter)`` of each plot shown on the page: the path of its
-        image, relative to the report folder, and its drawing,
-        ``plotter(field_metadata, path)``.
+    plots : list[Plot]
+        Plots shown on the page, by their path relative to the report
+        folder, ``Plot.src``.
     """
 
     template: ClassVar[str] = "qa_metric_plots.html"
     title: str
-    plots: list[tuple[str, Callable]] = field(default_factory=list)
+    plots: list[Plot] = field(default_factory=list)
 
     @property
     def page_name(self) -> str:
@@ -70,16 +73,11 @@ class Section:
         Why the section fails QA, e.g. a station below a threshold. None
         if it passes. Set only by the sections that take it as an
         ``__init__`` argument, e.g. BandpassFitSection.
-    plots : PlotsSection or None
-        Plots page of the section, linked by a button on the section.
-        None for a section without plots. Set only by the sections that
-        take it as an ``__init__`` argument, e.g. TableSection.
     """
 
     title: str = field(init=False)
     template: ClassVar[str]
     exit_status: str | None = field(init=False, default=None)
-    plots: PlotsSection | None = field(init=False, default=None)
 
 
 @dataclass
@@ -129,7 +127,13 @@ class MetadataSection(Section):
 @dataclass
 class TableSection(Section):
     """
-    A section with a sortable, paginated table.
+    A section with a sortable, paginated table, and a plots page linked by
+    a button on the section.
+
+    The report shows the button and writes the plots page of each
+    TableSection, and lists its plots in :attr:`.QAMetricReport.plots`, for
+    :func:`.report.generate_qa_metric` to draw. Templates test it with
+    ``section.plots is defined``, as the other sections have no ``plots``.
 
     Parameters
     ----------
@@ -143,7 +147,8 @@ class TableSection(Section):
         Name of the rows, shown in the pagination. Defaults to
         ``stations``.
     plots : PlotsSection
-        Plots page of the section.
+        Plots page of the section. Keyword only, so it can be required
+        after the fields with defaults.
     """
 
     template: ClassVar[str] = "sections/table.html"
@@ -151,7 +156,7 @@ class TableSection(Section):
     columns: list[Column | ColumnGroup] = field(default_factory=list)
     rows: list[dict] | None = None
     item_name: str = "stations"
-    plots: PlotsSection = field(default_factory=PlotsSection)
+    plots: PlotsSection = field(kw_only=True)
 
 
 @dataclass

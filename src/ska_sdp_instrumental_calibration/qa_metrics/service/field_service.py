@@ -10,7 +10,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.repository.metadata import (
 from ..repository.field_metadata import FieldMetadata
 
 
-def get_fields_per_ms(run_metadata) -> list[FieldMetadata]:
+def get_fields_per_ms(run_metadata) -> dict[str, FieldMetadata]:
     """
     Get the field metadata per MS prefix from the run metadata.
 

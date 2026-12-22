@@ -25,7 +25,9 @@ sections.
 """
 
 import os
+from functools import partial
 
+from ..domain.plots import Plot
 from ..repository.delaytable import get_delaytable_paths, read_delaytable
 from ..repository.field_metadata import FieldMetadata
 from ..repository.gaintable import (
@@ -142,13 +144,15 @@ def flagging_statistics_section(
         plots=PlotsSection(
             "Gain Flagging Plots",
             [
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "gain_flagging.png"),
-                    gain_flagging_plot,
+                    partial(gain_flagging_plot, field_metadata),
                 ),
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "curve_fit_gain.png"),
-                    curve_fit_plot,
+                    partial(curve_fit_plot, field_metadata),
                 ),
             ],
         ),
@@ -256,25 +260,30 @@ def cable_delays_section(
         plots=PlotsSection(
             "Delay Plots",
             [
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "delay_station_delay.png"),
-                    station_delays_plot,
+                    partial(station_delays_plot, field_metadata),
                 ),
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "delay-gain-phase-freq.png"),
-                    delay_gain_phase_plot,
+                    partial(delay_gain_phase_plot, field_metadata),
                 ),
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "delay-gain-amp-freq.png"),
-                    delay_gain_amp_plot,
+                    partial(delay_gain_amp_plot, field_metadata),
                 ),
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "delay-leakage-phase-freq.png"),
-                    delay_leakage_phase_plot,
+                    partial(delay_leakage_phase_plot, field_metadata),
                 ),
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "delay-leakage-amp-freq.png"),
-                    delay_leakage_amp_plot,
+                    partial(delay_leakage_amp_plot, field_metadata),
                 ),
             ],
         ),
@@ -351,27 +360,32 @@ def bandpass_fit_section(
         plots=PlotsSection(
             "Bandpass Plots",
             [
-                (
+                Plot(
+                    report_folder,
                     os.path.join(
                         plots_dir, "bandpass-all_station_amp_vs_freq.png"
                     ),
-                    bandpass_all_stations_plot,
+                    partial(bandpass_all_stations_plot, field_metadata),
                 ),
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "bandpass-gain-phase-freq.png"),
-                    bandpass_gain_phase_plot,
+                    partial(bandpass_gain_phase_plot, field_metadata),
                 ),
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "bandpass-gain-amp-freq.png"),
-                    bandpass_gain_amp_plot,
+                    partial(bandpass_gain_amp_plot, field_metadata),
                 ),
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "bandpass-leakage-phase-freq.png"),
-                    bandpass_leakage_phase_plot,
+                    partial(bandpass_leakage_phase_plot, field_metadata),
                 ),
-                (
+                Plot(
+                    report_folder,
                     os.path.join(plots_dir, "bandpass-leakage-amp-freq.png"),
-                    bandpass_leakage_amp_plot,
+                    partial(bandpass_leakage_amp_plot, field_metadata),
                 ),
             ],
         ),

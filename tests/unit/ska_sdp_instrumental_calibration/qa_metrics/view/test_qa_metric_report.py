@@ -3,6 +3,7 @@ import os
 import pytest
 from mock import MagicMock
 
+from ska_sdp_instrumental_calibration.qa_metrics.domain.plots import Plot
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     QAReportException,
 )
@@ -38,7 +39,7 @@ def _report(*sections):
     return report
 
 
-def _cable_delays_section(plots=None):
+def _cable_delays_section(plots):
     return CableDelaysSection(
         columns=CABLE_DELAYS_COLUMNS, rows=[], plots=plots
     )
@@ -49,8 +50,14 @@ def delay_plots():
     return PlotsSection(
         "Delay Plots",
         [
-            ("plots/field_a/delay-amp-freq.png", MagicMock()),
-            ("plots/field_a/delay_station_delay.png", MagicMock()),
+            Plot(
+                REPORT_FOLDER, "plots/field_a/delay-amp-freq.png", MagicMock()
+            ),
+            Plot(
+                REPORT_FOLDER,
+                "plots/field_a/delay_station_delay.png",
+                MagicMock(),
+            ),
         ],
     )
 
@@ -93,7 +100,13 @@ def test_should_encode_special_characters_in_plot_paths(text_files):
         _cable_delays_section(
             PlotsSection(
                 "Delay Plots",
-                [("plots/field#a/delay-amp-freq.png", MagicMock())],
+                [
+                    Plot(
+                        REPORT_FOLDER,
+                        "plots/field#a/delay-amp-freq.png",
+                        MagicMock(),
+                    )
+                ],
             )
         )
     ).write_report_to_dir(REPORT_FOLDER)
@@ -112,8 +125,9 @@ def test_should_show_message_if_no_plots_could_be_drawn(text_files):
 
 
 def test_should_write_no_plots_page_for_sections_without_plots(text_files):
+    # Neither is a table section: no plots page, and no button to one
     _report(
-        _cable_delays_section(),
+        ErrorSection("Cable Delays", QAReportException("error")),
         ErrorSection("Bandpass Fit Metric", QAReportException("error")),
     ).write_report_to_dir(REPORT_FOLDER)
 
@@ -160,7 +174,7 @@ def test_should_write_one_plots_page_per_section_with_plots(
 def test_should_list_plots_of_every_section_in_section_order(delay_plots):
     flagging_plots = PlotsSection(
         "Gain Flagging Plots",
-        [("plots/gain_flagging.png", MagicMock())],
+        [Plot(REPORT_FOLDER, "plots/gain_flagging.png", MagicMock())],
     )
     flagging_section = FlaggingStatisticsSection(
         columns=FLAGGING_STATISTICS_COLUMNS,

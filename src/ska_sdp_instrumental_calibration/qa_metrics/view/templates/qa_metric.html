@@ -25,7 +25,8 @@
 
   {% for section in sections %}
   <details open><summary>{{ section.title }}</summary><div>
-    {% if section.plots is not none %}{{ plots_button(section.plots) }}{% endif %}
+    {#- A table section: the button to its plots page, above its content #}
+    {% if section.plots is defined %}{{ plots_button(section.plots) }}{% endif %}
     {% include section.template %}
   </div></details>
   {% endfor %}

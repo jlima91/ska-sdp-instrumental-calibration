@@ -43,7 +43,6 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     ErrorSection,
     FlaggingStatisticsSection,
     MetadataSection,
-    PlotsSection,
 )
 from ska_sdp_instrumental_calibration.qa_metrics.view.tables import (
     CABLE_DELAYS_COLUMNS,
@@ -90,6 +89,22 @@ BANDPASS_PLOTS = [
     ),
     ("plots/field_a/bandpass-leakage-amp-freq.png", bandpass_leakage_amp_plot),
 ]
+
+
+def _assert_plots(plots_section, title, expected, field_metadata):
+    """
+    Assert the plots of a section: ``(src, plotter)`` of each, drawn for
+    the field. A drawing is a partial, equal only to itself, so its
+    function and bound field are compared rather than the plot.
+    """
+    assert plots_section.title == title
+    assert [
+        (plot.report_folder, plot.src, plot.draw.func, plot.draw.args)
+        for plot in plots_section.plots
+    ] == [
+        (REPORT_FOLDER, src, plotter, (field_metadata,))
+        for src, plotter in expected
+    ]
 
 
 @pytest.fixture(autouse=True)
@@ -248,7 +263,14 @@ def test_should_get_flagging_statistics_section_of_a_field(
             },
         ],
         totals={"flagged_before": 25.0, "flagged_after": 12.5},
-        plots=PlotsSection("Gain Flagging Plots", GAIN_FLAGGING_PLOTS),
+        # Compared by _assert_plots
+        plots=section.plots,
+    )
+    _assert_plots(
+        section.plots,
+        "Gain Flagging Plots",
+        GAIN_FLAGGING_PLOTS,
+        field_metadata,
     )
     # Weights come from the initial bandpass and the gain flagging
     # gaintables; stations from the run metadata
@@ -359,8 +381,10 @@ def test_should_get_cable_delays_section_of_a_field(
                 "y_delay": pytest.approx(80.0),
             },
         ],
-        plots=PlotsSection("Delay Plots", DELAY_PLOTS),
+        # Compared by _assert_plots
+        plots=section.plots,
     )
+    _assert_plots(section.plots, "Delay Plots", DELAY_PLOTS, field_metadata)
 
 
 def test_should_get_error_section_if_no_delaytable_is_recorded(
@@ -425,7 +449,11 @@ def test_should_get_bandpass_fit_section_of_a_field(
             # Not in the gaintable: a row with only its ID and name
             {"station": "1"},
         ],
-        plots=PlotsSection("Bandpass Plots", BANDPASS_PLOTS),
+        # Compared by _assert_plots
+        plots=section.plots,
+    )
+    _assert_plots(
+        section.plots, "Bandpass Plots", BANDPASS_PLOTS, field_metadata
     )
     # The bandpass gaintables of all MSs are read as one
     read_gaintable_mock.assert_called_once_with(
@@ -549,7 +577,7 @@ def test_should_draw_no_plots_if_section_cannot_be_built(
     )
 
     assert isinstance(section, ErrorSection)
-    assert section.plots is None
+    assert not hasattr(section, "plots")
 
 
 def test_should_get_metadata_section_without_plots(field_metadata):
@@ -557,4 +585,4 @@ def test_should_get_metadata_section_without_plots(field_metadata):
         MetadataSection, field_metadata, **BUILD_KWARGS
     )
 
-    assert section.plots is None
+    assert not hasattr(section, "plots")

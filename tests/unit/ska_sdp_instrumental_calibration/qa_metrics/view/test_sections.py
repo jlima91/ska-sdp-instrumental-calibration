@@ -34,14 +34,26 @@ def test_should_have_no_plots_by_default():
 def test_should_set_plots_of_a_table_section(section_type):
     plots = PlotsSection("Plots", ["/report/plots/a.png"])
 
-    assert section_type(plots=plots).plots is plots
+    section = section_type(plots=plots)
+
+    assert section.plots is plots
+
+
+@pytest.mark.parametrize(
+    "section_type",
+    [CableDelaysSection, BandpassFitSection, FlaggingStatisticsSection],
+)
+def test_should_need_plots_of_a_table_section(section_type):
+    # A section with plots always has its plots page, so it has no default
+    with pytest.raises(TypeError, match="plots"):
+        section_type(columns=[], rows=[])
 
 
 def test_should_not_set_plots_of_a_section_without_table():
 
     error_section = ErrorSection("Cable Delays", QAReportException("error"))
 
-    assert error_section.plots is None
+    assert not hasattr(error_section, "plots")
     with pytest.raises(TypeError, match="plots"):
         # pylint: disable-next=unexpected-keyword-arg
         ErrorSection(
