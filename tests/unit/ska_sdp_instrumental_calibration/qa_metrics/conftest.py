@@ -33,6 +33,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.repository.gain_fits import (
 from ska_sdp_instrumental_calibration.xarray_processors.delay import DelayTable
 
 TEXT_FILE_MODULES = (
+    "ska_sdp_instrumental_calibration.qa_metrics.repository.inst_logs",
     "ska_sdp_instrumental_calibration.qa_metrics.repository.run_manifest",
     "ska_sdp_instrumental_calibration.qa_metrics.view.qa_metric_report",
 )
@@ -160,6 +161,7 @@ def _build_field_metadata(
     delay_gaintable={"ms_a": "/qa/dir/ms_a-delay.h5parm"},
     delaytable={"ms_a": "/qa/dir/ms_a-delaytable.h5parm"},
     delay_refant=3,
+    log_file="/qa/dir/ska_sdp_instrumental_calibration.log",
 ):
     """
     Build the run metadata of field_a as each section of its report gets
@@ -232,6 +234,9 @@ def _build_field_metadata(
             "gaintable": delay_gaintable,
             "delaytable": delaytable,
             "refant": delay_refant,
+        },
+        "inst_logs": {
+            "log_file": log_file,
         },
     }
     sections = {

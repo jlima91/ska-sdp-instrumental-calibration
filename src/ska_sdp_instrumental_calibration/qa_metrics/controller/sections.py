@@ -36,6 +36,7 @@ from ..repository.gaintable import (
     get_initial_bandpass_gaintable_paths,
     read_gaintable,
 )
+from ..repository.inst_logs import get_inst_logs_path, read_inst_logs
 from ..service.bandpass_fit import bandpass_fit_quality, check_for_threshold
 from ..service.bandpass_plots import (
     bandpass_all_stations_plot,
@@ -68,6 +69,7 @@ from ..view.sections import (
     BandpassFitSection,
     CableDelaysSection,
     FlaggingStatisticsSection,
+    InstLogsSection,
     MetadataSection,
     PlotsSection,
 )
@@ -391,3 +393,31 @@ def bandpass_fit_section(
         ),
         exit_status=exit_status,
     )
+
+
+@section_registry(InstLogsSection)
+def inst_logs_section(
+    field_metadata: FieldMetadata, **kwargs
+) -> InstLogsSection:
+    """
+    Build the INST logs section of a field: the log file of the run, the
+    same for every field.
+
+    Parameters
+    ----------
+    field_metadata : FieldMetadata
+        Run metadata of the field, with the log file of the run.
+    **kwargs
+        Keyword arguments of the report, ignored.
+
+    Returns
+    -------
+    InstLogsSection
+        Lines of the log file of the run.
+
+    Raises
+    ------
+    RunMetadataError
+        If the log file is not recorded, or is missing or cannot be read.
+    """
+    return InstLogsSection(read_inst_logs(get_inst_logs_path(field_metadata)))

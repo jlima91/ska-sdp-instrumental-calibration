@@ -229,3 +229,19 @@ class BandpassFitSection(TableSection):
 
     title: str = field(default="Bandpass Fit Metric", init=False)
     exit_status: str | None = field(init=True, default=None)
+
+
+@dataclass
+class InstLogsSection(Section):
+    """
+    Logs of the INST run, shown as written to its log file.
+
+    Parameters
+    ----------
+    lines : list[str]
+        Lines of the log file of the run.
+    """
+
+    title: str = field(default="INST Logs", init=False)
+    template: ClassVar[str] = "sections/inst_logs.html"
+    lines: list[str]

@@ -8,6 +8,7 @@ import dask
 import numpy as np
 from pydantic import Field
 from ska_sdp_piper.piper import CLIArgument, ConfigurableStage
+from ska_sdp_piper.piper.log import PiperLogging
 
 from ..data_managers.chunking import (
     estimate_channels_per_chunk,
@@ -185,7 +186,8 @@ def load_data_stage(
 def _write_run_metadata(run_metadata, upstream_output):
     """
     Record the metadata of a measurement set in the run metadata: its
-    path, stations, phase centre, timestamps and integration time.
+    path, stations, phase centre, timestamps and integration time, and
+    the log file of the run.
 
     Parameters
     ----------
@@ -242,6 +244,12 @@ def _write_run_metadata(run_metadata, upstream_output):
         float(np.median(upstream_output.vis.integration_time.values)),
         prefix=upstream_output.ms_prefix,
     )
+    if PiperLogging.log_file:
+        run_metadata.add_for_field(
+            upstream_output.field_id,
+            ManifestSchema.INST_LOGS.LOG_FILE,
+            PiperLogging.log_file,
+        )
 
     upstream_output["run_metadata"] = run_metadata
 

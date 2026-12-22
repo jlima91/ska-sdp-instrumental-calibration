@@ -28,6 +28,7 @@ def test_should_derive_section_key_from_class_name():
     assert ManifestSchema.BANDPASS.GAINTABLE.section == "bandpass"
     assert ManifestSchema.DELAY.GAINTABLE.section == "delay"
     assert ManifestSchema.DELAY.DELAYTABLE.section == "delay"
+    assert ManifestSchema.INST_LOGS.LOG_FILE.section == "inst_logs"
 
 
 def test_should_use_label_value_as_plain_string():
@@ -181,6 +182,7 @@ def test_should_register_labels_of_every_section():
         ManifestSchema.FLAGGING,
         ManifestSchema.BANDPASS,
         ManifestSchema.DELAY,
+        ManifestSchema.INST_LOGS,
     ]
 
     assert isinstance(labels, tuple)

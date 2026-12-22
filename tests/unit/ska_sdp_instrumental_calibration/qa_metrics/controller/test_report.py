@@ -28,6 +28,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     BandpassFitSection,
     CableDelaysSection,
     FlaggingStatisticsSection,
+    InstLogsSection,
     MetadataSection,
     PlotsSection,
 )
@@ -87,6 +88,7 @@ def test_should_show_sections_in_report_order():
         FlaggingStatisticsSection,
         BandpassFitSection,
         CableDelaysSection,
+        InstLogsSection,
     )
 
 

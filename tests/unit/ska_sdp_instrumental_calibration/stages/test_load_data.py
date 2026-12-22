@@ -449,6 +449,7 @@ def test_should_estimate_frequency_chunks_from_ms_before_writing_zarr(
     )
 
 
+@patch("ska_sdp_instrumental_calibration.stages.load_data.PiperLogging")
 @patch("ska_sdp_instrumental_calibration.stages.load_data.os.makedirs")
 @patch(
     "ska_sdp_instrumental_calibration.stages.load_data"
@@ -469,7 +470,9 @@ def test_should_record_run_metadata_of_each_ms_of_a_field(
     read_data_mock,
     check_cache_mock,
     os_makedirs_mock,
+    piper_logging_mock,
 ):
+    piper_logging_mock.log_file = "/qa/run.log"
     check_cache_mock.return_value = True
     read_ms_field_id_mock.return_value = "field-a"
     read_data_mock.side_effect = [
@@ -513,6 +516,10 @@ def test_should_record_run_metadata_of_each_ms_of_a_field(
             ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION
         )
         == RECORDED_STATIONS
+    )
+    assert (
+        field_metadata.get_data_for(ManifestSchema.INST_LOGS.LOG_FILE)
+        == "/qa/run.log"
     )
 
 

@@ -14,6 +14,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     CableDelaysSection,
     ErrorSection,
     FlaggingStatisticsSection,
+    InstLogsSection,
     PlotsSection,
 )
 from ska_sdp_instrumental_calibration.qa_metrics.view.tables import (
@@ -190,3 +191,35 @@ def test_should_list_plots_of_every_section_in_section_order(delay_plots):
     )
 
     assert report.plots == flagging_plots.plots + delay_plots.plots
+
+
+def test_should_show_inst_logs_as_written(text_files):
+    _report(
+        InstLogsSection(["<first line>", "second line"])
+    ).write_report_to_dir(REPORT_FOLDER)
+
+    assert (
+        '<pre class="inst-logs">\n&lt;first line&gt;\nsecond line\n</pre>'
+        in text_files[REPORT_PAGE]
+    )
+
+
+def test_should_colour_level_of_each_log_line(text_files):
+    _report(
+        InstLogsSection(
+            [
+                "1|2026-12-22T12:00:00Z|INFO|host|Main|run|a.py#1||started",
+                "1|2026-12-22T12:00:01Z|WARNING|host|Main|run|a.py#2||a | b",
+            ]
+        )
+    ).write_report_to_dir(REPORT_FOLDER)
+
+    page = text_files[REPORT_PAGE]
+    assert (
+        '1|2026-12-22T12:00:00Z|<span class="log-info">INFO</span>'
+        "|host|Main|run|a.py#1||started"
+    ) in page
+    assert (
+        '1|2026-12-22T12:00:01Z|<span class="log-warning">WARNING</span>'
+        "|host|Main|run|a.py#2||a | b"
+    ) in page

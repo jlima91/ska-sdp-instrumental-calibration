@@ -15,6 +15,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     CableDelaysSection,
     ErrorSection,
     FlaggingStatisticsSection,
+    InstLogsSection,
     MetadataSection,
 )
 
@@ -34,6 +35,7 @@ def test_should_register_the_builders_of_the_report():
         FlaggingStatisticsSection,
         BandpassFitSection,
         CableDelaysSection,
+        InstLogsSection,
     }
 
 

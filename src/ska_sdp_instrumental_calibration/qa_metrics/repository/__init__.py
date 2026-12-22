@@ -19,6 +19,8 @@ products.
 ``gain_fits``
     Writes the curve fits produced by gain flagging to a Zarr store, and
     looks up and reads those of a field.
+``inst_logs``
+    Looks up the log file of the run and reads it.
 
 A lookup returns an empty list where a product with one path per
 measurement set is not recorded: its reader raises a ``RunMetadataError``

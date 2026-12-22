@@ -317,3 +317,8 @@ class ManifestSchema:
         GAINTABLE = "gaintable", LabelSpec(Level.PREFIX_SINGLE, str)
         DELAYTABLE = "delaytable", LabelSpec(Level.PREFIX_SINGLE, str)
         REFANT = "refant", LabelSpec(Level.FIELD_SINGLE, int)
+
+    class INST_LOGS(QASectionLabel):
+        """Data labels of the ``inst_logs`` QA section."""
+
+        LOG_FILE = "log_file", LabelSpec(Level.FIELD_SINGLE, str)

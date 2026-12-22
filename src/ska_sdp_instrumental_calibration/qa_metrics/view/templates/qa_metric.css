@@ -6,6 +6,7 @@
   --section-bar: #e8e9f1; --section-bar-hover: #dcdeea;
   --error: #c4122f; --error-background: #fdecee;
   --not-a-number: #d9536b;
+  --log-info: #1a7f37; --log-warning: #b25e00;
 }
 
 /* Page */
@@ -83,6 +84,16 @@ h3 {
   background: var(--error-background); border-left: 4px solid var(--error);
 }
 .stack-trace { font-size: 13px; overflow-x: auto; }
+
+.inst-logs {
+  margin: 0; padding: 16px 24px; max-height: 480px; overflow: auto;
+  font-size: 13px; line-height: 1.5; background: var(--soft);
+  border: 1px solid var(--line); border-radius: 4px;
+}
+.log-debug { color: var(--label); }
+.log-info { color: var(--log-info); font-weight: 600; }
+.log-warning { color: var(--log-warning); font-weight: 600; }
+.log-error { color: var(--error); font-weight: 700; }
 
 /* Labels and values */
 dt {

@@ -17,6 +17,7 @@ from ..view.sections import (
     CableDelaysSection,
     ErrorSection,
     FlaggingStatisticsSection,
+    InstLogsSection,
     MetadataSection,
 )
 from .sections import section_registry
@@ -28,6 +29,7 @@ REPORT_SECTIONS = (
     FlaggingStatisticsSection,
     BandpassFitSection,
     CableDelaysSection,
+    InstLogsSection,
 )
 
 PLOTS_DIR = "plots"

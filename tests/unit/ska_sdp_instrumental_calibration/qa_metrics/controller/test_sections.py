@@ -42,6 +42,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     CableDelaysSection,
     ErrorSection,
     FlaggingStatisticsSection,
+    InstLogsSection,
     MetadataSection,
 )
 from ska_sdp_instrumental_calibration.qa_metrics.view.tables import (
@@ -63,6 +64,7 @@ BANDPASS_FIT_QUALITY = (
     ".bandpass_fit_quality"
 )
 INITIAL_GAINTABLE = "/qa/dir/ms_a-bandpass_initialisation.h5parm"
+LOG_FILE = "/qa/dir/ska_sdp_instrumental_calibration.log"
 FLAGGING_GAINTABLE = "/qa/dir/ms_a-flag_gain.h5parm"
 STATION_NAMES = {"station_a": "0", "station_b": "1"}
 GAIN_FLAGGING_PLOTS = [
@@ -586,3 +588,28 @@ def test_should_get_metadata_section_without_plots(field_metadata):
     )
 
     assert not hasattr(section, "plots")
+
+
+def test_should_get_inst_logs_section_of_a_field(field_metadata, text_files):
+    text_files[LOG_FILE] = "first line\nsecond line\n"
+
+    section = section_registry.build(
+        InstLogsSection, field_metadata, **BUILD_KWARGS
+    )
+
+    assert section == InstLogsSection(["first line", "second line"])
+
+
+def test_should_get_error_section_if_no_log_file_is_recorded(
+    build_field_metadata,
+):
+    field_metadata = build_field_metadata(log_file=None)
+
+    section = section_registry.build(
+        InstLogsSection, field_metadata, **BUILD_KWARGS
+    )
+
+    assert isinstance(section, ErrorSection)
+    assert section.title == InstLogsSection.title
+    assert "field_a" in str(section.error)
+    assert "No log file recorded" in str(section.error.__cause__)
