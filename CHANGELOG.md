@@ -2,6 +2,20 @@
 
 ## main
 
+1. Add the `qa-metric` subcommand, which writes the bandpass QA metric HTML report of an INST run: `ska-sdp-instrumental-calibration qa-metric --output <output-dir>`, or `--sdm-path <sdm>` for the latest INST run in the SDM. One report is written per measurement set of each field, as `<qa-dir>/qa-reports/<ms-prefix>/index.html`, with these sections:
+    - Metadata summary: the input measurement sets, output folder, observation parameters, the stations, and the UV coverage plot of the field.
+    - Flagging statistics: per station, the gain solutions that cannot be solved before calibration (from the initial bandpass gaintable) and those flagged by `flag_gain`, with the totals.
+    - Bandpass fit: per station, the phase and gain amplitude fit quality in X and Y; stations below the acceptable thresholds are highlighted.
+    - Cable delays: per station, the median X and Y delay of the delay tables, in nanoseconds.
+
+    The table sections link to a plots page: the gain flagging, delay and bandpass plots are drawn by the report, in parallel, one process per CPU available to the run. A section whose products are missing or unreadable shows its error instead of its content, and the other sections are still reported.
+2. `qa-metric` options:
+    - `--acceptable-phase-fit-threshold` and `--acceptable-gain-fit-threshold` set the fit quality below which a station fails the bandpass fit. Both default to 0.75.
+    - `--fail-on-error` exits with a non-zero status, listing each failed report, if a section cannot be built, a station fails the fit thresholds, a report cannot be written, or the plots cannot be drawn. By default these are only logged.
+3. The pipeline records the products the QA report needs in `run_metadata.json` in its QA directory, and writes the gain fits of `flag_gain` to `derived/` next to the intermediate gaintables. Adds the `jinja2` dependency.
+4. **Breaking:** the `export_gaintable` option of the `bandpass_initialisation`, `bandpass_calibration`, `delay_calibration`, `flag_gain`, `generate_channel_rm` and `smooth_gain_solution` stages is removed. The intermediate data products, needed by the QA report, are exported with the new `--export-intermediate-data` run option, on by default; `--no-export-intermediate-data` turns them off, and no QA report can then be built for the run. Remove `export_gaintable` from existing configs.
+5. **Changed:** the stage plots are off by default; the QA report draws the gain flagging, delay and bandpass plots instead: `plot_table` of `plot_config` (including `smooth_gain_solution`), `plot_rm` of `plot_rm_config`, and `curve_fit_plot` and `gain_flag_plot` of `flag_gain` now default to `false`. Set them to `true` for the old behaviour.
+
 ## 2.1.0
 
 1. `clean-with-gains` also accepts `--help`, like the other utility tools.
