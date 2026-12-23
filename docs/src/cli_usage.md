@@ -1,4 +1,4 @@
-# Using the Pipeline CLIs
+# Quickstart
 
 ## Using the CLI for Instrumental Calibration pipeline
 
@@ -22,7 +22,7 @@ options:
 ### Generating YAML config of the pipeline
 
 The INST pipeline expects a YAML config file as one of the inputs, which defines the stages and their parameters.
-The information about stages is present in the documentation
+See [How to configure the stages](stage_config.rst) for the available stages and their parameters.
 
 Install the default config YAML of the pipeline to a specific directory using the `install-config` subcommand.
 
@@ -53,11 +53,11 @@ ska-sdp-instrumental-calibration run \
 
 Please run `ska-sdp-instrumental-calibration run --help` to see  all supported options of the `run` subcommand.
 
-The pipeline can run with local threads, on a dask cluster it creates itself (locally or inside a SLURM allocation), or on an existing dask cluster. Please refer to the ["Running the Pipeline"](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/running_pipeline.html) section of the documentation.
+The pipeline can run with local threads, on a dask cluster it creates itself (locally or inside a SLURM allocation), or on an existing dask cluster. See [How to run the pipeline](running_pipeline.rst) for the details of each.
 
 ### Reordering stages in pipeline
 
-The `experimental` subcommand runs the stages in an order given in the config, and can run a stage more than once. See [Reordering Stages (Experimental)](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/experimental_pipeline.html) for the config format and how the stages are named and configured.
+The `experimental` subcommand runs the stages in an order given in the config, and can run a stage more than once. See [How to reorder the stages (experimental)](experimental_pipeline.rst) for the config format and how the stages are named and configured.
 
 ## Using the CLI for Target Calibration pipeline
 

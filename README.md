@@ -17,4 +17,4 @@ Refer to the [Installation](https://developer.skao.int/projects/ska-sdp-instrume
 
 ## Using the pipeline
 
-Refer to the [Using the Pipeline CLIs](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/cli_usage.html) page for how to generate the config and run the instrumental and target calibration pipelines, and for the utility tools installed with the package.
+Refer to the [Quickstart](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/cli_usage.html) page for how to generate the config and run the instrumental and target calibration pipelines, and for the utility tools installed with the package.

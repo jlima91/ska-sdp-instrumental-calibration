@@ -34,7 +34,7 @@ make oci-build-all
 
 ## Links in shared markdown files
 
-`README.md`, `DEVELOPMENT.md` and `CHANGELOG.md` are symlinked into `docs/src/`, so they are rendered both on GitLab and on Read the Docs.
+`DEVELOPMENT.md` and `CHANGELOG.md` are symlinked into `docs/src/`, so they are rendered both on GitLab and on Read the Docs.
 
 - To link to another of these shared files, use a relative path with the file extension, e.g. `[Developer Guide](DEVELOPMENT.md)`.
 - To link to a docs-only page (one that exists only in `docs/src/`), use its absolute URL, e.g. `https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/running_pipeline.html`, or the docs home URL ending in `/en/latest/` for the index page. This works on GitLab.
@@ -102,7 +102,7 @@ The following steps are simplified and specific to this repository:
 
 5. Add a new `H2` (`##`) heading in [CHANGELOG](CHANGELOG.md), and add release notes under that heading. The heading should be the new version number.
 
-6. Update the `docker pull` command in the "As OCI container" section of [README.md](README.md) to the new version.
+6. Update the `docker pull` command in the "As OCI container" section of `docs/src/installation.md` to the new version.
 
 7. Using the new version, create a new issue on the [Release Management](https://jira.skatelescope.org/projects/REL/summary) Jira Project with a summary of your release, and set the issue status to "IN PROGRESS".
 

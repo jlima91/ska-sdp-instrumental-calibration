@@ -77,8 +77,6 @@ The pipeline can also be deployed inside an OCI container.
     docker run [-v local:container] <image-name> [run | install-config | experimental] ...
     ```
 
-```{toctree}
-:hidden:
+## Next steps
 
-Getting Started <README>
-```
+Once the pipeline is installed, follow the [Quickstart](cli_usage.md) tutorial to generate a config and run the pipeline.

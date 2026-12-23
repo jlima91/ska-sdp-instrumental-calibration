@@ -7,7 +7,7 @@ SKA SDP Instrumental Calibration (INST) Pipeline
    :maxdepth: 1
    :caption: Cookbook
 
-   SDP Cookbook <cookbook>
+   SDP Cookbook <https://developer.skao.int/projects/ska-sdp-docs/en/latest/>
 
 .. toctree::
    :maxdepth: 1
@@ -35,7 +35,7 @@ SKA SDP Instrumental Calibration (INST) Pipeline
 
 .. toctree::
    :maxdepth: 1
-   :caption: How-to-Guides
+   :caption: How-to Guides
 
    running_pipeline
    stage_config
@@ -44,7 +44,6 @@ SKA SDP Instrumental Calibration (INST) Pipeline
    how_to/interpret_qa_diagnostics
    how_to/verify_pipeline_outputs
    how_to/setup_dev_environment
-   how_to/run_scripts
 
 .. toctree::
    :maxdepth: 1
