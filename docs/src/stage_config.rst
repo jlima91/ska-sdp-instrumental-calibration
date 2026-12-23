@@ -1,5 +1,3 @@
-:orphan:
-
 Stages and configurations
 #########################
 

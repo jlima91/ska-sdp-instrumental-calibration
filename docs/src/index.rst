@@ -15,16 +15,6 @@ SKA SDP Instrumental Calibration (INST) Pipeline
 
    pipeline_flow
 
-..
-   Hidden from the Pipeline Overview section for now (they are listed
-   under How-to-Guides). To show a page here again, move its name back
-   into the "Pipeline Overview" toctree above.
-
-   running_pipeline
-   stage_config
-   experimental_pipeline
-   sdm_mode
-
 .. toctree::
    :maxdepth: 1
    :caption: Changelog
@@ -37,17 +27,10 @@ SKA SDP Instrumental Calibration (INST) Pipeline
 
    Installation Guide <installation>
 
-..
-   Hidden from the Installation section for now. To show it again, move
-   it back into the "Installation" toctree above.
-
-   DEVELOPMENT
-
 .. toctree::
    :maxdepth: 1
    :caption: Tutorial
 
-   DEVELOPMENT
    cli_usage
 
 .. toctree::
@@ -60,14 +43,6 @@ SKA SDP Instrumental Calibration (INST) Pipeline
    sdm_mode
    how_to/interpret_qa_diagnostics
    how_to/verify_pipeline_outputs
-   how_to/configure_pipeline
-   how_to/setup_dev_environment
-   how_to/run_scripts
-   
-.. Hidden from the How-to-Guides section for now. To show it again, move it back into the "How-to-Guides" toctree above. 
-   how_to/interpret_qa_diagnostics
-   how_to/verify_pipeline_outputs
-   how_to/configure_pipeline
    how_to/setup_dev_environment
    how_to/run_scripts
 
@@ -76,4 +51,4 @@ SKA SDP Instrumental Calibration (INST) Pipeline
    :caption: Reference
 
    api/api
-
+   DEVELOPMENT

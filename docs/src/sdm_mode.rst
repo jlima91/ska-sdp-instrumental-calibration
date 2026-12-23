@@ -1,5 +1,3 @@
-:orphan:
-
 SDM Mode
 ========
 
