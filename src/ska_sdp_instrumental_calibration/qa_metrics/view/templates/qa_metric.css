@@ -107,12 +107,32 @@ dd { margin: 0; font-weight: 600; min-width: 0; }
 }
 .truncate-start bdi { direction: ltr; unicode-bidi: isolate; }
 
+/* Array configuration: the square UV coverage plot at its full size, the
+   stations, a reference for the station tables, across the rest of the
+   width, in as many columns as fit, and no taller than the axes of the
+   plot */
+.array-configuration {
+  --uv-coverage-size: 760px;
+  display: grid; gap: 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--uv-coverage-size));
+}
+.stations-panel, .uv-coverage-panel {
+  display: flex; flex-direction: column; min-width: 0;
+}
+/* contain: size gives the stations no height of their own, so the plot
+   alone sets the height of the row and the stations panel is stretched to
+   it: a long list shrinks to the panel, but for its margins, and scrolls;
+   a short list keeps its own height */
+.stations-panel { contain: size; }
 .stations {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  /* Margins level with the axes frame of the plot, not the edges of its
+     image: the margins of the saved figure put the frame ~17px below the
+     top of a 760px image, and its tick labels ~64px above its bottom */
+  flex: 0 1 auto; min-height: 0; margin: 20px 0 64px;
+  overflow-y: auto; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 12px; align-content: start; box-sizing: border-box;
-  max-height: 260px; overflow-y: auto;
-  margin: 0; padding: 16px; list-style: none;
-  border: 1px solid var(--ska-navy); border-radius: 12px;
+  padding: 16px; list-style: none; border: 1px solid var(--ska-navy);
 }
 .station-pill {
   display: flex; gap: 8px; padding: 6px 12px; font-size: 14px;
@@ -120,7 +140,19 @@ dd { margin: 0; font-weight: 600; min-width: 0; }
 }
 .pill-id { font-weight: 700; }
 .pill-name { font-family: monospace; color: var(--label); }
-.uv-coverage { display: block; width: min(100%, 720px); height: auto; margin: 0 auto; }
+/* Square whatever the margins of the saved figure: contain keeps the plot
+   undistorted within the square */
+.uv-coverage {
+  display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: contain;
+}
+/* Narrow pages: the plot first, the stations below it, scrolling on their
+   own */
+@media (max-width: 900px) {
+  .array-configuration { grid-template-columns: minmax(0, 1fr); }
+  .uv-coverage-panel { order: -1; }
+  .stations-panel { contain: none; }
+  .stations { max-height: 260px; margin-bottom: 0; }
+}
 
 /* Tables: sortable headers and pagination footer */
 .table-card { border: 1px solid var(--line); border-radius: 4px; }

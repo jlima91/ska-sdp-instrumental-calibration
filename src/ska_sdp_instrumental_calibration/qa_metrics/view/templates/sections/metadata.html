@@ -21,20 +21,27 @@
   </dl>
 </section>
 
-<section class="subsection">
-  <h3>Array Configuration</h3>
-  <ul class="stations">
-    {% for station_id, station_name in metadata.station_configuration.station_names.items() %}
-    {{ station_pill(station_id, station_name) }}
-    {% endfor %}
-  </ul>
+{# Stations and UV coverage side by side: the plot sets the height of the
+   row; a long station list scrolls within it, a short one stays short. On
+   narrow pages, the plot comes first. See .array-configuration in
+   qa_metric.css #}
+<section class="subsection array-configuration">
+  <div class="stations-panel">
+    <h3>Array Configuration</h3>
+    <ul class="stations">
+      {% for station_id, station_name in metadata.station_configuration.station_names.items() %}
+      {{ station_pill(station_id, station_name) }}
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="uv-coverage-panel">
+    <h3>UV Coverage</h3>
+    {# uv_coverage_plot is always defined: None when it could not be drawn #}
+    {% if metadata.uv_coverage_plot %}
+    {{ plot_image(metadata.uv_coverage_plot, alt="UV coverage", css_class="uv-coverage") }}
+    {% else %}
+    {{ error_message("No UV coverage plot could be drawn: see QA metric log for the reason.") }}
+    {% endif %}
+  </div>
 </section>
 
-<section class="subsection">
-  <h3>UV Coverage</h3>
-  {% for plot in metadata.uv_coverage_plots %}
-  {{ plot_image(plot, alt="UV coverage", css_class="uv-coverage") }}
-  {% else %}
-  {{ error_message("No UV coverage plot could be drawn: see QA metric log for the reason.") }}
-  {% endfor %}
-</section>

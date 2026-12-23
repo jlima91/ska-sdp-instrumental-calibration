@@ -4,14 +4,6 @@ plots directory of their report, given by the report: the generic drawing
 of the plots of a section, used by the plot services of each section,
 e.g. :mod:`.delay_plots`.
 
-A section declares its kinds of plot as a list of ``draw_ms_plots``
-functions: each takes the run metadata of the field and the plots
-directory, looks up and reads its input products through
-:mod:`..repository`, e.g. its delay table, draws its plots to the plots
-directory and returns their paths. To add the plots of a section, write a
-``<part>_plots`` service module with its drawings, and draw them with
-:func:`draw_uv_plot`.
-
 The plots shown on the plots pages of the report sections are drawn
 apart from the reports: :func:`.report.generate_qa_metric` collects the
 :class:`..domain.plots.Plot` of each plot of every report of a run, and
@@ -22,16 +14,12 @@ the process may run on.
 import logging
 import multiprocessing
 import os
-import traceback
-from typing import Callable
 
 from ..domain.plots import Plot
 from ..exceptions import RunMetadataError
 from ..repository.field_metadata import FieldMetadata
 
 logger = logging.getLogger(__name__)
-
-MSPlotDrawer = Callable[[FieldMetadata, str], list[str]]
 
 
 def get_plot_dir(report_folder: str, field_metadata: FieldMetadata) -> str:
@@ -58,67 +46,6 @@ def get_plot_dir(report_folder: str, field_metadata: FieldMetadata) -> str:
     )
     os.makedirs(plots_dir, exist_ok=True)
     return plots_dir
-
-
-def draw_uv_plot(
-    field_metadata: FieldMetadata,
-    plot_kinds: list[MSPlotDrawer],
-    report_folder: str,
-) -> list[str]:
-    """
-    Draw each kind of plot for each measurement set of a field.
-
-    Each kind of plot is drawn on its own, so one that cannot be drawn
-    leaves out only its plots: its error is collected, and
-    all errors are logged together once every plot is tried. Errors other
-    than a missing or unreadable input are bugs, logged with their
-    traceback. No error is raised, so plots never fail their section.
-
-    Parameters
-    ----------
-    field_metadata : FieldMetadata
-        Run metadata of the field.
-    plot_kinds : list[MSPlotDrawer]
-        ``draw_ms_plots`` of each kind of plot, called with the run
-        metadata of the field and the plots directory.
-    report_folder : str
-        Report folder of the measurement set; the plots are saved in its
-        plots directory, see :func:`get_plot_dir`.
-
-    Returns
-    -------
-    list[str]
-        Paths of the drawn plots, as written. The report makes them
-        relative to the page that shows them.
-    """
-    plot_paths: list[str] = []
-    errors: list[str] = []
-
-    plots_dir = get_plot_dir(report_folder, field_metadata)
-
-    for draw_ms_plots in plot_kinds:
-
-        try:
-            plot_paths.extend(draw_ms_plots(field_metadata, plots_dir))
-        except RunMetadataError as error:
-            errors.append(
-                f"{draw_ms_plots.__name__} of field "
-                f"{field_metadata.field_name}: {error}"
-            )
-        except Exception:
-            errors.append(
-                f"{draw_ms_plots.__name__} of field "
-                f"{field_metadata.field_name}: {traceback.format_exc()}"
-            )
-
-    if errors:
-        logger.warning(
-            "Plots of field %s not drawn:\n%s",
-            field_metadata.field_name,
-            "\n".join(errors),
-        )
-
-    return plot_paths
 
 
 def _run_plotter(plot: Plot):

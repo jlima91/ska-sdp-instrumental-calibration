@@ -3,8 +3,9 @@ Plots of the metadata summary of a field, drawn from its run metadata to
 the plots directory of its report, and shown next to its array
 configuration: its UV coverage.
 
-To add a metadata plot, write its ``_<name>_plot`` drawing here and add it
-to the plot kinds drawn by :func:`get_metadata_plots` (see :mod:`.plots`).
+The metadata plot is drawn while its report is built, not in the pool of
+:func:`.plots.draw_plots`: it is cheap, and the metadata section needs to
+know whether it was drawn.
 """
 
 import os
@@ -14,21 +15,18 @@ import numpy as np
 from ..exceptions import RunMetadataError
 from ..repository import metadata as repository
 from ..repository.field_metadata import FieldMetadata
-from .plots import draw_uv_plot
+from .plots import get_plot_dir
 from .plotting.uv_coverage import plot_uv_coverage
 from .uv_coverage import get_uv_coverage
 
 _METADATA_PLOT_NAME = "metadata"
 
 
-def get_metadata_plots(
+def get_metadata_plot(
     field_metadata: FieldMetadata, report_folder: str
-) -> list[str]:
+) -> str:
     """
-    Draw the metadata plots of a field.
-
-    A plot that cannot be drawn is logged and left out: see
-    :func:`.plots.draw_uv_plot`.
+    Draw the UV coverage plot of a field.
 
     Parameters
     ----------
@@ -36,35 +34,13 @@ def get_metadata_plots(
         Run metadata of the field, with its station positions, timestamps
         and phase centre.
     report_folder : str
-        Report folder of the measurement set; the plots are saved in its
-        plots directory.
+        Report folder of the measurement set; the plot is saved in its
+        plots directory, see :func:`.plots.get_plot_dir`.
 
     Returns
     -------
-    list[str]
-        Paths of the drawn plots, as written.
-    """
-    return draw_uv_plot(field_metadata, [_uv_coverage_plot], report_folder)
-
-
-def _uv_coverage_plot(
-    field_metadata: FieldMetadata, plots_dir: str
-) -> list[str]:
-    """
-    Draw the UV coverage of a field.
-
-    Parameters
-    ----------
-    field_metadata : FieldMetadata
-        Run metadata of the field, with its station positions, timestamps
-        and phase centre.
-    plots_dir : str
-        Directory to save the plot to.
-
-    Returns
-    -------
-    list[str]
-        Path of the saved plot.
+    str
+        Path of the drawn plot, as written.
 
     Raises
     ------
@@ -88,8 +64,9 @@ def _uv_coverage_plot(
         phase_centre["dec"],
     )
 
-    return [
-        plot_uv_coverage(
-            uv_coverage, os.path.join(plots_dir, _METADATA_PLOT_NAME)
-        )
-    ]
+    # Created only once the plot can be drawn, so a field without its
+    # metadata leaves no empty plots directory
+    plots_dir = get_plot_dir(report_folder, field_metadata)
+    return plot_uv_coverage(
+        uv_coverage, os.path.join(plots_dir, _METADATA_PLOT_NAME)
+    )

@@ -109,8 +109,8 @@ def _assert_plots(plots_section, title, expected, field_metadata):
 
 @pytest.fixture(autouse=True)
 def metadata_plots():
-    with patch(f"{CONTROLLER}.get_metadata_plots") as metadata:
-        metadata.return_value = ["/qa/report/ms_a/plots/uv_coverage.png"]
+    with patch(f"{CONTROLLER}.get_metadata_plot") as metadata:
+        metadata.return_value = "/qa/report/ms_a/plots/uv_coverage.png"
         yield metadata
 
 
@@ -132,10 +132,32 @@ def test_should_get_metadata_section_of_a_field(
         ),
         # Stations as recorded by load_data
         station_configuration=StationConfiguration(STATION_NAMES),
-        uv_coverage_plots=["plots/uv_coverage.png"],
+        uv_coverage_plot="plots/uv_coverage.png",
     )
     # Stations are recorded by load_data: no gaintable is read
     read_gaintable_mock.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [RunMetadataError("No phase centre recorded"), ValueError("bug")],
+)
+def test_should_get_metadata_section_without_uv_coverage_plot_not_drawn(
+    metadata_plots, field_metadata, error
+):
+    metadata_plots.side_effect = error
+
+    with patch(f"{CONTROLLER}.logger") as logger_mock:
+        section = section_registry.build(
+            MetadataSection, field_metadata, **BUILD_KWARGS
+        )
+
+    # The tables are kept: only the plot is left out, and logged
+    assert section.uv_coverage_plot is None
+    assert section.station_configuration == StationConfiguration(STATION_NAMES)
+    logger_mock.warning.assert_called_once_with(
+        "UV coverage plot of field %s not drawn", "field_a", exc_info=True
+    )
 
 
 def test_should_join_observation_parameters_of_all_ms_along_time(

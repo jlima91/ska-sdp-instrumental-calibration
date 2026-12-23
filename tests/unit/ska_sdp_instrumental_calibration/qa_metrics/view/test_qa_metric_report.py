@@ -3,6 +3,11 @@ import os
 import pytest
 from mock import MagicMock
 
+from ska_sdp_instrumental_calibration.qa_metrics.domain.metadata import (
+    FileInformation,
+    ObservationParameters,
+    StationConfiguration,
+)
 from ska_sdp_instrumental_calibration.qa_metrics.domain.plots import Plot
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     QAReportException,
@@ -14,6 +19,7 @@ from ska_sdp_instrumental_calibration.qa_metrics.view.sections import (
     CableDelaysSection,
     ErrorSection,
     FlaggingStatisticsSection,
+    MetadataSection,
     PlotsSection,
 )
 from ska_sdp_instrumental_calibration.qa_metrics.view.tables import (
@@ -42,6 +48,22 @@ def _report(*sections):
 def _cable_delays_section(plots):
     return CableDelaysSection(
         columns=CABLE_DELAYS_COLUMNS, rows=[], plots=plots
+    )
+
+
+def _metadata_section(uv_coverage_plot):
+    return MetadataSection(
+        file_information=FileInformation(
+            input_ms=["/data/a.ms"], output_path="/qa/dir"
+        ),
+        observation_parameters=ObservationParameters(
+            start_time=5.0,
+            observation_length=30.0,
+            integration_time=10.0,
+            channels=64,
+        ),
+        station_configuration=StationConfiguration({"station_a": "0"}),
+        uv_coverage_plot=uv_coverage_plot,
     )
 
 
@@ -190,3 +212,30 @@ def test_should_list_plots_of_every_section_in_section_order(delay_plots):
     )
 
     assert report.plots == flagging_plots.plots + delay_plots.plots
+
+
+def test_should_show_uv_coverage_plot_beside_the_stations(text_files):
+    _report(
+        _metadata_section("plots/field_a/metadata_uv_coverage.png")
+    ).write_report_to_dir(REPORT_FOLDER)
+
+    page = text_files[REPORT_PAGE]
+    start = page.index('class="subsection array-configuration"')
+    array_configuration = page[start:]
+    assert 'class="stations-panel"' in array_configuration
+    assert (
+        '<img class="uv-coverage" '
+        'src="plots/field_a/metadata_uv_coverage.png"' in array_configuration
+    )
+    assert "No UV coverage plot could be drawn" not in page
+
+
+def test_should_show_message_if_uv_coverage_plot_could_not_be_drawn(
+    text_files,
+):
+    # uv_coverage_plot is None, not undefined: no image of a None path
+    _report(_metadata_section(None)).write_report_to_dir(REPORT_FOLDER)
+
+    page = text_files[REPORT_PAGE]
+    assert "No UV coverage plot could be drawn" in page
+    assert 'class="uv-coverage"' not in page

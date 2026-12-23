@@ -6,9 +6,8 @@ from mock import patch
 from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
     RunMetadataError,
 )
-from ska_sdp_instrumental_calibration.qa_metrics.service import metadata_plots
 from ska_sdp_instrumental_calibration.qa_metrics.service.metadata_plots import (  # noqa: E501
-    get_metadata_plots,
+    get_metadata_plot,
 )
 
 METADATA_PLOTS = (
@@ -16,37 +15,30 @@ METADATA_PLOTS = (
 )
 
 
-@patch(f"{METADATA_PLOTS}.draw_uv_plot")
-def test_should_draw_uv_coverage_plot_of_the_field(
-    draw_uv_plot_mock, field_metadata
-):
-    plots = get_metadata_plots(field_metadata, "/qa/report/ms_a")
-
-    draw_uv_plot_mock.assert_called_once_with(
-        field_metadata, [metadata_plots._uv_coverage_plot], "/qa/report/ms_a"
-    )
-    assert plots == draw_uv_plot_mock.return_value
-
-
 @patch(
     f"{METADATA_PLOTS}.plot_uv_coverage",
     return_value="/plots/metadata_uv_coverage.png",
 )
 def test_should_draw_uv_coverage_of_each_baseline_at_each_timestamp(
-    plot_mock, field_metadata
+    plot_mock, field_metadata, tmp_path
 ):
-    plots = metadata_plots._uv_coverage_plot(field_metadata, "/plots")
+    plot = get_metadata_plot(field_metadata, str(tmp_path))
 
     uv_coverage, path_prefix = plot_mock.call_args.args
     assert uv_coverage.u.shape == (3, 1)
-    assert path_prefix == os.path.join("/plots", "metadata")
-    assert plots == ["/plots/metadata_uv_coverage.png"]
+    assert path_prefix == os.path.join(
+        str(tmp_path), "plots", "field_a", "metadata"
+    )
+    assert plot == "/plots/metadata_uv_coverage.png"
 
 
 def test_should_raise_if_phase_centre_is_not_recorded(
-    build_field_metadata,
+    build_field_metadata, tmp_path
 ):
     field_metadata = build_field_metadata(phase_centre=None)
 
     with pytest.raises(RunMetadataError, match="phase centre"):
-        metadata_plots._uv_coverage_plot(field_metadata, "/plots")
+        get_metadata_plot(field_metadata, str(tmp_path))
+
+    # No plot is drawn, so no plots directory is left behind
+    assert not (tmp_path / "plots").exists()

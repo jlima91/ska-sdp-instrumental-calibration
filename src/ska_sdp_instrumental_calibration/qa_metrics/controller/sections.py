@@ -24,6 +24,7 @@ them by name, and private ones would look unused. Call them through
 sections.
 """
 
+import logging
 import os
 from functools import partial
 
@@ -54,7 +55,7 @@ from ..service.delay_plots import (
 )
 from ..service.flagging_plots import curve_fit_plot, gain_flagging_plot
 from ..service.flagging_statistics import get_flagged_from_gaintable
-from ..service.metadata_plots import get_metadata_plots
+from ..service.metadata_plots import get_metadata_plot
 from ..service.metadata_summary import (
     get_channels,
     get_file_information,
@@ -79,6 +80,7 @@ from ..view.tables import (
 )
 from .section_registry import SectionRegistry
 
+logger = logging.getLogger(__name__)
 section_registry = SectionRegistry()
 
 
@@ -177,7 +179,7 @@ def metadata_section(
         timestamps and integration time, its stations, optionally its
         channels.
     report_folder : str
-        Report folder of the measurement set; the metadata plots are
+        Report folder of the measurement set; the UV coverage plot is
         saved in its plots directory.
     **kwargs
         Other keyword arguments of the report, ignored.
@@ -186,7 +188,8 @@ def metadata_section(
     -------
     MetadataSection
         File information, observation parameters and stations of the
-        field, with its UV coverage plot.
+        field, with its UV coverage plot. A plot that cannot be drawn is
+        logged and left out, and never fails the section.
 
     Raises
     ------
@@ -194,6 +197,20 @@ def metadata_section(
         If the measurement sets, timestamps, integration time or stations
         are not recorded.
     """
+
+    try:
+        uv_coverage_plot = os.path.relpath(
+            get_metadata_plot(field_metadata, report_folder), report_folder
+        )
+    except Exception:
+        # The plot is not worth the tables of the section: the section
+        # shows that it could not be drawn, the log says why
+        logger.warning(
+            "UV coverage plot of field %s not drawn",
+            field_metadata.field_name,
+            exc_info=True,
+        )
+        uv_coverage_plot = None
 
     return MetadataSection(
         file_information=get_file_information(field_metadata),
@@ -203,10 +220,7 @@ def metadata_section(
             get_channels(field_metadata),
         ),
         station_configuration=get_station_configuration(field_metadata),
-        uv_coverage_plots=[
-            os.path.relpath(plot, report_folder)
-            for plot in get_metadata_plots(field_metadata, report_folder)
-        ],
+        uv_coverage_plot=uv_coverage_plot,
     )
 
 

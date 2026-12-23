@@ -11,25 +11,12 @@ from ska_sdp_instrumental_calibration.qa_metrics.exceptions import (
 from ska_sdp_instrumental_calibration.qa_metrics.service.plots import (
     _run_plotter,
     draw_plots,
-    draw_uv_plot,
 )
 
 PLOTS = "ska_sdp_instrumental_calibration.qa_metrics.service.plots"
 REPORT_FOLDER = "/qa/report/ms_a"
 SRC = "plots/field_a/gain_flagging.png"
 PATH = f"{REPORT_FOLDER}/{SRC}"
-
-
-def _fail_for_missing_input(field_metadata, plots_dir):
-    raise RunMetadataError("No gain fits recorded")
-
-
-def _uv_coverage_plot(field_metadata, plots_dir):
-    return [f"{plots_dir}/metadata_uv_coverage.png"]
-
-
-def _buggy_plot(field_metadata, plots_dir):
-    raise ZeroDivisionError("bug in the plot")
 
 
 def _draw_plot(field_metadata, path):
@@ -117,21 +104,3 @@ def test_should_raise_error_of_plots_that_cannot_be_sent():
         pool.map.side_effect = TypeError("cannot pickle")
         with pytest.raises(TypeError, match="cannot pickle"):
             draw_plots(plots)
-
-
-def test_should_log_kinds_of_plot_that_cannot_be_drawn_together(
-    field_metadata,
-):
-    with patch(f"{PLOTS}.logger") as logger_mock:
-        plots = draw_uv_plot(
-            field_metadata,
-            [_fail_for_missing_input, _buggy_plot, _uv_coverage_plot],
-            "/qa/report/ms_a",
-        )
-
-    assert plots == ["/qa/report/ms_a/plots/field_a/metadata_uv_coverage.png"]
-    not_drawn = logger_mock.warning.call_args.args[2]
-    assert "_fail_for_missing_input of field field_a: No gain fits" in (
-        not_drawn
-    )
-    assert "ZeroDivisionError: bug in the plot" in not_drawn
