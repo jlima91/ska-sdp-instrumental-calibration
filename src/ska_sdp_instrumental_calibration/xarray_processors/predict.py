@@ -9,6 +9,7 @@ from ska_sdp_datamodels.visibility import Visibility
 
 from ..data_managers.beams import BeamsFactory
 from ..data_managers.sky_model import GlobalSkyModel, LocalSkyModel
+from ..numpy_processors.predictors import Predictor, PythonPredictor
 from ._utils import as_dask_scalar, unwrap_dask_scalar, with_chunks
 
 logger = logging.getLogger(__name__)
@@ -16,8 +17,10 @@ logger = logging.getLogger(__name__)
 
 def _predict_vis_ufunc(
     uvw: np.ndarray,
+    time: np.ndarray,
     local_sky_model: np.ndarray | LocalSkyModel,
     frequency: np.ndarray,
+    channel_bandwidth: np.ndarray,
     beams_factory: np.ndarray | BeamsFactory | None,
     station_rm: np.ndarray | None,
     polarisation: np.ndarray,
@@ -25,14 +28,17 @@ def _predict_vis_ufunc(
     antenna2: np.ndarray,
     phasecentre: SkyCoord,
     output_dtype: type = np.complex64,
+    predictor: Predictor | None = None,
 ) -> np.ndarray:
     """
     A helper function which bridges the gap between
-    LocalSkyModel.create_vis and predict_vis_new functions
+    xarray.apply_ufunc and predictor.predict
 
     :param uvw: (time, frequency, baselineid, spatial)
+    :param time: (time, frequency)
     :param local_sky_model: LocalSkyModel, or 0-d object array wrapping it
     :param frequency: (frequency,)
+    :param channel_bandwidth: (frequency,)
     :param beams_factory: BeamsFactory or None, or 0-d object array
         wrapping it
     :param station_rm: (nant,) or None
@@ -41,25 +47,34 @@ def _predict_vis_ufunc(
     :param antenna2: (nant,)
     :param phasecentre
     :param output_dtype
+    :param predictor: Predictor to use. If None, the python predictor is
+        used.
 
     returns: (time, frequency, baselineid, polarisation)
     """
-    # Need to remove extra frequency dimension from uvw
+    # Need to remove extra frequency dimension from uvw and time
     uvw_shape = uvw.shape
     uvw = uvw.reshape(uvw_shape[0], *uvw_shape[2:])
+    time = time.reshape(-1)
 
     local_sky_model = unwrap_dask_scalar(local_sky_model)
     beams_factory = unwrap_dask_scalar(beams_factory)
 
-    return local_sky_model.create_vis(
+    if predictor is None:
+        predictor = PythonPredictor()
+
+    return predictor.predict(
         uvw,
+        time,
         frequency,
-        polarisation,
-        phasecentre,
-        antenna1,
-        antenna2,
+        channel_bandwidth,
+        local_sky_model,
         beams_factory,
         station_rm,
+        polarisation,
+        antenna1,
+        antenna2,
+        phasecentre,
         output_dtype,
     ).transpose(
         0,
@@ -76,6 +91,7 @@ def predict_vis(
     soln_interval_slices: list[slice],
     beams_factory: Optional[BeamsFactory] = None,
     station_rm: Optional[xr.DataArray] = None,
+    predictor: Optional[Predictor] = None,
 ) -> Visibility:
     """
     Predict visibilities from a Global Sky Model (Distributed).
@@ -113,6 +129,9 @@ def predict_vis(
     station_rm
         Station-based Rotation Measures (RM) for ionospheric Faraday rotation
         simulation. If provided, it is passed to the prediction kernel.
+    predictor
+        Predictor whose ``.predict()`` method is called for every chunk.
+        If None, :py:class:`PythonPredictor` is used.
 
     Returns
     -------
@@ -138,14 +157,27 @@ def predict_vis(
         antenna2=vis.antenna2,
         phasecentre=vis.phasecentre,
         output_dtype=vis.vis.dtype,
+        predictor=predictor,
     )
 
-    # Process frequency
-    # Convert frequency to a chunked dask array
+    # Process time
+    # Chunked like uvw, and sliced per solution interval below
+    time_xdr = xr.DataArray(vis.time, name="time_xdr").pipe(
+        with_chunks, vis.chunksizes
+    )
+
+    # Process frequency and channel bandwidth
+    # Convert them to chunked dask arrays
     frequency_xdr = xr.DataArray(vis.frequency, name="frequency_xdr").pipe(
         with_chunks, vis.chunksizes
     )
     common_input_args.append(frequency_xdr)
+    common_input_core_dims.append([])
+
+    channel_bandwidth_xdr = xr.DataArray(
+        vis.channel_bandwidth, name="channel_bandwidth_xdr"
+    ).pipe(with_chunks, vis.chunksizes)
+    common_input_args.append(channel_bandwidth_xdr)
     common_input_core_dims.append([])
 
     # Process beams_factory
@@ -184,10 +216,12 @@ def predict_vis(
         predicted_per_soln_time: xr.DataArray = xr.apply_ufunc(
             _predict_vis_ufunc,
             vis.uvw.isel(time=slc),
+            time_xdr.isel(time=slc),
             as_dask_scalar(local_sky_model, name="local_sky_model"),
             *common_input_args,
             input_core_dims=[
                 ["baselineid", "spatial"],
+                [],
                 [],
                 *common_input_core_dims,
             ],

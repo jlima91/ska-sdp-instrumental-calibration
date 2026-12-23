@@ -188,6 +188,16 @@ class Telescope:
                     self._initialize_everybeam_telescope()
 
     @property
+    def ms_path(self) -> str:
+        """Path of the measurement set the telescope is read from."""
+        return self._ms_path
+
+    @property
+    def element_response_model_name(self) -> str:
+        """Name of the everybeam element response model."""
+        return self._element_response_model_name
+
+    @property
     def type(self) -> type:
         """
         Get the underlying telescope model type.

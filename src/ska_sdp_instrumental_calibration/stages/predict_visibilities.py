@@ -10,6 +10,7 @@ from ska_sdp_piper.piper import CLIArgument, ConfigurableStage
 from ..data_managers.beams import BeamsFactory
 from ..data_managers.sky_model import GlobalSkyModel
 from ..data_managers.telescope import Telescope
+from ..numpy_processors.predictors import Predictor
 from ..xarray_processors.apply import apply_gaintable_to_dataset
 from ..xarray_processors.beams import prediction_central_beams
 from ..xarray_processors.predict import predict_vis
@@ -100,6 +101,14 @@ def predict_visibilities(
             are unspecified."""
         ),
     ] = -0.78,
+    predictor: Annotated[
+        Literal["python", "dp3"],
+        Field(
+            description="""Backend used to predict the model visibilities.
+            "python" uses the INST DFT, "dp3" an in-memory DP3 predict step
+            (requires the optional dp3 package)."""
+        ),
+    ] = "python",
 ):
     """
     Predict model visibilities using a local sky model.
@@ -148,6 +157,9 @@ def predict_visibilities(
     alpha0: float
         Nominal alpha value to use when fitted
         data are unspecified. Default is -0.78.
+    predictor: str
+        Backend used to predict the model visibilities, "python" or "dp3".
+        Default is "python".
 
     Returns
     -------
@@ -198,6 +210,11 @@ def predict_visibilities(
         gaintable.time.data,
         gaintable.soln_interval_slices,
         beams_factory,
+        predictor=Predictor.get_predictor(
+            predictor,
+            configuration=vis.configuration,
+            integration_time=float(vis.integration_time.data[0]),
+        ),
     )
 
     central_beams = None
