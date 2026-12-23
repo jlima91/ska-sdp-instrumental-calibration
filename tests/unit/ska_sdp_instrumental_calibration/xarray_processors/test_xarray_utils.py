@@ -6,6 +6,7 @@ from mock import MagicMock, patch
 
 from ska_sdp_instrumental_calibration.xarray_processors._utils import (
     as_dask_scalar,
+    normalize_data,
     parse_antenna,
     simplify_baselines_dim,
     unwrap_dask_scalar,
@@ -301,3 +302,18 @@ def test_unwrap_dask_scalar_returns_non_ndarray_as_is():
     obj = object()
 
     assert unwrap_dask_scalar(obj) is obj
+
+
+def test_normalize_data_scales_by_l1_norm_ignoring_nan():
+    data = np.array([1.0, np.nan, 3.0])
+
+    np.testing.assert_allclose(normalize_data(data), [0.25, np.nan, 0.75])
+
+
+def test_normalize_data_scales_by_l1_norm_of_reference():
+    reference = np.array([1.0, np.nan, 3.0])
+
+    np.testing.assert_allclose(
+        normalize_data(np.array([2.0, 4.0]), reference=reference),
+        [0.5, 1.0],
+    )

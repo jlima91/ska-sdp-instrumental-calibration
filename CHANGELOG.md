@@ -2,7 +2,43 @@
 
 ## main
 
+## 2.1.0
+
 1. `clean-with-gains` also accepts `--help`, like the other utility tools.
+2. Fix the `flag_gain` stage:
+    - A fully flagged antenna no longer crashes the stage.
+    - `soltype: real-imag` no longer fails with "assignment destination is read-only". It now uses the same phasor fit as the other soltypes instead of a 3-channel running median, which flagged most channels of clean gains with a delay.
+    - `soltype: real-imag` is pre-flagged on the gain amplitude instead of the real and imag parts separately, which doubled the false flags on clean, near-constant gains.
+    - NaN or infinite gains are flagged instead of crashing the fit.
+    - Negative delays are fitted correctly; the initial guess used to drop their sign.
+    - Phases either side of ±180° are no longer flagged as outliers. Residuals are wrapped, and the pre-flag measures phases about their circular median with wrapped deviations; its linear median flagged about half of the clean channels of a phase centred on ±180°.
+    - The phasor model is fitted on a centred, scaled frequency axis, so the fit no longer runs out of function evaluations.
+    - The rolling RMS ignores flagged channels instead of blanking out their neighbours.
+    - The flagging statistics count flags in every polarization, not only XX.
+    - With `normalize_gains`, the curve fit plot scales the fit like the data.
+3. `normalize_gains` in `flag_gain` only affects the curve fit plot, and is removed from `flag_on_gains`.
+4. `generate_channel_rm` keeps the flags of its input gaintable. It re-solves from a reset table, which used to drop every flag set by the bandpass solver and `flag_gain`, so the exported gaintable had none. Flags are applied per Jones matrix: if any polarization is flagged, all four get zero weight and keep their input gains, so no partly flagged Jones (e.g. flagged diagonals with unflagged cross-pols carrying the rotation) is exported.
+5. The `generate_channel_rm` bandpass stages plot is written again when the reference antenna has flagged (zeroed) gains. Those channels are left blank instead of failing the plot with "Singular matrix".
+6. Add the `external_tec_fits` option to `ionospheric_delay`. When set to an OSKAR TEC-screen FITS file, the ionospheric gains are computed from the screen instead of being solved from the visibilities. It needs the array centre (`OBSERVATION::ARRAY_CENTER`) of the MS, so visibility caches (`cache_directory`) written by earlier versions must be regenerated to use it.
+7. Add the `external_tec_fits` option to `generate_channel_rm`. When set, each station's rotation measure is computed from the OSKAR TEC screen and the IGRF-14 geomagnetic field instead of being estimated from the bandpass gains. The RM spectrum plot is skipped in this mode. Adds the `ppigrf` dependency.
+8. Make the `generate_channel_rm` RM estimate robust:
+    - The rotation angle per channel is taken from one circular-hand product instead of unwrapping each hand along frequency, so noisy or flagged channels no longer corrupt their neighbours.
+    - The peak is refined with a bounded search instead of `curve_fit`, which could fail to converge.
+    - Flagged and non-finite channels are left out of the fit, and NaN gains no longer crash the stage.
+    - Stations with no peak above `peak_threshold`, the reference antenna and fully flagged stations get an RM of 0.
+    - The RM search grid no longer depends on the channel order (descending frequencies gave an empty grid).
+9. Add the `max_rm` option to `generate_channel_rm`, the upper limit on the absolute RM searched. It defaults to 50 rad/m^2; before, the limit followed from the channel spacing, which gave very large search grids for narrow channels. Set it to `null` for the old behaviour.
+10. `plot_rm_config.station` in `generate_channel_rm` defaults to `null`, which plots the station with the largest absolute RM relative to the reference antenna. It used to default to station 0.
+11. Fix the RM plots: a station name as `refant` no longer crashes the stage, and the imaginary parts in the bandpass stages and RM plots are taken from the right indices.
+12. Log the time taken to build and compute the dask graph.
+13. **Changed:** `scripts/user/inst.sh` keeps all files of a run in `--output-dir`, which is now the working directory of the pipeline:
+    - `--output-dir` defaults to `$PWD/inst-run` instead of `$PWD/output`.
+    - Pipeline outputs go to `<output-dir>/output/`, reports to `<output-dir>/reports/`.
+    - `captured.log`, the slurm output file and the slurm job details go to `<output-dir>/logs/`.
+    - `--memory-per-worker` defaults to `auto` instead of `16GB`.
+    - Relative input paths are made absolute.
+14. `scripts/dev/run.sh` is renamed `scripts/dev/run_inst.sh`.
+15. Rework the documentation: the Calibration Flow page is now Pipeline Flow (`pipeline_flow.html`), with draw.io diagrams of every stage, and a new Running the Pipeline page describes the helper scripts and dask setups.
 
 ## 2.0.0
 

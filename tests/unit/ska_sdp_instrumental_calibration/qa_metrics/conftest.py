@@ -299,7 +299,7 @@ def delaytable(stations):
         offset=delay / 10,
         time=np.array([100.0, 200.0, 300.0]),
         antenna_name=np.array(list(stations)),
-        pol=["XX", "YY"],
+        polarization=["XX", "YY"],
     )
 
 
@@ -328,7 +328,7 @@ def _delaytable_h5parm(delaytable):
             "offset": delaytable.offset.data,
             "time": delaytable.time.data,
             "ant": to_null_terminated_bytes(delaytable.antenna_name.data),
-            "pol": to_null_terminated_bytes(delaytable.pol.data),
+            "pol": to_null_terminated_bytes(delaytable.polarization.data),
         }
     }
 

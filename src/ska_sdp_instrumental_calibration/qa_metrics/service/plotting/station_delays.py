@@ -51,7 +51,7 @@ def plot_station_delays(delaytable, station_xyz, path):
         cbar = fig.colorbar(sc, ax=ax, shrink=0.5, aspect=10)
         cbar.set_label("Delay (ns)", rotation=270, labelpad=15)
         ax.grid()
-        ax.set_title(delaytable.pol.data[idx])
+        ax.set_title(delaytable.polarization.data[idx])
 
     for idx, ax in enumerate(subfigs[1]):
         sc = ax.plot(
@@ -60,7 +60,7 @@ def plot_station_delays(delaytable, station_xyz, path):
         )
         ax.set_xlabel("Stations")
         ax.set_ylabel("Delay (ns)")
-        ax.set_title(delaytable.pol.data[idx])
+        ax.set_title(delaytable.polarization.data[idx])
         ax.tick_params(axis="x", rotation=90)
 
     plt.savefig(path)

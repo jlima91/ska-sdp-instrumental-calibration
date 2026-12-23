@@ -25,7 +25,7 @@ class DelayTable(xr.Dataset):
 
     - antenna_name: antenna names, ``[nants]``.
 
-    - pol: polarisation labels, e.g. ``['XX', 'YY']``, ``[npol]``.
+    - polarization: polarisation labels, e.g. ``['XX', 'YY']``, ``[npol]``.
 
     **Data variables**
 
@@ -43,14 +43,14 @@ class DelayTable(xr.Dataset):
     Here is an example::
 
         <xarray.DelayTable>
-        Dimensions:       (time: 1, antenna_name: 115, pol: 2)
+        Dimensions:       (time: 1, antenna_name: 115, polarization: 2)
         Coordinates:
           * time          (time) float64 5.085e+09
           * antenna_name  (antenna_name) <U7 'C1' 'C2' ... 'S16-6'
-          * pol           (pol) <U2 'XX' 'YY'
+          * polarization  (polarization) <U2 'XX' 'YY'
         Data variables:
-            delay         (time, antenna_name, pol) float64 ...
-            offset        (time, antenna_name, pol) float64 ...
+            delay         (time, antenna_name, polarization) float64 ...
+            offset        (time, antenna_name, polarization) float64 ...
         Attributes:
             data_model:     DelayTable
     """
@@ -67,7 +67,7 @@ class DelayTable(xr.Dataset):
         offset: np.ndarray,
         time: np.ndarray,
         antenna_name: np.ndarray,
-        pol: list[str],
+        polarization: list[str],
     ) -> "DelayTable":
         """
         Create a DelayTable instance directly from numpy arrays.
@@ -85,15 +85,15 @@ class DelayTable(xr.Dataset):
             reference epoch ``[ntimes]``.
         antenna_name
             Antenna names ``[nants]``.
-        pol
+        polarization
             Polarisation labels, e.g. ``['XX', 'YY']``.
         """
         coords = {
             "time": time,
             "antenna_name": antenna_name,
-            "pol": list(pol),
+            "polarization": list(polarization),
         }
-        dims = ["time", "antenna_name", "pol"]
+        dims = ["time", "antenna_name", "polarization"]
         datavars = {
             "delay": xr.DataArray(delay, dims=dims),
             "offset": xr.DataArray(offset, dims=dims),
@@ -120,13 +120,16 @@ def calculate_delays_from_gain(
     -------
         A dataset holding delay data
     """
-    # Delay fit needs the whole band, so only frequency is rechunked.
-    # Time and antenna keep the gaintable chunks, so that delays for
-    # all antennas in a chunk are calculated in a single task.
-    gain = gaintable["CALPARAM_GAIN"].chunk(frequency=-1)
-    weight = gaintable["CALPARAM_WEIGHT"].chunk(frequency=-1)
-    # We calculate delays only for the diagonal terms
-    pols = gaintable["polarization"].data[[0, 3]].tolist()
+    # The gaintable is small, so all delays are calculated in a single
+    # task. Same rechunk as in apply_delay_to_gaintable, so dask shares
+    # the keys and computes it once.
+    gain = gaintable["CALPARAM_GAIN"].chunk(-1)
+    weight = gaintable["CALPARAM_WEIGHT"].chunk(-1)
+
+    # Delays are calculated only for the diagonal pols, e.g. XX and YY.
+    # The ufunc selects them by their position in the polarization axis.
+    pols = [str(p) for p in gaintable["polarization"].values if p[0] == p[1]]
+    pol_indices = gaintable.get_index("polarization").get_indexer(pols)
 
     with warnings.catch_warnings():
         # apply_ufunc throws a false warning, when it detects that
@@ -142,22 +145,24 @@ def calculate_delays_from_gain(
                 ["frequency", "polarization"],
                 ["frequency", "polarization"],
             ],
-            output_core_dims=[["pol"], ["pol"]],
+            # Not "polarization": that is an input core dim of another size
+            output_core_dims=[["delay_pol"], ["delay_pol"]],
             output_dtypes=[np.float64, np.float64],
             dask="parallelized",
-            dask_gufunc_kwargs=dict(output_sizes={"pol": len(pols)}),
+            dask_gufunc_kwargs=dict(output_sizes={"delay_pol": len(pols)}),
             kwargs=dict(
                 frequency=gaintable["frequency"].data,
                 oversample=oversample,
+                pol_indices=pol_indices,
             ),
         )
 
     return DelayTable.constructor(
-        delay=delay.transpose("time", "antenna_name", "pol").data,
-        offset=offset.transpose("time", "antenna_name", "pol").data,
+        delay=delay.transpose("time", "antenna_name", "delay_pol").data,
+        offset=offset.transpose("time", "antenna_name", "delay_pol").data,
         time=gaintable["time"].values,
         antenna_name=gaintable["antenna_name"].values,
-        pol=pols,
+        polarization=pols,
     )
 
 
@@ -166,6 +171,7 @@ def _calculate_delays_ufunc_(
     weight: np.ndarray,
     frequency: np.ndarray,
     oversample: int,
+    pol_indices: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     This function acts as a bridge between
@@ -174,25 +180,26 @@ def _calculate_delays_ufunc_(
 
     Delays are calculated at once for all times and antennas
     of the chunk, using the full frequency band, and only for
-    the diagonal terms (XX, YY).
+    the pols at ``pol_indices`` (the diagonal pols, e.g. XX, YY).
 
     Parameters
     ----------
-    gain: (time, nant, freq, 4) (np.complex64)
-    weight: (time, nant, freq, 4) (float)
+    gain: (time, nant, freq, npol) (np.complex64)
+    weight: (time, nant, freq, npol) (float)
     frequency: (freq,) (float)
     oversample: int
+    pol_indices: (ndelaypol,) (int)
+        Positions of the pols to calculate delays for
 
     Returns
     -------
-        delay: (time, nant, 2)
-        offset: (time, nant, 2)
+        delay: (time, nant, ndelaypol)
+        offset: (time, nant, ndelaypol)
     """
-    # Select only diagonal terms
-    # Keeping frequency as the last axis
+    # Select the delay pols, keeping frequency as the last axis
     # Shape: (time, nant, pol, freq)
-    gain_diagonal = gain[..., [0, 3]].transpose(0, 1, 3, 2)
-    weight_diagonal = weight[..., [0, 3]].transpose(0, 1, 3, 2)
+    gain_diagonal = gain[..., pol_indices].transpose(0, 1, 3, 2)
+    weight_diagonal = weight[..., pol_indices].transpose(0, 1, 3, 2)
 
     delay_coarse = coarse_delay(gain_diagonal, frequency, oversample)
     delay, offset = update_delay(
@@ -229,23 +236,42 @@ def apply_delay_to_gaintable(
     -------
         Gaintable with updated gains
     """
-    # Gains are merged across frequency, so that the whole band is
-    # processed in a single task, instead of a task per frequency chunk.
-    gain = gaintable["CALPARAM_GAIN"].chunk(frequency=-1)
+    # The gaintable is small, so the delays are applied in a single task.
+    # The delaytable is merged too, else dask splits the gains to match
+    # its chunks. The gain rechunk shares its dask keys with the one in
+    # calculate_delays_from_gain.
+    gain = gaintable["CALPARAM_GAIN"].chunk(-1)
+    delay = delaytable["delay"].chunk(-1)
+    offset = delaytable["offset"].chunk(-1)
 
-    # Frequency is passed as an argument (not in kwargs), so that
-    # xarray aligns it with the frequency dimension of the gains.
+    # Delays are applied only to the pols in the delaytable (the
+    # diagonal pols). Gains of the other pols (cross pols) are set to 0.
+    # The ufunc finds them by their position in the polarization axis.
+    pol_indices = gaintable.get_index("polarization").get_indexer(
+        delaytable["polarization"].values
+    )
+    if (pol_indices < 0).any():
+        raise ValueError(
+            f"Delaytable pols {delaytable['polarization'].values} are not all "
+            f"in the gaintable pols {gaintable['polarization'].values}"
+        )
+
+    # The delaytable pol dim is renamed, else xarray would align its
+    # (diagonal) pols with the full polarization axis of the gains.
     delay_rotated_gain = xr.apply_ufunc(
         _apply_delay_ufunc_,
         gain,
-        delaytable["delay"],
-        delaytable["offset"],
-        gaintable["frequency"],
-        input_core_dims=[["polarization"], ["pol"], ["pol"], []],
+        delay.rename(polarization="delay_pol"),
+        offset.rename(polarization="delay_pol"),
+        input_core_dims=[["polarization"], ["delay_pol"], ["delay_pol"]],
         output_core_dims=[["polarization"]],
         output_dtypes=[gaintable["CALPARAM_GAIN"].dtype],
         dask="parallelized",
-        kwargs=dict(inverse=inverse),
+        kwargs=dict(
+            frequency=gaintable["frequency"].data,
+            inverse=inverse,
+            pol_indices=pol_indices,
+        ),
     )
 
     # Restore the chunks of the input gaintable
@@ -263,42 +289,41 @@ def _apply_delay_ufunc_(
     offset: np.ndarray,
     frequency: np.ndarray,
     inverse: bool,
+    pol_indices: np.ndarray,
 ) -> np.ndarray:
     """
     This function acts as a bridge between
     apply_delay_to_gaintable and calculate_gain_rot
 
-    Delays are applied only to the diagonal terms of
-    the 2x2 gain matrix. Off-diagonal terms are set to zero.
+    Delays are applied only to the pols at ``pol_indices``
+    (the diagonal pols, e.g. XX, YY). Other pols are set to zero.
 
     Parameters
     ----------
-    gain: (time, nant, freq, 4) (complex)
-    delay: (time, nant, 1, 2) (float)
+    gain: (time, nant, freq, npol) (complex)
+    delay: (time, nant, 1, ndelaypol) (float)
         apply_ufunc inserts a size 1 axis for frequency
-    offset: (time, nant, 1, 2) (float)
+    offset: (time, nant, 1, ndelaypol) (float)
     frequency: (freq,) (float)
     inverse: bool
         Whether to invert the delays before applying
+    pol_indices: (ndelaypol,) (int)
+        Positions in gain of the pols in delay and offset
 
     Returns
     -------
         Gains with delays applied, same shape and dtype as gain
     """
-    # Select only diagonal terms
-    gain_diagonal = gain[..., [0, 3]]
-
-    rotated_diagonal = calculate_gain_rot(
-        gain_diagonal,
+    rotated_gain = np.zeros_like(gain)
+    # Assigning into rotated_gain also casts back to the gain dtype,
+    # in case calculate_gain_rot promotes it (e.g. complex64 to 128)
+    rotated_gain[..., pol_indices] = calculate_gain_rot(
+        gain[..., pol_indices],
         delay,
         offset,
         frequency[..., np.newaxis],
         inverse=inverse,
     )
-
-    rotated_gain = np.zeros_like(gain)
-    rotated_gain[..., 0] = rotated_diagonal[..., 0]
-    rotated_gain[..., 3] = rotated_diagonal[..., 1]
 
     return rotated_gain
 

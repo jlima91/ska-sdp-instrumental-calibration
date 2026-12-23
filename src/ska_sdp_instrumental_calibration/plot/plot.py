@@ -157,7 +157,7 @@ def plot_curve_fit(
     normalize_func = (
         normalize_data
         if (normalize_gains and soltype != "real-imag")
-        else lambda x: x
+        else lambda x, reference=None: x
     )
 
     if soltype == "real-imag":
@@ -265,9 +265,10 @@ def plot_curve_fit(
                         label=pol,
                         **scatter_kwargs,
                     )
+                    y1_values = y1_data[:, pol_idx].values
                     bottom_ax.scatter(
                         channel,
-                        normalize_func(y1_data[:, pol_idx].values),
+                        normalize_func(y1_values),
                         color=pol_colors[pol],
                         label=pol,
                         **scatter_kwargs,
@@ -279,9 +280,13 @@ def plot_curve_fit(
                         label=pol,
                         **plot_kwargs,
                     )
+                    # Scale the fit by the data's norm, so both share
+                    # the same axis when normalized
                     bottom_ax.plot(
                         channel,
-                        y1_fit_data[:, pol_idx],
+                        normalize_func(
+                            y1_fit_data[:, pol_idx], reference=y1_values
+                        ),
                         color=pol_colors[pol],
                         label=pol,
                         **plot_kwargs,
@@ -336,7 +341,7 @@ def plot_station_delays(delaytable, station_xyz, path_prefix):
         cbar = fig.colorbar(sc, ax=ax, shrink=0.5, aspect=10)
         cbar.set_label("Delay (ns)", rotation=270, labelpad=15)
         ax.grid()
-        ax.set_title(delaytable.pol.data[idx])
+        ax.set_title(delaytable.polarization.data[idx])
 
     for idx, ax in enumerate(subfigs[1]):
         sc = ax.plot(
@@ -345,11 +350,48 @@ def plot_station_delays(delaytable, station_xyz, path_prefix):
         )
         ax.set_xlabel("Stations")
         ax.set_ylabel("Delay (ns)")
-        ax.set_title(delaytable.pol.data[idx])
+        ax.set_title(delaytable.polarization.data[idx])
         ax.tick_params(axis="x", rotation=90)
 
     plt.savefig(f"{path_prefix}_station_delay.png")
     plt.close()
+
+
+def _jones_relative_to_refant(gains, stn, refant):
+    """
+    Jones matrices of a station relative to the reference antenna, per
+    channel of the first solution interval.
+
+    Channels where the reference antenna's Jones matrix cannot be inverted
+    (singular, e.g. gains zeroed by ``flag_gain`` with ``apply_flag``, or
+    non-finite) are NaN, instead of failing the whole inversion.
+
+    Parameters
+    ----------
+    gains: numpy.ndarray
+        Gains of shape (time, antenna, frequency, polarization).
+    stn: int
+        Station index.
+    refant: int
+        Reference antenna index.
+
+    Returns
+    -------
+    numpy.ndarray
+        Relative Jones matrices of shape (frequency, 2, 2).
+    """
+    gains = np.asarray(gains)
+    jones = pol_to_jones(gains[0, stn])
+    ref_jones = pol_to_jones(gains[0, refant])
+
+    # det is NaN when any entry is non-finite, and 0 when singular.
+    det = np.linalg.det(ref_jones)
+    invertible = np.isfinite(det) & (det != 0)
+
+    ref_inverse = np.full_like(ref_jones, np.nan)
+    ref_inverse[invertible] = np.linalg.inv(ref_jones[invertible])
+
+    return jones @ ref_inverse
 
 
 @delayed
@@ -382,10 +424,8 @@ def plot_bandpass_stages(
 
     for k, stn in enumerate(stns):
         stn_name = station_names[stn]
-        J = pol_to_jones(
-            initialtable.CALPARAM_GAIN.data[0, stn]
-        ) @ np.linalg.inv(
-            pol_to_jones(initialtable.CALPARAM_GAIN.data[0, refant])
+        J = _jones_relative_to_refant(
+            initialtable.CALPARAM_GAIN.data, stn, refant
         )
         ax = axs[k, 0]
         for pol in range(4):
@@ -411,8 +451,8 @@ def plot_bandpass_stages(
         ax.grid()
         ax.legend()
 
-        J = pol_to_jones(gaintable.CALPARAM_GAIN.data[0, stn]) @ np.linalg.inv(
-            pol_to_jones(gaintable.CALPARAM_GAIN.data[0, refant])
+        J = _jones_relative_to_refant(
+            gaintable.CALPARAM_GAIN.data, stn, refant
         )
         ax = axs[k, 2]
         for pol in range(4):

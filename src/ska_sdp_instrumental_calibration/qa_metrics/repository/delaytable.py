@@ -63,7 +63,7 @@ def read_delaytable(delaytable_paths: list[str]) -> xr.Dataset:
     -------
     DelayTable
         Delays in seconds and offsets in cycles, of dimensions (time,
-        antenna_name, pol).
+        antenna_name, polarization).
 
     Raises
     ------
@@ -104,8 +104,8 @@ def _read_ms_delaytable(delaytable_path: str) -> DelayTable:
     -------
     DelayTable
         Delays in seconds and offsets in cycles, of dimensions (time,
-        antenna_name, pol), with the station names stripped of the null
-        character the export appends.
+        antenna_name, polarization), with the station names stripped of
+        the null character the export appends.
 
     Raises
     ------
@@ -131,7 +131,7 @@ def _read_ms_delaytable(delaytable_path: str) -> DelayTable:
                 antenna_name=np.array(
                     [_decode(name) for name in soltab["ant"][...]]
                 ),
-                pol=[_decode(pol) for pol in soltab["pol"][...]],
+                polarization=[_decode(pol) for pol in soltab["pol"][...]],
             )
     except FileNotFoundError as error:
         # The run metadata lists the products a run should write, so a

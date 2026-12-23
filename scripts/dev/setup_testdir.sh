@@ -129,7 +129,7 @@ if [[ -d "$PIP_PACKAGES_PATH" ]]; then
   done
 
   final_message+="
-In ./scripts/dev/run.sh, please append ${color_cyan}ENV_SETUP_SCRIPT${color_reset}
+In ./scripts/dev/run_inst.sh, please append ${color_cyan}ENV_SETUP_SCRIPT${color_reset}
 section with these lines:
 
 ~~~~~~

@@ -21,7 +21,7 @@ def get_cable_delays(delaytable: xr.Dataset) -> CableDelays:
     ----------
     delaytable : DelayTable
         Delay table of the field, with ``delay`` in seconds of
-        dimensions (time, antenna_name, pol) and ``XX`` and ``YY``
+        dimensions (time, antenna_name, polarization) and ``XX`` and ``YY``
         polarisations.
 
     Returns
@@ -31,8 +31,8 @@ def get_cable_delays(delaytable: xr.Dataset) -> CableDelays:
     """
     # Nanoseconds, as in CABLE_DELAYS_COLUMNS
     median_delays = delaytable.delay.median(dim="time", skipna=True) * 1e9
-    x_delays = median_delays.sel(pol="XX").values
-    y_delays = median_delays.sel(pol="YY").values
+    x_delays = median_delays.sel(polarization="XX").values
+    y_delays = median_delays.sel(polarization="YY").values
 
     return CableDelays(
         {

@@ -19,7 +19,7 @@ def test_should_read_delaytable_written_by_export(
     assert list(actual.antenna_name.values) == list(
         delaytable.antenna_name.values
     )
-    assert list(actual.pol.values) == ["XX", "YY"]
+    assert list(actual.polarization.values) == ["XX", "YY"]
     np.testing.assert_array_equal(actual.time, [100.0])
     np.testing.assert_allclose(actual.delay, delaytable.delay.isel(time=[0]))
     np.testing.assert_allclose(actual.offset, delaytable.offset.isel(time=[0]))
@@ -35,7 +35,7 @@ def test_should_concatenate_delaytables_of_all_ms_in_time_order(
 
     np.testing.assert_array_equal(actual.time, [100.0, 200.0])
     np.testing.assert_allclose(
-        actual.delay.sel(pol="XX", antenna_name="station_a"),
+        actual.delay.sel(polarization="XX", antenna_name="station_a"),
         [10e-9, 20e-9],
     )
 
