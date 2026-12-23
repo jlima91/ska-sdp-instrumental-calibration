@@ -3,6 +3,7 @@
 ## main
 
 1. Use uv instead of Poetry to manage dependencies and build the package, and Ruff instead of black, isort, flake8 and pylint for formatting and linting. See the [Developer Guide](DEVELOPMENT.md) to set up the environment.
+2. Restructure the documentation navigation into Cookbook, Pipeline Overview, Changelog, Installation, Tutorial, How-to-Guides and Reference sections. The installation and CLI usage sections of the README move to the new Installation (`installation.html`) and Using the Pipeline CLIs (`cli_usage.html`) pages, and the development environment setup and helper script instructions move to How-to guides.
 
 ## 2.1.0
 
