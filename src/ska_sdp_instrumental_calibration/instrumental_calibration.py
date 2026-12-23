@@ -227,16 +227,41 @@ def qa_metric(
     fail_on_error=False,
 ):
     """
-    Write the QA metric HTML report for bandpass of the INST run.
-    The report goes to the logs directory of the latest INST run
-    if an SDM path is provided, else to the output folder provided.
+    Write the bandpass QA metric HTML reports of an INST run.
+
+    The QA directory of the run is the logs directory of the latest INST
+    run in the SDM if an SDM path is provided, else the output directory.
+    The reports are built from the run metadata the run recorded there
+    (``run_metadata.json``, written with ``--export-intermediate-data``),
+    one per measurement set of each field, as
+    ``<qa-dir>/qa-reports/<ms-prefix>/index.html``, see
+    :func:`.qa_metrics.generate_qa_metric`.
 
     Parameters
     ----------
     sdm_path: str
-        Science Data Model directory of the INST run
+        Science Data Model directory of the INST run.
     output_path: str
-        Output directory of the INST run. Ignored if sdm_path is also provided
+        Output directory of the INST run. Ignored if sdm_path is also
+        provided.
+    phase_fit_threshold: float
+        Phase fit quality below which a station fails the bandpass fit.
+    gain_fit_threshold: float
+        Gain amplitude fit quality below which a station fails the
+        bandpass fit.
+    fail_on_error: bool
+        Raise, for a non-zero exit status, if the QA directory is not
+        found or a report fails, instead of only logging the error.
+
+    Raises
+    ------
+    FileNotFoundError
+        With fail_on_error, if the SDM path, its latest INST run or the
+        output directory is not found.
+    QAValidationError
+        With fail_on_error, if a section of a report cannot be built, a
+        station fails the fit thresholds, a report cannot be written or
+        the plots cannot be drawn.
     """
     PiperLogging.configure()
 
