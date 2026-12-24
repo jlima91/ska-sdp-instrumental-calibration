@@ -1,8 +1,14 @@
 # Quickstart
 
+This tutorial shows how to use the pipelines from the command line: check that the CLI is available, generate a YAML config, and run the pipeline on a measurement set.
+
+It starts with the instrumental calibration pipeline, then covers the target calibration pipelines and the utility tools installed with the package.
+
+Before you start, install the pipeline using the steps in the [Installation Guide](installation.md).
+
 ## Using the CLI for Instrumental Calibration pipeline
 
-Once you install the pipeline, you should be able to access the pipeline cli with `ska-sdp-instrumental-calibration` command.
+Once the pipeline is installed, you should be able to access its CLI with the `ska-sdp-instrumental-calibration` command.
 
 Running `ska-sdp-instrumental-calibration --help` should show following output:
 

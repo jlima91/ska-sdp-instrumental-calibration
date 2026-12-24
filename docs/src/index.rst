@@ -3,6 +3,8 @@
 SKA SDP Instrumental Calibration (INST) Pipeline
 ================================================
 
+The repository is `hosted on gitlab <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration>`_.
+
 .. toctree::
    :maxdepth: 1
    :caption: Cookbook
