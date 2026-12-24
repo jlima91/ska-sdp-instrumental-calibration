@@ -3,6 +3,7 @@
 ## main
 
 1. Use uv instead of Poetry to manage dependencies and build the package, and Ruff instead of black, isort, flake8 and pylint for formatting and linting. See the [Developer Guide](DEVELOPMENT.md) to set up the environment.
+2. Restructure the documentation navigation into Cookbook, Pipeline Overview, Changelog, Installation, Tutorial, How-to Guides and Reference sections. The installation and CLI usage sections of the README move to the new Installation (`installation.html`) and Quickstart (`cli_usage.html`) pages, and the development environment setup instructions move to How-to Guides. The pages under How-to Guides now have "How to ..." titles.
 
 ## 2.1.0
 
@@ -281,8 +282,9 @@
   Please refer to the `stage_config` page.
 
 - For distributed run using dask workers, the workers must have a
-  resource called `process`. Please refer to the "dask distribution"
-  section in [README](README) to understand the usage.
+  resource called `process`. Please refer to the
+  [How to run the pipeline](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/running_pipeline.html)
+  page to understand the usage.
 
 ### Added
 

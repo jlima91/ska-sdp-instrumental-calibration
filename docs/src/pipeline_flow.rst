@@ -1,6 +1,8 @@
 Pipeline Flow
 =============
 
+The **Instrumental Calibration Pipeline (INST)** is a CLI application which generates the initial calibration solutions during standard SKA batch processing. It predicts model visibilities from a sky model (the GLEAM catalogue or an SKA LSM CSV file), and solves for gains by comparing them with the observed visibilities. It provides three pipelines: the instrumental calibration pipeline, ``ska-sdp-instrumental-calibration``, which solves for the station delays and the bandpass on a calibrator, and two target calibration pipelines, ``ska-sdp-instrumental-target-calibration`` and ``ska-sdp-instrumental-target-ionospheric``, which solve for phase-only complex gains and for an ionospheric phase screen on the target. The solutions are exported as h5parm files. It is built on the `piper <https://gitlab.com/ska-telescope/sdp/ska-sdp-exec-piper>`_ framework, runs with local threads or on a dask cluster, and is developed by Team DHRUVA for SKAO.
+
 This page describes what each stage of the INST pipelines does, how data flows through them, which visibilities each solver stage uses, and how the computation is run.
 
 INST provides three pipelines:
