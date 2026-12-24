@@ -1,5 +1,5 @@
-Reordering Stages (Experimental)
-================================
+How to reorder the stages (experimental)
+========================================
 
 The ``experimental`` subcommand of the instrumental calibration pipeline
 runs the stages in an order given in the config, instead of the default

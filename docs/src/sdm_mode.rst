@@ -1,5 +1,5 @@
-SDM Mode
-========
+How to use the SDM mode
+=======================
 
 The INST pipelines can read their inputs from, and write their outputs to, a **Science Data Model (SDM)**: a shared directory through which the SDP pipelines exchange data. For example, the SKA SDP batch end-to-end pipeline creates an SDM, copies the sky models into it, and runs the INST pipelines on it, so that other pipelines can find their gain tables.
 
