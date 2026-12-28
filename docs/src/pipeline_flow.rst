@@ -93,7 +93,7 @@ The parameters of every stage are described in :doc:`stage_config`.
 Calibrator pipeline
 -------------------
 
-The calibrator pipeline, ``ska-sdp-instrumental-calibration``, solves for the bandpass of a calibrator observation. It is based on the `script <https://gitlab.com/ska-telescope/ssc/ska-ssc-low-comm-tools/-/blob/main/src/low_comm_tools/sdp/inst_mitch.py?ref_type=heads>`_ used by the CommSci team to validate the AA0.5 data. Its initial solves follow RCAL. Its stages run in the order below. Stages that are off by default can be turned on in the ``pipeline`` section of the config. The ``experimental`` subcommand allows the calibration stages to be reordered and repeated, see :doc:`experimental_pipeline`.
+The calibrator pipeline, ``ska-sdp-instrumental-calibration``, solves for the bandpass of a calibrator observation. It is based on the `script <https://gitlab.com/ska-telescope/ssc/ska-ssc-low-comm-tools/-/blob/main/src/low_comm_tools/sdp/inst_mitch.py?ref_type=heads>`_ used by the CommSci team to validate the AA0.5 data. Its initial solves follow RCAL. Its stages run in the order below. Stages that are off by default can be turned on in the ``pipeline`` section of the config. The ``experimental`` subcommand allows the calibration stages to be reordered and repeated, see :doc:`experimental_pipeline`. After a run, the ``qa-metric`` subcommand writes its QA report, see `QA report`_.
 
 .. image:: diagrams/inst_calibrator_pipeline.drawio.svg
    :alt: Stages of the INST calibrator pipeline, coloured by the data their solves use
@@ -139,7 +139,15 @@ The calibrator pipeline, ``ska-sdp-instrumental-calibration``, solves for the ba
 
 Only the initial solves, ``delay_calibration`` and ``bandpass_initialisation``, use the beam centre normalised data. The later solves use the un-normalised data, so the exported bandpass is the physical gain, including the beam centre response.
 
-With ``export_gaintable`` (on by default), each solver stage also writes its intermediate gain table as an h5parm under the QA directory of the run. With ``plot_config``, it also plots it.
+With ``--export-intermediate-data`` (on by default), the ``run`` and ``experimental`` subcommands also write the intermediate data products of the stages under the QA directory of the run, which the `QA report`_ is built from:
+
+- the intermediate gain table of each solver, flagging, rotation measure and smoothing stage, as an h5parm under ``gaintables/<ms-prefix>/``, and the delays of ``delay_calibration`` as a clock h5parm;
+- the gain fits of ``flag_gain``, as zarr under ``derived/<ms-prefix>/``;
+- ``run_metadata.json``, which records, per field, the Measurement Sets with their stations, phase centre and timestamps, and the paths of these products. It is written by ``export_gain_table``.
+
+``--no-export-intermediate-data`` turns them off, and no QA report can then be built for the run. A stage repeated in the ``experimental`` subcommand writes one product per call, with a numbered suffix.
+
+The stages can also plot their gain tables, with ``plot_config`` (and ``plot_rm_config`` in ``generate_channel_rm``). These plots are off by default, since the QA report draws the gain flagging, delay and bandpass plots.
 
 load_data
 ^^^^^^^^^
@@ -171,7 +179,7 @@ The stage then applies the delays to ``vis``, and to ``beam_normalised_vis`` whe
 bandpass_initialisation
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-``bandpass_initialisation`` makes the initial bandpass solve, on the **normalised** data, which the main solve starts from. When ``delay_calibration`` already ran a full gain solve (the default), the bandpass is already initialised: this stage then skips its own solve, and only exports the gain table.
+``bandpass_initialisation`` makes the initial bandpass solve, on the **normalised** data, which the main solve starts from. When ``delay_calibration`` already ran a full gain solve (the default), the bandpass is already initialised: this stage then skips its own solve, and only writes its intermediate gain table (with ``--export-intermediate-data``).
 
 bandpass_calibration
 ^^^^^^^^^^^^^^^^^^^^
@@ -191,7 +199,7 @@ The components flagged are set by ``soltype``: ``amplitude``, ``phase``, ``amp-p
 #. **Fit.** The trend of the gains is fitted with a phasor model: a delay, with an envelope that is a complex polynomial of order ``order``. This fit is used for every ``soltype``.
 #. **Flag.** The residuals of each component about the fit are flagged. Phase residuals are wrapped to [-180, 180] degrees. With ``n_sigma_rolling`` (0, the default, turns it off), the regions whose running RMS over ``window_size`` channels is higher than ``n_sigma_rolling`` times 1.4826 times the median RMS are also flagged. The running RMS ignores flagged channels.
 
-The fit and flag steps repeat, without the flagged channels, until no new channel is flagged or for ``max_ncycles`` cycles. The flags always set the weights of the gain table to zero. With ``apply_flag`` (the default), the flagged gains are also set to zero. ``normalize_gains`` only changes the curve fit plot, not the flagging. The minimum, median and maximum over the stations of the percentage of channels newly flagged by the stage (in any polarisation) are logged.
+The fit and flag steps repeat, without the flagged channels, until no new channel is flagged or for ``max_ncycles`` cycles. The flags always set the weights of the gain table to zero. With ``apply_flag`` (the default), the flagged gains are also set to zero. ``normalize_gains`` only changes the curve fit plot (``curve_fit_plot``, off by default), not the flagging. With ``--export-intermediate-data``, the fits are written to ``derived/``, for the QA report. The minimum, median and maximum over the stations of the percentage of channels newly flagged by the stage (in any polarisation) are logged.
 
 generate_channel_rm
 ^^^^^^^^^^^^^^^^^^^
@@ -216,6 +224,39 @@ export_gain_table
 ^^^^^^^^^^^^^^^^^
 
 ``export_gain_table`` writes the final gain table as an h5parm, one per field. When ``--sdm-path`` is passed, it is written to the Science Data Model, under ``calibration/bandpass/<field_id>/``, otherwise to the output directory, see :doc:`sdm_mode`. With ``export_metadata``, a metadata file describing the data product is written too.
+
+.. _qa-report:
+
+QA report
+^^^^^^^^^
+
+The ``qa-metric`` subcommand writes the bandpass QA report of a calibrator run, from the intermediate data products it wrote with ``--export-intermediate-data``. It is not a stage: run it after the pipeline, on its output directory or, for a run in SDM mode, on the SDM, where it reads the latest INST run (the highest ``logs/NN-inst/``):
+
+.. code-block:: bash
+
+   ska-sdp-instrumental-calibration qa-metric --output ./output
+   ska-sdp-instrumental-calibration qa-metric --sdm-path /path/to/sdm
+
+One report is written per Measurement Set of each field, as ``<qa-dir>/qa-reports/<ms-prefix>/index.html``, with these sections:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 75
+
+   * - Section
+     - What it shows
+   * - Metadata summary
+     - The input Measurement Sets, output directory, observation parameters, stations, and UV coverage of the field.
+   * - Flagging statistics
+     - Per station, the gain solutions that cannot be solved before calibration (from the ``bandpass_initialisation`` gain table) and those flagged by ``flag_gain``.
+   * - Bandpass fit
+     - Per station, the phase and gain amplitude fit quality in X and Y. The stations below ``--acceptable-phase-fit-threshold`` or ``--acceptable-gain-fit-threshold`` (both 0.75 by default) are highlighted.
+   * - Cable delays
+     - Per station, the median X and Y delay from ``delay_calibration``, in nanoseconds.
+
+The table sections link to a page of plots: the gain flagging, delay and bandpass plots, drawn by the report in parallel, one process per CPU available. A section whose products are missing or cannot be read shows its error, and the other sections are still reported.
+
+By default, errors are only logged. With ``--fail-on-error``, the subcommand exits with a non-zero status, listing each failed report, if the QA directory is not found, a section cannot be built, a station fails the fit thresholds, a report cannot be written, or the plots cannot be drawn.
 
 Target pipelines
 ----------------
@@ -344,7 +385,7 @@ Normalisation needs the EveryBeam model, so nothing is normalised when ``use_eve
 Several Measurement Sets
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-The calibrator pipeline processes each Measurement Set separately: ``load_data`` loads each of them on its own, and every later stage runs once per Measurement Set, with its own gain table. ``export_gain_table`` then groups the gain tables by field, joins the gain tables of a field along time, and writes one file per field. The intermediate gain tables and plots are written per Measurement Set.
+The calibrator pipeline processes each Measurement Set separately: ``load_data`` loads each of them on its own, and every later stage runs once per Measurement Set, with its own gain table. ``export_gain_table`` then groups the gain tables by field, joins the gain tables of a field along time, and writes one file per field. The intermediate data products, plots and QA reports are per Measurement Set.
 
 The target pipelines load all the Measurement Sets as one dataset, see `target_load_data`_.
 
