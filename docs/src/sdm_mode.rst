@@ -121,6 +121,8 @@ A run adds its gain table and a new logs directory to the SDM:
            ├── <pipeline>_<time>.cli.yaml
            ├── gaintables/                # intermediate gain tables
            ├── plots/
+           ├── qa-report/
+           ├── derived/
            └── sky/                       # exported sky model, if enabled
 
 The ``gaintables``, ``plots`` and ``sky`` directories are only created when the stages export or plot something.

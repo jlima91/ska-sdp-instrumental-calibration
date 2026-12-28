@@ -225,39 +225,6 @@ export_gain_table
 
 ``export_gain_table`` writes the final gain table as an h5parm, one per field. When ``--sdm-path`` is passed, it is written to the Science Data Model, under ``calibration/bandpass/<field_id>/``, otherwise to the output directory, see :doc:`sdm_mode`. With ``export_metadata``, a metadata file describing the data product is written too.
 
-.. _qa-report:
-
-QA report
-^^^^^^^^^
-
-The ``qa-metric`` subcommand writes the bandpass QA report of a calibrator run, from the intermediate data products it wrote with ``--export-intermediate-data``. It is not a stage: run it after the pipeline, on its output directory or, for a run in SDM mode, on the SDM, where it reads the latest INST run (the highest ``logs/NN-inst/``):
-
-.. code-block:: bash
-
-   ska-sdp-instrumental-calibration qa-metric --output ./output
-   ska-sdp-instrumental-calibration qa-metric --sdm-path /path/to/sdm
-
-One report is written per Measurement Set of each field, as ``<qa-dir>/qa-reports/<ms-prefix>/index.html``, with these sections:
-
-.. list-table::
-   :header-rows: 1
-   :widths: 25 75
-
-   * - Section
-     - What it shows
-   * - Metadata summary
-     - The input Measurement Sets, output directory, observation parameters, stations, and UV coverage of the field.
-   * - Flagging statistics
-     - Per station, the gain solutions that cannot be solved before calibration (from the ``bandpass_initialisation`` gain table) and those flagged by ``flag_gain``.
-   * - Bandpass fit
-     - Per station, the phase and gain amplitude fit quality in X and Y. The stations below ``--acceptable-phase-fit-threshold`` or ``--acceptable-gain-fit-threshold`` (both 0.75 by default) are highlighted.
-   * - Cable delays
-     - Per station, the median X and Y delay from ``delay_calibration``, in nanoseconds.
-
-The table sections link to a page of plots: the gain flagging, delay and bandpass plots, drawn by the report in parallel, one process per CPU available. A section whose products are missing or cannot be read shows its error, and the other sections are still reported.
-
-By default, errors are only logged. With ``--fail-on-error``, the subcommand exits with a non-zero status, listing each failed report, if the QA directory is not found, a section cannot be built, a station fails the fit thresholds, a report cannot be written, or the plots cannot be drawn.
-
 Target pipelines
 ----------------
 
