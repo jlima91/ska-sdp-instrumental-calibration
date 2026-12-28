@@ -84,7 +84,7 @@ class SectionRegistry:
             and issubclass(section_type, Section)
         ):
             raise TypeError(
-                f"A builder registers a Section type, not " f"{section_type!r}"
+                f"A builder registers a Section type, not {section_type!r}"
             )
 
         def register(builder: Builder) -> Builder:

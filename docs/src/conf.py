@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.abspath("../.."))
 sys.path.append(os.path.abspath("../../src"))
 
 
-# README.md, DEVELOPMENT.md and CHANGELOG.md are symlinked into docs/src,
+# DEVELOPMENT.md and CHANGELOG.md are symlinked into docs/src,
 # so they are rendered both by GitLab and by sphinx. Links in them are
 # written in the form GitLab understands:
 #   - docs-only pages: absolute RTD URL, e.g.

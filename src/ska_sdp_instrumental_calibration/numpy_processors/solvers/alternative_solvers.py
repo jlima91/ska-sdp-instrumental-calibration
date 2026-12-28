@@ -155,7 +155,7 @@ class AlternativeSolver(Solver):
                 len(chan_vis),
             )
 
-            self._solver_fn(  # pylint: disable=not-callable
+            self._solver_fn(
                 vobs[:, :, chan_vis],
                 vmdl[:, :, chan_vis],
                 wgt[:, :, chan_vis],

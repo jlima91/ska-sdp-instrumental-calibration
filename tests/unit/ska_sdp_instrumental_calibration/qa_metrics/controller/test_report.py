@@ -203,10 +203,13 @@ def test_should_report_other_fields_if_one_fails(text_files):
             raise ZeroDivisionError("bug in the computation")
         return metadata_builder(field_metadata, **kwargs)
 
-    with patch.dict(
-        section_registry._builders,
-        {MetadataSection: _buggy_metadata_section},
-    ), patch(LOGGER) as logger_mock:
+    with (
+        patch.dict(
+            section_registry._builders,
+            {MetadataSection: _buggy_metadata_section},
+        ),
+        patch(LOGGER) as logger_mock,
+    ):
         generate_qa_metric(QA_DIR, **THRESHOLDS)
 
     assert _field_report(QA_DIR, "field_a") not in text_files
@@ -230,10 +233,13 @@ def test_should_raise_after_writing_reports_if_a_section_has_exit_status(
 ):
     _write_run_metadata(QA_DIR, ["field_a"])
 
-    with patch.dict(
-        section_registry._builders,
-        {BandpassFitSection: _failing_bandpass_section},
-    ), pytest.raises(QAValidationError, match="field_a .* Station s1 fails"):
+    with (
+        patch.dict(
+            section_registry._builders,
+            {BandpassFitSection: _failing_bandpass_section},
+        ),
+        pytest.raises(QAValidationError, match="field_a .* Station s1 fails"),
+    ):
         generate_qa_metric(QA_DIR, fail_on_error=True, **THRESHOLDS)
 
     assert _field_report(QA_DIR, "field_a") in text_files
@@ -264,11 +270,14 @@ def test_should_raise_after_writing_reports_if_a_report_cannot_be_written(
             raise ZeroDivisionError("bug in the computation")
         return metadata_builder(field_metadata, **kwargs)
 
-    with patch.dict(
-        section_registry._builders,
-        {MetadataSection: _buggy_metadata_section},
-    ), pytest.raises(
-        QAValidationError, match="field_a .* report cannot be written"
+    with (
+        patch.dict(
+            section_registry._builders,
+            {MetadataSection: _buggy_metadata_section},
+        ),
+        pytest.raises(
+            QAValidationError, match="field_a .* report cannot be written"
+        ),
     ):
         generate_qa_metric(QA_DIR, fail_on_error=True, **THRESHOLDS)
 
@@ -352,10 +361,13 @@ def test_should_draw_plots_of_every_report_once_every_report_is_written(
     calls = Mock()
     calls.attach_mock(draw_plots_mock, "draw_plots")
 
-    with patch.dict(
-        section_registry._builders,
-        {BandpassFitSection: _bandpass_section_with_plots},
-    ), patch.object(QAMetricReport, "write_report_to_dir") as write_mock:
+    with (
+        patch.dict(
+            section_registry._builders,
+            {BandpassFitSection: _bandpass_section_with_plots},
+        ),
+        patch.object(QAMetricReport, "write_report_to_dir") as write_mock,
+    ):
         calls.attach_mock(write_mock, "write_report_to_dir")
         generate_qa_metric(QA_DIR, **THRESHOLDS)
 
@@ -390,10 +402,13 @@ def test_should_not_draw_plots_of_a_report_that_cannot_be_written(
             raise ZeroDivisionError("bug in the report")
         write_report_to_dir(report, report_folder)
 
-    with patch.dict(
-        section_registry._builders,
-        {BandpassFitSection: _bandpass_section_with_plots},
-    ), patch.object(QAMetricReport, "write_report_to_dir", _buggy_write):
+    with (
+        patch.dict(
+            section_registry._builders,
+            {BandpassFitSection: _bandpass_section_with_plots},
+        ),
+        patch.object(QAMetricReport, "write_report_to_dir", _buggy_write),
+    ):
         generate_qa_metric(QA_DIR, **THRESHOLDS)
 
     (plots,), _ = draw_plots_mock.call_args
@@ -408,12 +423,14 @@ def test_should_raise_after_writing_reports_if_plots_cannot_be_drawn(
     _write_run_metadata(QA_DIR, ["field_a", "field_b"])
     draw_plots_mock.side_effect = OSError("cannot start the pool")
 
-    with patch.dict(
-        section_registry._builders,
-        {BandpassFitSection: _bandpass_section_with_plots},
-    ), patch(LOGGER) as logger_mock, pytest.raises(
-        QAValidationError
-    ) as raised:
+    with (
+        patch.dict(
+            section_registry._builders,
+            {BandpassFitSection: _bandpass_section_with_plots},
+        ),
+        patch(LOGGER) as logger_mock,
+        pytest.raises(QAValidationError) as raised,
+    ):
         generate_qa_metric(QA_DIR, fail_on_error=True, **THRESHOLDS)
 
     failed = [line for line in str(raised.value).splitlines() if line]
@@ -433,10 +450,14 @@ def test_should_list_plots_failure_after_the_exit_status_of_each_field(
     _write_run_metadata(QA_DIR, ["field_a"])
     draw_plots_mock.side_effect = OSError("cannot start the pool")
 
-    with patch.dict(
-        section_registry._builders,
-        {BandpassFitSection: _failing_bandpass_section},
-    ), patch(LOGGER), pytest.raises(QAValidationError) as raised:
+    with (
+        patch.dict(
+            section_registry._builders,
+            {BandpassFitSection: _failing_bandpass_section},
+        ),
+        patch(LOGGER),
+        pytest.raises(QAValidationError) as raised,
+    ):
         generate_qa_metric(QA_DIR, fail_on_error=True, **THRESHOLDS)
 
     failed = [line for line in str(raised.value).splitlines() if line]
@@ -454,10 +475,13 @@ def test_should_not_raise_if_plots_cannot_be_drawn_unless_fail_on_error(
     _write_run_metadata(QA_DIR, ["field_a"])
     draw_plots_mock.side_effect = TypeError("cannot pickle")
 
-    with patch.dict(
-        section_registry._builders,
-        {BandpassFitSection: _bandpass_section_with_plots},
-    ), patch(LOGGER):
+    with (
+        patch.dict(
+            section_registry._builders,
+            {BandpassFitSection: _bandpass_section_with_plots},
+        ),
+        patch(LOGGER),
+    ):
         generate_qa_metric(QA_DIR, **THRESHOLDS)
 
     assert _field_report(QA_DIR, "field_a") in text_files

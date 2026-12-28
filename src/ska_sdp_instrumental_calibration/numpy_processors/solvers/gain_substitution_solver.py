@@ -161,7 +161,6 @@ class GainSubstitution(Solver):
         # NOTE: gain substitution solver initialises gains and weights
         # of cross pols to zero even if crosspols are turned off.
         if not self.crosspol:
-
             _gain_gain[..., 0, 1] = gain_gain[..., 0, 1]
             _gain_gain[..., 1, 0] = gain_gain[..., 1, 0]
             _gain_weight[..., 0, 1] = gain_weight[..., 0, 1]

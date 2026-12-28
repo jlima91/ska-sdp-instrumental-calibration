@@ -33,11 +33,12 @@ def test_should_delegate_storing_and_loading_to_the_label():
     field_metadata = FieldMetadata("field", "qa_dir")
     label = ManifestSchema.BANDPASS.GAINTABLE
 
-    with patch.object(
-        type(label), "store", autospec=True
-    ) as store_mock, patch.object(
-        type(label), "load", autospec=True, return_value={"a": "a.h5"}
-    ) as load_mock:
+    with (
+        patch.object(type(label), "store", autospec=True) as store_mock,
+        patch.object(
+            type(label), "load", autospec=True, return_value={"a": "a.h5"}
+        ) as load_mock,
+    ):
         field_metadata.add_data_for(label, "a.h5", prefix="a")
         data = field_metadata.get_data_for(label)
 

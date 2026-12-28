@@ -437,8 +437,7 @@ def test_create_gaintable_from_h5parm_should_restore_axes_from_vis(
 
 
 @patch(
-    "ska_sdp_instrumental_calibration.data_managers.gaintable."
-    "_check_antennas"
+    "ska_sdp_instrumental_calibration.data_managers.gaintable._check_antennas"
 )
 @patch(
     "ska_sdp_instrumental_calibration.data_managers.gaintable."

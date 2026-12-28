@@ -51,8 +51,7 @@ def test_should_reject_invalid_normalise_at_beam_centre_value():
     "ska_sdp_instrumental_calibration.stages.predict_visibilities.Telescope"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.predict_visibilities"
-    ".BeamsFactory"
+    "ska_sdp_instrumental_calibration.stages.predict_visibilities.BeamsFactory"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.predict_visibilities"
@@ -121,8 +120,7 @@ def test_should_predict_visibilities(
     "ska_sdp_instrumental_calibration.stages.predict_visibilities.Telescope"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.predict_visibilities"
-    ".BeamsFactory"
+    "ska_sdp_instrumental_calibration.stages.predict_visibilities.BeamsFactory"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.predict_visibilities"
@@ -168,8 +166,7 @@ def test_should_update_call_count(
     "ska_sdp_instrumental_calibration.stages.predict_visibilities.Telescope"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.predict_visibilities"
-    ".BeamsFactory"
+    "ska_sdp_instrumental_calibration.stages.predict_visibilities.BeamsFactory"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.predict_visibilities"
@@ -355,8 +352,7 @@ def test_should_export_sky_model_used_for_prediction_to_csv_file(
     "ska_sdp_instrumental_calibration.stages.predict_visibilities.Telescope"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.predict_visibilities"
-    ".BeamsFactory"
+    "ska_sdp_instrumental_calibration.stages.predict_visibilities.BeamsFactory"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.predict_visibilities"
@@ -435,8 +431,7 @@ def test_should_use_sdm_lsm_csv_file_when_sdm_path_is_provided(
     "ska_sdp_instrumental_calibration.stages.predict_visibilities.Telescope"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.predict_visibilities"
-    ".BeamsFactory"
+    "ska_sdp_instrumental_calibration.stages.predict_visibilities.BeamsFactory"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.predict_visibilities"

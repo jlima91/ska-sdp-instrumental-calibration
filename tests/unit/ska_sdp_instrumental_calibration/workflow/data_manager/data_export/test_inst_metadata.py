@@ -127,8 +127,7 @@ def test_should_export_metadata(path_exists_mock, metadata_mock, monkeypatch):
     )
     assert data_mock.obscore.calib_level == ObsCore.CalibrationLevel.LEVEL_0
     assert data_mock.obscore.obs_collection == (
-        f"{ObsCore.SKA}/{ObsCore.SKA_LOW}/"
-        f"{ObsCore.DataProductType.UNKNOWN}"
+        f"{ObsCore.SKA}/{ObsCore.SKA_LOW}/{ObsCore.DataProductType.UNKNOWN}"
     )
 
     assert data_mock.obscore.access_format == ObsCore.AccessFormat.HDF5

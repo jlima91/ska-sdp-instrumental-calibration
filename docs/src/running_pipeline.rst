@@ -1,5 +1,5 @@
-Running the Pipeline
-====================
+How to run the pipeline
+=======================
 
 The INST pipelines use `dask <https://docs.dask.org>`_ for their computations. Depending on the options passed to the ``run`` subcommand, the computation can run in one of three ways:
 
@@ -20,7 +20,7 @@ The INST pipelines use `dask <https://docs.dask.org>`_ for their computations. D
      - ``--dask-scheduler <address>``
      - When you want full control over the scheduler and workers, or want to reuse a long-running cluster.
 
-The examples below assume that the pipeline is installed and that a configuration file has been generated using the ``install-config`` subcommand (see :doc:`Getting Started <README>`).
+The examples below assume that the pipeline is installed and that a configuration file has been generated using the ``install-config`` subcommand (see :doc:`Installation <installation>` and :doc:`Quickstart <cli_usage>`).
 
 The examples use ``ska-sdp-instrumental-calibration``. The ``run`` subcommands of ``ska-sdp-instrumental-target-calibration``, ``ska-sdp-instrumental-target-ionospheric``, and the ``experimental`` subcommand accept the same options.
 
@@ -111,6 +111,8 @@ The cluster creation can be tuned through these environment variables:
 
 ``BATCHLET_DASK_CLUSTER__DASHBOARD_ADDRESS``
    Address on which the dask dashboard of the created cluster is served, for example ``:8787``.
+
+.. _connect-existing-dask-cluster:
 
 Connect to an existing dask cluster
 -----------------------------------
@@ -205,7 +207,7 @@ The ``scripts`` directory of the repository has helper scripts for running the p
    * - ``scripts/dev/setup_testdir.sh``
      - Set up a test directory with a clone of the repository, and install extra python packages on top of the metamodules. See `Setting up a test directory`_.
    * - ``scripts/dev/ipy_cluster.py``
-     - Start a dask ``LocalCluster`` and keep it running, to be used with ``--dask-scheduler``. See `Connect to an existing dask cluster`_.
+     - Start a dask ``LocalCluster`` and keep it running, to be used with ``--dask-scheduler``. See :ref:`Connect to an existing dask cluster <connect-existing-dask-cluster>`.
    * - ``scripts/dev/_utils.sh``
      - Shared bash functions (logging, module and spack loading, and so on) used by the other dev scripts. Not meant to be run directly.
    * - ``scripts/bin/*``

@@ -1,5 +1,5 @@
-Stages and configurations
-#########################
+How to configure the stages
+###########################
 
 The descriptions of each stage are copied from the docstrings of stages.
 Each stage has parameters, which are defined in the YAML config file passed to the pipeline.

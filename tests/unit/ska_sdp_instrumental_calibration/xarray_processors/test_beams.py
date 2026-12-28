@@ -39,18 +39,14 @@ def test_should_predict_central_beams_for_numpy():
 
 
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors"
-    ".beams.as_dask_scalar",
+    "ska_sdp_instrumental_calibration.xarray_processors.beams.as_dask_scalar",
     side_effect=lambda obj, name=None: ("wrapped", obj),
 )
 @patch("ska_sdp_instrumental_calibration.xarray_processors.beams.xr.concat")
 @patch(
-    "ska_sdp_instrumental_calibration.xarray_processors"
-    ".beams.xr.apply_ufunc"
+    "ska_sdp_instrumental_calibration.xarray_processors.beams.xr.apply_ufunc"
 )
-@patch(
-    "ska_sdp_instrumental_calibration.xarray_processors" ".beams.xr.DataArray"
-)
+@patch("ska_sdp_instrumental_calibration.xarray_processors.beams.xr.DataArray")
 def test_should_predict_central_beams(
     data_array_mock, apply_ufunc_mock, concat_mock, as_dask_scalar_mock
 ):

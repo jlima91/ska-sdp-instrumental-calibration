@@ -336,8 +336,8 @@ def dp3_gaincal_solve(
     """
     require_dp3("dp3_gaincal_solve")
 
-    import dp3  # pylint: disable=import-error,import-outside-toplevel
-    from dp3.parameterset import (  # pylint: disable=import-error,import-outside-toplevel # noqa: E501
+    import dp3
+    from dp3.parameterset import (  # noqa: E501
         ParameterSet,
     )
 
@@ -492,7 +492,7 @@ def _create_dp_info(
     dp3.DPInfo
         DPInfo with 4 correlations.
     """
-    import dp3  # pylint: disable=import-error,import-outside-toplevel
+    import dp3
 
     # gaincal only works with 4 correlations
     dpinfo = dp3.DPInfo(4)

@@ -14,7 +14,7 @@ A python3 compatible version of ARatmospy is available in this fork
 import logging
 
 import numpy as np
-from ArScreens import ArScreens  # pylint: disable=import-error
+from ArScreens import ArScreens
 from astropy.io import fits
 from astropy.wcs import WCS
 
@@ -83,7 +83,7 @@ def run_tec_screens(tec_file_path):
         f"{np.max(tec_rms):.4f} TECU"
     )
 
-    logger.info(f"TEC peak-to-peak (mean): " f"{np.mean(tec_ptp):.4f} TECU")
+    logger.info(f"TEC peak-to-peak (mean): {np.mean(tec_ptp):.4f} TECU")
     # Re-scale TEC amplitude to physical RMS
 
     target_rms = 0.01  # TECU (quiet to moderate conditions)

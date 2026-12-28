@@ -84,16 +84,13 @@ def read_gleamegc(
     components = {}
 
     with open(gleamfile, "r") as f:
-
         alpha_cat = []
 
         for line in f:
-
             name = line[6:20]
             Fintwide = float(line[129:139])
 
             if Fintwide > flux_limit:
-
                 ra_token = line[65:75]
                 dec_token = line[87:97]
 

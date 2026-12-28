@@ -232,9 +232,7 @@ def test_should_warn_user_if_no_config_is_provided_in_experimental(
     inst_pipeline_mock.run.assert_called_once_with(config_path=None)
 
 
-@patch(
-    "ska_sdp_instrumental_calibration.instrumental_calibration." "get_qa_dir"
-)
+@patch("ska_sdp_instrumental_calibration.instrumental_calibration.get_qa_dir")
 @patch(
     "ska_sdp_instrumental_calibration.instrumental_calibration."
     "generate_qa_metric"
@@ -264,9 +262,7 @@ def test_should_generate_qa_metric_from_sub_command(
 
 
 @patch("ska_sdp_instrumental_calibration.instrumental_calibration.logger")
-@patch(
-    "ska_sdp_instrumental_calibration.instrumental_calibration." "get_qa_dir"
-)
+@patch("ska_sdp_instrumental_calibration.instrumental_calibration.get_qa_dir")
 @patch(
     "ska_sdp_instrumental_calibration.instrumental_calibration."
     "generate_qa_metric"
@@ -289,9 +285,7 @@ def test_should_log_error_and_skip_qa_metric_if_qa_dir_is_not_found(
     generate_qa_metric_mock.assert_not_called()
 
 
-@patch(
-    "ska_sdp_instrumental_calibration.instrumental_calibration." "get_qa_dir"
-)
+@patch("ska_sdp_instrumental_calibration.instrumental_calibration.get_qa_dir")
 @patch(
     "ska_sdp_instrumental_calibration.instrumental_calibration."
     "generate_qa_metric"
@@ -313,9 +307,7 @@ def test_should_pass_fail_on_error_to_qa_metric(
 
 
 @patch("ska_sdp_instrumental_calibration.instrumental_calibration.logger")
-@patch(
-    "ska_sdp_instrumental_calibration.instrumental_calibration." "get_qa_dir"
-)
+@patch("ska_sdp_instrumental_calibration.instrumental_calibration.get_qa_dir")
 @patch(
     "ska_sdp_instrumental_calibration.instrumental_calibration."
     "generate_qa_metric"

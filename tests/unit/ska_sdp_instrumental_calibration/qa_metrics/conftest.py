@@ -65,8 +65,8 @@ def text_files():
             return io.StringIO(files[path])
         files[path] = ""
         text_file = MagicMock(name=path)
-        text_file.__enter__.return_value.write.side_effect = (
-            lambda text: files.__setitem__(path, files[path] + text)
+        text_file.__enter__.return_value.write.side_effect = lambda text: (
+            files.__setitem__(path, files[path] + text)
         )
         return text_file
 
@@ -123,8 +123,11 @@ def zarr_stores():
     def _to_zarr(dataset, path, **kwargs):
         stores[path] = dataset
 
-    with patch("xarray.open_zarr", side_effect=_open_zarr), patch.object(
-        xr.Dataset, "to_zarr", autospec=True, side_effect=_to_zarr
+    with (
+        patch("xarray.open_zarr", side_effect=_open_zarr),
+        patch.object(
+            xr.Dataset, "to_zarr", autospec=True, side_effect=_to_zarr
+        ),
     ):
         yield stores
 

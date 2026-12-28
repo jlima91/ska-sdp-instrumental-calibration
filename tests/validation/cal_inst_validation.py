@@ -7,17 +7,17 @@ from pathlib import Path
 
 import h5py
 import numpy as np
-from resources import (  # pylint: disable=import-error
+from resources import (
     CABLE_DELAYS,
     INST_CAL_CONFIG,
     SKY_MODEL,
 )
-from utils.constants import (  # pylint: disable=import-error
+from utils.constants import (
     OUTLIER_CHANNEL_INDICES,
     OUTLIER_STATION_INDICES,
     SPEED_OF_LIGHT,
 )
-from utils.data_sim import (  # pylint: disable=import-error
+from utils.data_sim import (
     generate_calibrator_data,
     init_config,
     migrate_sky_model,

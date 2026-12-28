@@ -275,9 +275,7 @@ def compute_rm_parameters(
             f"measure, received {frequency.size}."
         )
 
-    lambda_sq = (
-        (const.c.value / frequency) ** 2  # pylint: disable=E1101
-    ).astype(np.float32)
+    lambda_sq = ((const.c.value / frequency) ** 2).astype(np.float32)
 
     # The smallest spacing sets the largest unambiguous RM. Taking the
     # absolute value makes this independent of the channel order.

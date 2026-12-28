@@ -13,14 +13,14 @@ stages:
 
 variables:
   GIT_SUBMODULE_STRATEGY: recursive
-  POETRY_DOCS_INSTALL_GROUPS: main,docs
-  CUSTOM_PYTHON_VERSION: "3.11"
+  # Python version used by all uv commands
+  UV_PYTHON: "3.11"
 
 include:
   - project: 'ska-telescope/templates-repository'
     file:
       # Python jobs
-      - "gitlab-ci/includes/python.gitlab-ci.yml"
+      - "gitlab-ci/includes/python-uv.gitlab-ci.yml"
       # OCI image jobs
       - 'gitlab-ci/includes/oci-image.gitlab-ci.yml'
       # Tag-based release management jobs
@@ -32,20 +32,28 @@ include:
       # SonarQube Scan
       - 'gitlab-ci/includes/sonar-scan.gitlab-ci.yml'
 
-# remove this before_script once default CI images get upgraded to ubuntu24/python3.12
-.python_before_script: &python_before_script
-  - uv venv .venv/ -p $CUSTOM_PYTHON_VERSION --clear
-  - source .venv/bin/activate
-  - poetry install --all-extras
+python-uv-lint:
+  before_script:
+    - uv sync --locked
 
-python-lint:
-  before_script: *python_before_script
-
-python-test:
-  before_script: *python_before_script
+python-uv-test:
+  before_script:
+    # The tests need the optional dependencies
+    - uv sync --locked --all-extras
+  # The template also requires tests/pytest.ini to exist. Here, pytest is
+  # configured in pyproject.toml, so the job would never run.
+  rules:
+    - exists:
+        - pyproject.toml
 
 docs-build:
-  before_script: *python_before_script
+  before_script:
+    - uv sync --locked --group docs
+
+docs-build-rtd:
+  variables:
+    # Only calls the Read the Docs API, so it does not need the uv environment
+    DOCS_PYTHON_RUNNER: python3
 
 integration-setup:
   stage: integration-setup

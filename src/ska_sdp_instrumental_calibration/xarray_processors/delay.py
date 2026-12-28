@@ -489,7 +489,6 @@ def create_delaytable_from_vis(
     delay_table_across_solutions = []
 
     for idx, slc in enumerate(soln_interval_slices):
-
         vis_per_solution = vis.isel(time=slc)
 
         template_gaintable = gaintable.isel(solution_time=[idx])

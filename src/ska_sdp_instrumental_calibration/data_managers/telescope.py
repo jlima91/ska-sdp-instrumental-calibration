@@ -1,4 +1,3 @@
-# pylint:disable=c-extension-no-member
 import threading
 from typing import Annotated, Optional
 

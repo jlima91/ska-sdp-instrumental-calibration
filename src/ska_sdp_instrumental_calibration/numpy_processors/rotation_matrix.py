@@ -1,5 +1,3 @@
-# pylint: disable=W1401
-
 import numpy as np
 from astropy import constants as const
 
@@ -40,9 +38,7 @@ def generate_rotation_matrices(
     :math: `phi = RM . lambda^2`.
 
     """  # noqa: W605
-    lambda_sq = np.power(
-        (const.c.value / frequency), 2  # pylint: disable=E1101
-    )
+    lambda_sq = np.power((const.c.value / frequency), 2)
 
     phi = rm[..., np.newaxis] * lambda_sq
 

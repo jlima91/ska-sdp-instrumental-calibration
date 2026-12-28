@@ -151,7 +151,7 @@ def tec_to_jones_gains(
 
     if tec.ndim != 2:
         raise ValueError(
-            "tec must have shape (time, antenna), " f"received {tec.shape}."
+            f"tec must have shape (time, antenna), received {tec.shape}."
         )
 
     if frequency_hz.ndim != 1:

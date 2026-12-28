@@ -123,10 +123,13 @@ def test_should_raise_if_gaintables_have_different_stations(
     for path, written in gaintables.items():
         h5parm_files[path] = _gaintable_h5parm(written)
 
-    with patch(
-        CREATE_GAINTABLE_FROM_H5PARM,
-        side_effect=lambda path, interval: gaintables[path],
-    ), pytest.raises(RunMetadataError, match="not have the same stations"):
+    with (
+        patch(
+            CREATE_GAINTABLE_FROM_H5PARM,
+            side_effect=lambda path, interval: gaintables[path],
+        ),
+        pytest.raises(RunMetadataError, match="not have the same stations"),
+    ):
         read_gaintable(list(gaintables))
 
 

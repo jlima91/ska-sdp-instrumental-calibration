@@ -14,12 +14,15 @@ from ska_sdp_instrumental_calibration.numpy_processors.solvers.dp3_threading imp
 
 @pytest.fixture(scope="module")
 def dask_client():
-    with LocalCluster(
-        n_workers=1,
-        threads_per_worker=3,
-        processes=False,
-        dashboard_address=None,
-    ) as cluster, Client(cluster) as client:
+    with (
+        LocalCluster(
+            n_workers=1,
+            threads_per_worker=3,
+            processes=False,
+            dashboard_address=None,
+        ) as cluster,
+        Client(cluster) as client,
+    ):
         yield client
 
 
@@ -66,7 +69,7 @@ def test_set_dp3_n_threads_should_keep_size_of_one_in_fresh_process(
 
         solvers.dp3_threading.set_dp3_n_threads(1)
         parset = ParameterSet()
-        parset.add("gaincal.parmdb", "{tmp_path / 'gaincal.h5'}")
+        parset.add("gaincal.parmdb", "{tmp_path / "gaincal.h5"}")
         parset.add("gaincal.caltype", "diagonal")
         parset.add("gaincal.reusemodel", "modeldata")
         dp3.make_step("gaincal", parset, "gaincal.", dp3.MsType.regular)

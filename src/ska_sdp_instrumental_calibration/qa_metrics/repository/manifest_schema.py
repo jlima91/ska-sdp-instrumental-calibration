@@ -282,18 +282,21 @@ class ManifestSchema:
 
         MS = "MS", LabelSpec(Level.PREFIX_SINGLE, str)
         TIMESTAMPS = "timestamps", LabelSpec(Level.PREFIX_SINGLE, list[float])
-        INTEGRATION_TIME = "integration_time", LabelSpec(
-            Level.PREFIX_SINGLE, float
+        INTEGRATION_TIME = (
+            "integration_time",
+            LabelSpec(Level.PREFIX_SINGLE, float),
         )
         # Only one writer per field: data_exports groups by field
         FINAL_GAINTABLE = "final_gaintable", LabelSpec(Level.FIELD_SINGLE, str)
         # Can be overwritten, as its source of truth does not change
         CHANNELS = "channels", LabelSpec(Level.FIELD_SINGLE, int)
-        STATION_CONFIGURATION = "stations", LabelSpec(
-            Level.FIELD_SINGLE, dict[str, StationEntry]
+        STATION_CONFIGURATION = (
+            "stations",
+            LabelSpec(Level.FIELD_SINGLE, dict[str, StationEntry]),
         )
-        PHASE_CENTRE = "phase_centre", LabelSpec(
-            Level.FIELD_SINGLE, PhaseCentre
+        PHASE_CENTRE = (
+            "phase_centre",
+            LabelSpec(Level.FIELD_SINGLE, PhaseCentre),
         )
 
     class FLAGGING(QASectionLabel):
@@ -305,8 +308,9 @@ class ManifestSchema:
     class BANDPASS(QASectionLabel):
         """Data labels of the ``bandpass`` QA section."""
 
-        INIT_GAINTABLE = "initial_gaintable", LabelSpec(
-            Level.PREFIX_SINGLE, str
+        INIT_GAINTABLE = (
+            "initial_gaintable",
+            LabelSpec(Level.PREFIX_SINGLE, str),
         )
         GAINTABLE = "gaintable", LabelSpec(Level.PREFIX_SINGLE, str)
         REFANT = "refant", LabelSpec(Level.FIELD_SINGLE, int)

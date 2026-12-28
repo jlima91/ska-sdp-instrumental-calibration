@@ -547,7 +547,6 @@ class GainFlagger:
             )
 
         for cycle in range(self.max_ncycles):
-
             # Exit if everything is flagged
             if np.all(flags):
                 break

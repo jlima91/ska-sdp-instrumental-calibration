@@ -162,9 +162,7 @@ def test_should_update_jones_with_mask():
         ],
     ]
 
-    out = update_jones_with_masks(  # pylint: disable=no-member
-        jones, mask, norms
-    )  # pylint: disable=no-member
+    out = update_jones_with_masks(jones, mask, norms)
     np.testing.assert_allclose(out, jones_expected)
 
 

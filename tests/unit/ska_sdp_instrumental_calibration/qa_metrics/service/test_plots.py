@@ -76,9 +76,12 @@ def test_should_draw_plots_in_a_process_per_cpu_of_the_process(
     ]
 
     # The CPUs of the process, e.g. those SLURM allows, not of the node
-    with patch(
-        f"{PLOTS}.os.sched_getaffinity", return_value=allowed_cpus
-    ) as affinity_mock, patch(f"{PLOTS}.os.cpu_count", return_value=128):
+    with (
+        patch(
+            f"{PLOTS}.os.sched_getaffinity", return_value=allowed_cpus
+        ) as affinity_mock,
+        patch(f"{PLOTS}.os.cpu_count", return_value=128),
+    ):
         draw_plots(plots)
 
     pool = pool_mock.return_value.__enter__.return_value
