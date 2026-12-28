@@ -313,39 +313,18 @@ def divide_bandpass_by_ref_ant_preserve_phase(
     -------
         The normalised bandpass solutions.
     """
-    gains = pol_to_jones(np.asarray(gaintable.CALPARAM_GAIN.data))
+    gain = gaintable.CALPARAM_GAIN
 
-    g_x = gains[..., 0, 0]
-    g_y = gains[..., 1, 1]
-    g_xy = gains[..., 0, 1]
-    g_yx = gains[..., 1, 0]
-
-    ref_g_x = gains[:, ref_ant : ref_ant + 1, :, 0, 0]  # noqa: E203
-    ref_g_x = ref_g_x / np.abs(ref_g_x)
-
-    ref_g_y = gains[:, ref_ant : ref_ant + 1, :, 1, 1]  # noqa: E203
-    ref_g_y = ref_g_y / np.abs(ref_g_y)
-
-    g_x_prime = g_x / ref_g_x
-    g_y_prime = g_y / ref_g_y
-    g_xy_prime = g_xy / ref_g_y
-    g_yx_prime = g_yx / ref_g_x
-
-    bp_p = np.zeros_like(gains) * np.nan + 1j * np.zeros_like(gains) * np.nan
-
-    bp_p[..., 0, 0] = g_x_prime
-    bp_p[..., 1, 1] = g_y_prime
-    bp_p[..., 0, 1] = g_xy_prime
-    bp_p[..., 1, 0] = g_yx_prime
-
-    new_gain = gaintable.CALPARAM_GAIN.copy()
-    new_gain.data = jones_to_pol(bp_p)
+    # Reference antenna's XX and YY gains, ordered to match the reference
+    # each polarization is divided by: XX/x, XY/y, YX/x, YY/y
+    ref_gain = gain.isel(
+        antenna_name=[ref_ant], polarization=[0, 3, 0, 3]
+    ).data
+    ref_phasor = ref_gain / np.abs(ref_gain)
 
     return gaintable.assign(
-        {
-            "CALPARAM_GAIN": new_gain,
-        }
-    ).chunk(gaintable.chunks)
+        CALPARAM_GAIN=gain.copy(data=gain.data / ref_phasor)
+    )
 
 
 def multiply_gaintables(
