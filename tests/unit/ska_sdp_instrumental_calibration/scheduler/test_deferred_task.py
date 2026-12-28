@@ -63,7 +63,9 @@ def test_should_return_delayed_object(delayed_mock, unpack_collection_mock):
     repack_mock1.assert_called_once_with(("arg1", "arg2"))
     repack_mock2.assert_called_once_with({"key": "kwarg"})
 
-    delayed_func.assert_called_once_with("p_arg1", "p_arg2", key="p_kwarg")
+    delayed_func.assert_called_once_with(
+        "p_arg1", "p_arg2", key="p_kwarg", dask_key_name=def_task.name
+    )
     assert result == delayed_func.return_value
 
 
@@ -80,3 +82,12 @@ def test_should_be_hashable(tokenize_mock, unpack_collection_mock):
 
     assert def_task == def_task_2
     assert not def_task == "DeferredTask"
+
+
+def test_should_have_the_same_name_for_equal_tasks():
+    task = DeferredTask(max, 1, 2)
+
+    assert task.name == DeferredTask(max, 1, 2).name
+    assert task.name != DeferredTask(max, 1, 3).name
+    assert task.name.startswith("max-")
+    assert task.delayed(*task.dask_params.values()).key == task.name

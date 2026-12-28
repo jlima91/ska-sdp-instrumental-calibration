@@ -3,6 +3,7 @@ from typing import Callable
 import dask
 from dask.base import tokenize, unpack_collections
 from dask.delayed import Delayed
+from dask.utils import funcname
 
 
 class DeferredTask:
@@ -36,6 +37,13 @@ class DeferredTask:
         self.__r_args = args_repack
         self.__r_kwarg = kwargs_repack
         self._token = tokenize(func, args, kwargs)
+
+    @property
+    def name(self) -> str:
+        """
+        str: Name of the task in the dask graph. The same for equal tasks.
+        """
+        return f"{funcname(self.__func)}-{self._token}"
 
     @property
     def dask_params(self):
@@ -103,4 +111,6 @@ class DeferredTask:
         args = self.__r_args(args)[0]
         kwargs = self.__r_kwarg(kwargs)[0]
 
-        return dask.delayed(self.__func)(*args, **kwargs)
+        return dask.delayed(self.__func)(
+            *args, **kwargs, dask_key_name=self.name
+        )

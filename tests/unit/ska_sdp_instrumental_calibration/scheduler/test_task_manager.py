@@ -71,3 +71,14 @@ def test_should_compute_task(compute_mock, persist_mock):
     assert res == compute_mock.return_value
 
     assert not task_manager._tracked_arrays
+
+
+def test_should_list_registered_tasks_in_order():
+    task = MagicMock(name="task")
+    task2 = MagicMock(name="task2")
+
+    task_manager = _TaskManager()
+    task_manager.register(task)
+    task_manager.register(task2)
+
+    assert task_manager.tasks == (task, task2)

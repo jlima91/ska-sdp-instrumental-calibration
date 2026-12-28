@@ -1,3 +1,7 @@
+import json
+import logging
+
+import dask.array as da
 import pytest
 from mock import MagicMock, call, patch
 
@@ -6,6 +10,7 @@ from ska_sdp_instrumental_calibration.scheduler.scheduler import (
     UpstreamOutput,
     delayed,
 )
+from ska_sdp_instrumental_calibration.tagger import Tags
 
 
 @patch("ska_sdp_instrumental_calibration.scheduler.scheduler.task_manager")
@@ -108,6 +113,52 @@ class TestInstrumentalDaskRunner:
 
         # Check persist called for both stages
         mock_task_manager.compute.assert_called_once()
+
+    @patch(
+        "ska_sdp_instrumental_calibration.scheduler.scheduler"
+        ".task_manager.compute"
+    )
+    def test_should_link_logs_and_tasks_of_stages_to_their_ms(
+        self, compute_mock, tmp_path, caplog
+    ):
+        @Tags.BROADCASTER
+        def load(_):
+            outputs = [UpstreamOutput(), UpstreamOutput()]
+            for index, output in enumerate(outputs):
+                output["ms_prefix"] = f"ms_{index}"
+                output["vis"] = da.ones(4) * index
+            return outputs
+
+        def solve(output):
+            logging.getLogger("stage").warning("solving")
+            output["gains"] = output.vis + 1
+            return output
+
+        pipeline = MagicMock(name="pipeline", qa_dir=str(tmp_path))
+        pipeline.executable_stages = [
+            MagicMock(side_effect=stage, stage_definition=stage)
+            for stage in (load, solve)
+        ]
+
+        InstrumentalDaskRunner(_pipeline_=pipeline).execute()
+
+        tags = [r.tags for r in caplog.records if r.message == "solving"]
+        assert tags == ["ms:ms_0", "ms:ms_1"]
+
+        task_map = json.loads((tmp_path / "task_map.json").read_text())
+        gains = [(da.ones(4) * index + 1).name for index in range(2)]
+        assert [task_map[name] for name in gains] == ["ms_0", "ms_1"]
+        compute_mock.assert_called_once()
+
+    def test_should_not_write_task_map_without_ms_prefixes(self, tmp_path):
+        pipeline = MagicMock(name="pipeline", qa_dir=str(tmp_path))
+        pipeline.executable_stages = [
+            MagicMock(side_effect=lambda output: output)
+        ]
+
+        InstrumentalDaskRunner(_pipeline_=pipeline).execute()
+
+        assert not list(tmp_path.iterdir())
 
     @pytest.mark.skip(reason="Need to implement")
     def test_should_broadcast_and_aggregate(self): ...

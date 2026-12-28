@@ -22,6 +22,13 @@ class _TaskManager:
         """
         self._tracked_arrays: dict[DeferredTask, dict[str, Any]] = {}
 
+    @property
+    def tasks(self) -> tuple[DeferredTask, ...]:
+        """
+        tuple[DeferredTask, ...]: The tasks registered so far, in order.
+        """
+        return tuple(self._tracked_arrays)
+
     def compute(self):
         """
         Persist tracked arrays and compute all deferred tasks.
