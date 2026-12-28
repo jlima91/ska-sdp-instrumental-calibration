@@ -1,0 +1,199 @@
+/* Colours: SKAO palette (ska_ser_sphinx_theme ska.css). */
+:root {
+  --ska-navy: #070068; --ska-magenta: #e40769; --ska-grey: #c2c7ca;
+  --page: #f5f6f9; --card: #ffffff; --line: #e4e6ec;
+  --label: #6b7280; --soft: #f7f8fa;
+  --section-bar: #e8e9f1; --section-bar-hover: #dcdeea;
+  --error: #c4122f; --error-background: #fdecee;
+  --not-a-number: #d9536b;
+}
+
+/* Page */
+body {
+  margin: 0; font-family: system-ui, sans-serif; color: var(--ska-navy);
+  background: var(--page);
+}
+header {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  gap: 16px; padding: 24px 32px; background: var(--card);
+  border-bottom: 8px solid var(--ska-magenta);
+}
+h1 { grid-column: 2; margin: 0; font-size: 26px; text-align: center; }
+.toolbar { grid-column: 3; justify-self: end; display: flex; gap: 12px; }
+.toolbar-start {
+  grid-column: 1; grid-row: 1; justify-self: start; display: flex; gap: 12px;
+}
+button {
+  padding: 12px 24px; font: inherit; font-size: 15px; font-weight: 600;
+  cursor: pointer; color: var(--ska-navy); background: var(--card);
+  border: 1px solid var(--ska-grey); border-radius: 6px;
+}
+button:hover { color: var(--ska-magenta); border-color: var(--ska-magenta); }
+.button-icon { width: 1.1em; height: 1.1em; margin-right: 8px; vertical-align: -0.2em; }
+main { max-width: 1320px; margin: 0 auto; padding: 32px 64px; }
+.source { margin: 8px 0 40px; font-size: 22px; color: var(--label); }
+.source strong { color: var(--ska-navy); }
+
+/* Collapsible sections */
+details {
+  margin-bottom: 24px; background: var(--card);
+  box-shadow: 0 1px 4px rgba(7, 0, 104, 0.12);
+}
+summary {
+  display: flex; align-items: center; gap: 24px;
+  padding: 24px 32px; font-size: 20px; font-weight: 600; cursor: pointer;
+  list-style: none; user-select: none; background: var(--section-bar);
+}
+summary:hover { background: var(--section-bar-hover); }
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: "\25B6"; flex: none; width: 38px; height: 38px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; font-size: 14px; color: #ffffff;
+  background: var(--ska-magenta); transition: transform 0.2s;
+}
+details[open] > summary::before { transform: rotate(90deg); }
+details > div { padding: 32px 48px; }
+/* Buttons of a section, e.g. to its plots page, on its top right */
+.section-actions { display: flex; justify-content: flex-end; margin-bottom: 24px; }
+
+/* Plots page: one card per plot, scaled to the page width */
+.plots { display: grid; gap: 32px; }
+.plot {
+  margin: 0; padding: 24px; background: var(--card);
+  box-shadow: 0 1px 4px rgba(7, 0, 104, 0.12);
+}
+.plot img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.plot figcaption {
+  margin-top: 12px; font-family: monospace; font-size: 14px;
+  color: var(--label); overflow-wrap: anywhere;
+}
+.subsection { padding-bottom: 24px; margin-bottom: 24px; }
+.subsection + .subsection { border-top: 1px solid var(--line); padding-top: 8px; }
+h3 {
+  margin: 16px 0 24px; padding-bottom: 16px; font-size: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.error-message {
+  margin: 0; padding: 16px 24px; font-weight: 700; color: var(--error);
+  background: var(--error-background); border-left: 4px solid var(--error);
+}
+.error-cause, .stack-trace {
+  margin: 0; padding: 8px 24px; color: var(--label);
+  background: var(--error-background); border-left: 4px solid var(--error);
+}
+.stack-trace { font-size: 13px; overflow-x: auto; }
+
+/* Labels and values */
+dt {
+  font-size: 14px; font-weight: 600; color: var(--label);
+  text-transform: uppercase;
+}
+dd { margin: 0; font-weight: 600; min-width: 0; }
+.file-info {
+  display: grid; grid-template-columns: 280px 1fr; gap: 24px 16px; margin: 0;
+}
+.observation, .flagging-totals {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+  margin: 0; padding: 24px 36px; background: var(--soft);
+  border: 1px solid var(--line); border-radius: 4px;
+}
+.observation dt, .flagging-totals dt { font-size: 13px; }
+.observation dd, .flagging-totals dd { margin-top: 10px; font-size: 16px; }
+.flagging-totals { margin-bottom: 24px; }
+.truncate-start {
+  display: block; overflow: hidden; white-space: nowrap;
+  text-overflow: ellipsis; direction: rtl; text-align: left;
+}
+.truncate-start bdi { direction: ltr; unicode-bidi: isolate; }
+
+/* Array configuration: the square UV coverage plot at its full size, the
+   stations, a reference for the station tables, across the rest of the
+   width, in as many columns as fit, and no taller than the axes of the
+   plot */
+.array-configuration {
+  --uv-coverage-size: 760px;
+  display: grid; gap: 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--uv-coverage-size));
+}
+.stations-panel, .uv-coverage-panel {
+  display: flex; flex-direction: column; min-width: 0;
+}
+/* contain: size gives the stations no height of their own, so the plot
+   alone sets the height of the row and the stations panel is stretched to
+   it: a long list shrinks to the panel, but for its margins, and scrolls;
+   a short list keeps its own height */
+.stations-panel { contain: size; }
+.stations {
+  /* Margins level with the axes frame of the plot, not the edges of its
+     image: the margins of the saved figure put the frame ~17px below the
+     top of a 760px image, and its tick labels ~64px above its bottom */
+  flex: 0 1 auto; min-height: 0; margin: 20px 0 64px;
+  overflow-y: auto; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px; align-content: start; box-sizing: border-box;
+  padding: 16px; list-style: none; border: 1px solid var(--ska-navy);
+}
+.station-pill {
+  display: flex; gap: 8px; padding: 6px 12px; font-size: 14px;
+  border: 1px solid var(--ska-navy);
+}
+.pill-id { font-weight: 700; }
+.pill-name { font-family: monospace; color: var(--label); }
+/* Square whatever the margins of the saved figure: contain keeps the plot
+   undistorted within the square */
+.uv-coverage {
+  display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: contain;
+}
+/* Narrow pages: the plot first, the stations below it, scrolling on their
+   own */
+@media (max-width: 900px) {
+  .array-configuration { grid-template-columns: minmax(0, 1fr); }
+  .uv-coverage-panel { order: -1; }
+  .stations-panel { contain: none; }
+  .stations { max-height: 260px; margin-bottom: 0; }
+}
+
+/* Tables: sortable headers and pagination footer */
+.table-card { border: 1px solid var(--line); border-radius: 4px; }
+table { width: 100%; border-collapse: collapse; }
+th, td {
+  padding: 18px 28px; text-align: right; border-bottom: 1px solid var(--line);
+}
+th {
+  font-size: 14px; font-weight: 600; color: var(--label);
+  background: var(--soft); white-space: nowrap;
+}
+th[data-column-index] { cursor: pointer; user-select: none; }
+th[data-column-index]:hover { color: var(--ska-navy); }
+th[data-column-index]::after { content: " \2195"; opacity: 0.35; }
+th.column-group { position: relative; text-align: center; }
+th.column-group .threshold {
+  margin: 12px -28px 0; padding-top: 12px; border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+th.column-group .threshold span { margin-left: 32px; }
+/* Description of a column group, shown below its header on hover */
+th.column-group[data-tooltip]:not([data-tooltip=""]):hover::after {
+  content: attr(data-tooltip); position: absolute; top: 100%; left: 50%;
+  transform: translateX(-50%); z-index: 1; width: 360px; padding: 12px 16px;
+  font-size: 13px; font-weight: 400; line-height: 1.5; text-align: left;
+  white-space: pre-line; color: var(--ska-navy); background: var(--card);
+  border: 1px solid var(--line); border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(7, 0, 104, 0.08);
+}
+th.sorted-ascending::after { content: " \25B2"; opacity: 1; }
+th.sorted-descending::after { content: " \25BC"; opacity: 1; }
+.text { text-align: left; }
+td.text { font-weight: 600; }
+td.percentage, td.number { font-family: monospace; font-size: 15px; }
+.pagination {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 28px; font-size: 14px; color: var(--label);
+  background: var(--soft);
+}
+.pagination button {
+  padding: 4px 16px; font-size: 18px; border: none; background: none;
+}
+td.below-threshold { color: var(--error); font-weight: 600; }
+td.not-a-number { font-style: italic; color: var(--not-a-number); }

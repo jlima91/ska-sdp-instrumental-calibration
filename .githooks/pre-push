@@ -26,7 +26,6 @@ check_pipeline_status() {
     local branch branch_encoded mr_info mr_iid mr_pipelines
     local pipeline_info pipeline_context pipeline_id pipeline_status
     local pipeline_url
-
     # Extract the current branch being pushed
     read local_ref ignored_inputs
     # Get the name of the branch being pushed

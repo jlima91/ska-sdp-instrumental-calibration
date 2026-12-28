@@ -1,15 +1,19 @@
+import argparse
 import copy
 import logging
 import tempfile
+from pathlib import Path
 
 from pydantic import Field
 from ska_sdp_piper.piper import CLIArgument, Pipeline, PiperBaseModel
 from ska_sdp_piper.piper.constants import RUN_CLI_ARGS
+from ska_sdp_piper.piper.log import PiperLogging
 from ska_sdp_piper.piper.stage import Stages
 from ska_sdp_piper.piper.utils.io_utils import read_yml, write_yml
 
 from . import __version__
-from .data_managers.sdm import prepare_qa_path
+from .data_managers.sdm import get_qa_dir, prepare_qa_path
+from .qa_metrics import generate_qa_metric
 from .scheduler import InstrumentalDaskRunner
 from .stages import (
     bandpass_calibration_stage,
@@ -53,6 +57,45 @@ sdm_cli_arg = CLIArgument(
     help="""Directory path to store the Science Data Models""",
 )
 
+export_qa_data_cli_arg = CLIArgument(
+    "--export-intermediate-data",
+    dest="export_qa_data",
+    action=argparse.BooleanOptionalAction,
+    default=True,
+    help="""Flag to export intermediate data products - required for
+pipeline diagnostics, from the active stages.""",
+)
+
+fail_on_error_cli_arg = CLIArgument(
+    "--fail-on-error",
+    dest="fail_on_error",
+    action=argparse.BooleanOptionalAction,
+    default=False,
+    help="""Set exit status to non zero on errors in QA Metric generation""",
+)
+
+qa_output_cli_arg = CLIArgument(
+    "--output",
+    dest="output_path",
+    type=str,
+    default="./output",
+    help="""Output directory of the INST run.""",
+)
+phase_fit_threshold_cli_arg = CLIArgument(
+    "--acceptable-phase-fit-threshold",
+    dest="phase_fit_threshold",
+    type=float,
+    default=0.75,
+    help="""Acceptable phase fit threshold.""",
+)
+gain_fit_threshold_cli_arg = CLIArgument(
+    "--acceptable-gain-fit-threshold",
+    dest="gain_fit_threshold",
+    type=float,
+    default=0.75,
+    help="""Acceptable gain fit threshold.""",
+)
+
 """
 This is the entrypoint for instrumental calibration pipeline.
 """
@@ -76,6 +119,7 @@ ska_sdp_instrumental_calibration = (
     .overide_run(
         input_cli_arg,
         sdm_cli_arg,
+        export_qa_data_cli_arg,
         runner=InstrumentalDaskRunner,
     )
 )
@@ -86,6 +130,7 @@ ska_sdp_instrumental_calibration = (
     *RUN_CLI_ARGS,
     input_cli_arg,
     sdm_cli_arg,
+    export_qa_data_cli_arg,
     *InstrumentalDaskRunner.cli_args,
     help="Allows reordering of stages via additional config section",
 )
@@ -162,3 +207,77 @@ def experimental(**cli_args):
         logger.warning("No Config provided. Using the default stage order")
     logger.warning("==========================================")
     ska_sdp_instrumental_calibration.run(**cli_args)
+
+
+@ska_sdp_instrumental_calibration.sub_command(
+    "qa-metric",
+    qa_output_cli_arg,
+    sdm_cli_arg,
+    phase_fit_threshold_cli_arg,
+    gain_fit_threshold_cli_arg,
+    fail_on_error_cli_arg,
+    help="Generate the QA metric HTML report of INST run",
+)
+def qa_metric(
+    sdm_path,
+    output_path,
+    phase_fit_threshold,
+    gain_fit_threshold,
+    fail_on_error=False,
+):
+    """
+    Write the bandpass QA metric HTML reports of an INST run.
+
+    The QA directory of the run is the logs directory of the latest INST
+    run in the SDM if an SDM path is provided, else the output directory.
+    The reports are built from the run metadata the run recorded there
+    (``run_metadata.json``, written with ``--export-intermediate-data``),
+    one per measurement set of each field, as
+    ``<qa-dir>/qa-reports/<ms-prefix>/index.html``, see
+    :func:`.qa_metrics.generate_qa_metric`.
+
+    Parameters
+    ----------
+    sdm_path: str
+        Science Data Model directory of the INST run.
+    output_path: str
+        Output directory of the INST run. Ignored if sdm_path is also
+        provided.
+    phase_fit_threshold: float
+        Phase fit quality below which a station fails the bandpass fit.
+    gain_fit_threshold: float
+        Gain amplitude fit quality below which a station fails the
+        bandpass fit.
+    fail_on_error: bool
+        Raise, for a non-zero exit status, if the QA directory is not
+        found or a report fails, instead of only logging the error.
+
+    Raises
+    ------
+    FileNotFoundError
+        With fail_on_error, if the SDM path, its latest INST run or the
+        output directory is not found.
+    QAValidationError
+        With fail_on_error, if a section of a report cannot be built, a
+        station fails the fit thresholds, a report cannot be written or
+        the plots cannot be drawn.
+    """
+    PiperLogging.configure()
+
+    try:
+        qa_dir = get_qa_dir(output_path, sdm_path)
+        report_folder = Path(f"{qa_dir}/qa-reports")
+        report_folder.mkdir(parents=True, exist_ok=True)
+    except FileNotFoundError as error:
+        logger.error("%s", error)
+        if fail_on_error:
+            raise
+        return
+
+    generate_qa_metric(
+        qa_dir,
+        report_folder,
+        phase_fit_threshold=phase_fit_threshold,
+        gain_fit_threshold=gain_fit_threshold,
+        fail_on_error=fail_on_error,
+    )

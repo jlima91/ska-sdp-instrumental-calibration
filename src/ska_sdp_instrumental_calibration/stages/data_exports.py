@@ -12,6 +12,7 @@ from ..data_managers.data_export import (
     export_gaintable_to_h5parm,
 )
 from ..data_managers.sdm import get_gaintable_file_path
+from ..qa_metrics.repository.manifest_schema import ManifestSchema
 from ..scheduler import UpstreamOutput, delayed
 from ..tagger import Tags
 
@@ -112,6 +113,19 @@ def export_gaintable_stage(
             upstream_output.gaintable, gaintable_file_path, exclude_cross_pols
         )
 
+        if "run_metadata" in upstream_output:
+            upstream_output.run_metadata.add_for_field(
+                upstream_output.field_id,
+                ManifestSchema.METADATA_SUMMARY.FINAL_GAINTABLE,
+                gaintable_file_path,
+            )
+
+            upstream_output.run_metadata.add_for_field(
+                upstream_output.field_id,
+                ManifestSchema.METADATA_SUMMARY.CHANNELS,
+                len(upstream_output.vis.frequency),
+            )
+
     if export_metadata and INSTMetaData.can_create_metadata():
         metadata_file_path = os.path.join(_output_dir_, INST_METADATA_FILE)
         inst_metadata = INSTMetaData(
@@ -126,5 +140,9 @@ def export_gaintable_stage(
             ],
         )
         inst_metadata.export()
+
+    # Only pipelines whose load_data records run metadata have it
+    if "run_metadata" in _upstream_output_[0]:
+        _upstream_output_[0].run_metadata.to_json()
 
     return final_upstream

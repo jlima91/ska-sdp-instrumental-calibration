@@ -12,17 +12,21 @@ Once the pipeline is installed, you should be able to access its CLI with the `s
 
 Running `ska-sdp-instrumental-calibration --help` should show following output:
 
-```bash
-usage: ska-sdp-instrumental-calibration [-h] {run,install-config,experimental} ...
-
-positional arguments:
-  {run,install-config,experimental}
-    run                 Run the pipeline
-    install-config      Installs the default config at --config-install-path
-    experimental        Allows reordering of stages via additional config section
+```text
+usage: ska-sdp-instrumental-calibration [-h] [-V]
+                                        {install-config,run,experimental,qa-metric}
+                                        ...
 
 options:
   -h, --help            show this help message and exit
+  -V, --version         show program's version number and exit
+
+subcommands:
+  {install-config,run,experimental,qa-metric}
+    install-config      Installs the default config at --config-install-path
+    run                 Run the pipeline
+    experimental        Allows reordering of stages via additional config section
+    qa-metric           Generate the QA metric HTML report of INST run
 ```
 
 ### Generating YAML config of the pipeline
@@ -64,6 +68,32 @@ The pipeline can run with local threads, on a dask cluster it creates itself (lo
 ### Reordering stages in pipeline
 
 The `experimental` subcommand runs the stages in an order given in the config, and can run a stage more than once. See [How to reorder the stages (experimental)](experimental_pipeline.rst) for the config format and how the stages are named and configured.
+
+### Generating the QA report
+
+The `qa-metric` subcommand writes the bandpass QA report of a finished run. It reads the intermediate data products the run wrote with `--export-intermediate-data`, which `run` and `experimental` do by default. With `--no-export-intermediate-data`, no QA report can be built for the run.
+
+Pass the output directory of the run:
+
+```bash
+ska-sdp-instrumental-calibration qa-metric --output /path/to/output/dir
+```
+
+or, for a run in [SDM mode](sdm_mode.rst), the SDM, from which the report reads the latest INST run (`<sdm>/logs/NN-inst/`):
+
+```bash
+ska-sdp-instrumental-calibration qa-metric --sdm-path /path/to/sdm
+```
+
+One report is written per measurement set of each field, as `<qa-dir>/qa-reports/<ms-prefix>/index.html`, where `<qa-dir>` is the output directory or the logs directory of the latest run. Open it in a browser. It has a metadata summary, flagging statistics, bandpass fit quality and cable delay sections, with links to plots pages. See {ref}`QA report <qa-report>` for what each section shows.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--output` | `./output` | Output directory of the run. Ignored if `--sdm-path` is given. |
+| `--sdm-path` | | SDM of the run; the report is built for its latest INST run. |
+| `--acceptable-phase-fit-threshold` | `0.75` | Phase fit quality below which a station fails the bandpass fit. |
+| `--acceptable-gain-fit-threshold` | `0.75` | Gain amplitude fit quality below which a station fails the bandpass fit. |
+| `--[no-]fail-on-error` | off | Exit with a non-zero status, listing each failed report, if the QA directory is not found, a section cannot be built, a station fails the fit thresholds, a report cannot be written, or the plots cannot be drawn. Without it, these errors are only logged. |
 
 ## Using the CLI for Target Calibration pipeline
 

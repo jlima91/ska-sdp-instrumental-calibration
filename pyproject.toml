@@ -29,6 +29,7 @@ dependencies = [
     "ska-sdp-func-python>=2",
     # IGRF-14 geomagnetic field for Faraday rotation from external TEC screens.
     "ppigrf>=2.1.0",
+    "jinja2>=3.1",
 ]
 
 [project.optional-dependencies]
@@ -38,6 +39,7 @@ ska-sdp-dataproduct-metadata = ["ska-sdp-dataproduct-metadata>=1.4.0"]
 [project.urls]
 Documentation = "https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/"
 Repository = "https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration.git"
+
 
 [project.scripts]
 ska-sdp-instrumental-calibration = "ska_sdp_instrumental_calibration.instrumental_calibration:ska_sdp_instrumental_calibration"
