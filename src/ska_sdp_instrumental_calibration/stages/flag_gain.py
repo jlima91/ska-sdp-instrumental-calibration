@@ -1,16 +1,18 @@
 from typing import Annotated, Literal
 
 from pydantic import Field
-from ska_sdp_piper.piper import ConfigurableStage
+from ska_sdp_piper.piper import CLIArgument, ConfigurableStage
 
 from ..data_managers.data_export import export_gaintable_to_h5parm
 from ..plot import plot_curve_fit, plot_flag_gain
+from ..qa_metrics.repository.gain_fits import export_gain_fits_to_zarr
+from ..qa_metrics.repository.manifest_schema import ManifestSchema
 from ..scheduler import delayed
 from ..xarray_processors.gain_flagging import (
     flag_on_gains,
     log_flaging_statistics,
 )
-from ._utils import get_gaintables_path, get_plots_path
+from ._utils import get_derived_path, get_gaintables_path, get_plots_path
 from .configuration_models import PlotFlagGainConfig
 
 
@@ -18,6 +20,7 @@ from .configuration_models import PlotFlagGainConfig
 def flag_gain_stage(
     _upstream_output_,
     _qa_dir_,
+    export_qa_data: Annotated[bool, CLIArgument],
     plot_config: Annotated[
         PlotFlagGainConfig,
         Field(description="Plot options", default_factory=PlotFlagGainConfig),
@@ -79,10 +82,6 @@ def flag_gain_stage(
             )
         ),
     ] = False,
-    export_gaintable: Annotated[
-        bool,
-        Field(description="Export intermediate gain solutions."),
-    ] = True,
 ):
     """
     Performs flagging on gains and updates the weight.
@@ -120,7 +119,7 @@ def flag_gain_stage(
         normalize_gains: bool
             Normalize the amplitudes in the curve fit plot.
             Does not affect flagging.
-        export_gaintable: bool
+        export_qa_data: bool
             Export intermediate gain solution.
 
     Returns
@@ -178,13 +177,44 @@ def flag_gain_stage(
             figure_title="Curve fit of Gain Flagging",
         )
 
-    if export_gaintable:
+    if export_qa_data:
         gaintable_file_path = get_gaintables_path(
             _qa_dir_,
             f"{prefix}/gain_flag{call_counter_suffix}.gaintable.h5parm",
         )
 
         delayed(export_gaintable_to_h5parm)(gaintable, gaintable_file_path)
+
+        fits_file_path = get_derived_path(
+            _qa_dir_,
+            f"{prefix}/gain_fit_flag{call_counter_suffix}.zarr",
+        )
+
+        # Fit config is stored as attrs so the diagnostic process can
+        # interpret the fits; values must be JSON-serialisable for zarr.
+        delayed(export_gain_fits_to_zarr)(
+            fits,
+            gaintable,
+            fits_file_path,
+            attrs={
+                "soltype": soltype,
+                "normalize_gains": int(normalize_gains),
+            },
+        )
+
+        _upstream_output_.run_metadata.add_for_field(
+            _upstream_output_.field_id,
+            ManifestSchema.FLAGGING.GAIN_FITS,
+            fits_file_path,
+            prefix=prefix,
+        )
+
+        _upstream_output_.run_metadata.add_for_field(
+            _upstream_output_.field_id,
+            ManifestSchema.FLAGGING.GAINTABLE,
+            gaintable_file_path,
+            prefix=prefix,
+        )
 
     _upstream_output_["gaintable"] = gaintable
     _upstream_output_.increment_call_count("gain_flag")

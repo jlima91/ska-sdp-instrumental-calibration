@@ -5,6 +5,7 @@ import time
 from typing import Annotated, Literal, Optional, Union
 
 import dask
+import numpy as np
 from pydantic import Field
 from ska_sdp_piper.piper import CLIArgument, ConfigurableStage
 
@@ -21,6 +22,8 @@ from ..data_managers.visibility import (
     read_visibility_from_zarr,
     write_ms_to_zarr,
 )
+from ..qa_metrics.repository.manifest_schema import ManifestSchema
+from ..qa_metrics.repository.run_manifest import RunManifest
 from ..scheduler import UpstreamOutput
 from ..tagger import Tags
 
@@ -32,7 +35,9 @@ logger = logging.getLogger(__name__)
 def load_data_stage(
     _upstream_output_,
     _output_dir_,
+    _qa_dir_,
     input_ms: Annotated[list[str], CLIArgument],
+    export_qa_data: Annotated[bool, CLIArgument],
     nchannels_per_chunk: Annotated[
         Union[int, Literal["auto"]],
         Field(
@@ -106,8 +111,13 @@ def load_data_stage(
         Output from the upstream stage
     _output_dir_: str
         Piper builtin. Stores the output directory path.
+    _qa_dir_: str
+        Directory path where the diagnostic QA outputs will be written.
     input_ms: CLIArgument
         Input measurementset.
+    export_qa_data: bool
+        Record the run metadata of each measurement set, shared by all of
+        them, for the QA report. If False, no run metadata is created.
     nchannels_per_chunk: int | "auto"
         Number of frequency channels per chunk in the
         written zarr file. This value is used across the pipeline,
@@ -143,9 +153,14 @@ def load_data_stage(
     dict
         Updated upstream_output with the loaded visibility data
     """
-    return [
-        _load_data(
+    upstream_outputs = []
+    run_metadata = None
+    if export_qa_data:
+        run_metadata = RunManifest(_qa_dir_)
+    for ms in input_ms:
+        upstream_output = _load_data(
             _output_dir_,
+            # Resolve trailing slashes and '..' so the basename is the MS name
             os.path.realpath(ms),
             nchannels_per_chunk,
             ntimes_per_ms_chunk,
@@ -156,8 +171,81 @@ def load_data_stage(
             field_id,
             data_desc_id,
         )
-        for ms in input_ms
-    ]
+
+        if export_qa_data:
+            upstream_output = _write_run_metadata(
+                run_metadata, upstream_output
+            )
+
+        upstream_outputs.append(upstream_output)
+
+    return upstream_outputs
+
+
+def _write_run_metadata(run_metadata, upstream_output):
+    """
+    Record the metadata of a measurement set in the run metadata: its
+    path, stations, phase centre, timestamps and integration time.
+
+    Parameters
+    ----------
+    run_metadata : RunManifest
+        Run metadata, shared by all measurement sets of the run.
+    upstream_output : UpstreamOutput
+        Loaded measurement set, with its field ID, MS prefix and
+        visibilities.
+
+    Returns
+    -------
+    UpstreamOutput
+        ``upstream_output``, with the run metadata to record to in the
+        next stages.
+    """
+    run_metadata.add_for_field(
+        upstream_output.field_id,
+        ManifestSchema.METADATA_SUMMARY.MS,
+        upstream_output.input_ms,
+        prefix=upstream_output.ms_prefix,
+    )
+    configuration = upstream_output.vis.configuration
+    run_metadata.add_for_field(
+        upstream_output.field_id,
+        ManifestSchema.METADATA_SUMMARY.STATION_CONFIGURATION,
+        {
+            name: {"name": station, "position": xyz}
+            for name, station, xyz in zip(
+                configuration.names.data.tolist(),
+                configuration.stations.data.tolist(),
+                configuration.xyz.data.tolist(),
+            )
+        },
+    )
+    phasecentre = upstream_output.vis.phasecentre
+    run_metadata.add_for_field(
+        upstream_output.field_id,
+        ManifestSchema.METADATA_SUMMARY.PHASE_CENTRE,
+        {
+            "ra": float(phasecentre.ra.deg),
+            "dec": float(phasecentre.dec.deg),
+        },
+    )
+
+    run_metadata.add_for_field(
+        upstream_output.field_id,
+        ManifestSchema.METADATA_SUMMARY.TIMESTAMPS,
+        upstream_output.vis.time.data.tolist(),
+        prefix=upstream_output.ms_prefix,
+    )
+    run_metadata.add_for_field(
+        upstream_output.field_id,
+        ManifestSchema.METADATA_SUMMARY.INTEGRATION_TIME,
+        float(np.median(upstream_output.vis.integration_time.values)),
+        prefix=upstream_output.ms_prefix,
+    )
+
+    upstream_output["run_metadata"] = run_metadata
+
+    return upstream_output
 
 
 def _load_data(
@@ -262,6 +350,7 @@ def _load_data(
     _upstream_output_["beams_factory"] = None
     _upstream_output_["field_id"] = read_ms_field_id(input_ms)
     _upstream_output_["calibration_purpose"] = "bandpass"
+    _upstream_output_["input_ms"] = input_ms
 
     return _upstream_output_
 

@@ -48,6 +48,15 @@ def get_gaintable_file_path(
     return os.path.join(output_dir, f"{field_id}_{filename}")
 
 
+def _check_path_exists(path: str, path_name: str):
+    """Raise FileNotFoundError if a path provided by the user is missing"""
+    if not os.path.exists(path):
+        raise FileNotFoundError(
+            f"Provided {path_name} {path} does not exist. "
+            "Please provide a valid path."
+        )
+
+
 def prepare_qa_path(
     output_dir: str, sdm_path: str | None = None, **kwargs
 ) -> str:
@@ -74,14 +83,42 @@ def prepare_qa_path(
     if sdm_path is None:
         return str(output_dir)
 
-    if not os.path.exists(sdm_path):
-        raise FileNotFoundError(
-            f"Provided SDM path {sdm_path} does not exist. "
-            "Please provide a valid path."
-        )
+    _check_path_exists(sdm_path, "SDM path")
 
     sdm = ScienceDataModel(sdm_path)
     logs_path = sdm.get_next_logs_dir("inst")
     logs_path.mkdir(parents=True, exist_ok=True)
 
     return str(logs_path)
+
+
+def get_qa_dir(output_path: str, sdm_path: str | None = None) -> str:
+    """
+    Get the directory to write the QA metric of the latest INST run to.
+
+    Parameters
+    ----------
+    output_path
+        Output directory of the INST run. Used if no SDM path is provided.
+    sdm_path
+        Path to an existing SDM directory. Takes precedence over
+        ``output_path``.
+
+    Returns
+    -------
+        The logs directory of the latest INST run if an SDM path is
+        provided, else ``output_path``.
+    """
+    if sdm_path is None:
+        _check_path_exists(output_path, "output path")
+        return str(output_path)
+
+    _check_path_exists(sdm_path, "SDM path")
+
+    latest_run_path = ScienceDataModel(sdm_path).get_latest_logs_dir("inst")
+    if latest_run_path is None:
+        raise FileNotFoundError(
+            f"No latest INST logs found in SDM {sdm_path}."
+        )
+
+    return str(latest_run_path)

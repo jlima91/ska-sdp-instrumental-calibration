@@ -1,6 +1,12 @@
 import pytest
 from mock import Mock, call, patch
 
+from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema import (  # noqa: E501
+    ManifestSchema,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.repository.run_manifest import (  # noqa: E501
+    RunManifest,
+)
 from ska_sdp_instrumental_calibration.scheduler import UpstreamOutput
 from ska_sdp_instrumental_calibration.stages.flag_gain import (
     PlotFlagGainConfig,
@@ -10,7 +16,7 @@ from ska_sdp_instrumental_calibration.stages.flag_gain import (
 
 @pytest.fixture
 def plot_config():
-    return PlotFlagGainConfig()
+    return PlotFlagGainConfig(curve_fit_plot=True, gain_flag_plot=True)
 
 
 def test_should_have_the_expected_default_configuration():
@@ -25,8 +31,7 @@ def test_should_have_the_expected_default_configuration():
             "n_sigma_rolling": 0.0,
             "window_size": 11,
             "normalize_gains": False,
-            "export_gaintable": True,
-            "plot_config": {"curve_fit_plot": True, "gain_flag_plot": True},
+            "plot_config": {"curve_fit_plot": False, "gain_flag_plot": False},
         },
     }
 
@@ -65,7 +70,7 @@ def test_should_perform_flagging_on_gains(
     normalize_gains = False
     apply_flag = True
     skip_cross_pol = False
-    export_gaintable = False
+    export_qa_data = False
     plot_config.curve_fit_plot = False
     plot_config.gain_flag_plot = False
 
@@ -93,7 +98,7 @@ def test_should_perform_flagging_on_gains(
         soltype=soltype,
         order=order,
         skip_cross_pol=skip_cross_pol,
-        export_gaintable=export_gaintable,
+        export_qa_data=export_qa_data,
         max_ncycles=max_ncycles,
         n_sigma=n_sigma,
         n_sigma_rolling=n_sigma_rolling,
@@ -124,9 +129,14 @@ def test_should_perform_flagging_on_gains(
 @patch(
     "ska_sdp_instrumental_calibration.stages.flag_gain.log_flaging_statistics"
 )
+@patch("ska_sdp_instrumental_calibration.stages.flag_gain.get_derived_path")
 @patch("ska_sdp_instrumental_calibration.stages.flag_gain.get_gaintables_path")
 @patch("ska_sdp_instrumental_calibration.stages.flag_gain.plot_flag_gain")
 @patch("ska_sdp_instrumental_calibration.stages.flag_gain.plot_curve_fit")
+@patch(
+    "ska_sdp_instrumental_calibration.stages.flag_gain"
+    ".export_gain_fits_to_zarr"
+)
 @patch(
     "ska_sdp_instrumental_calibration.stages.flag_gain"
     ".export_gaintable_to_h5parm"
@@ -135,9 +145,11 @@ def test_should_perform_flagging_on_gains(
 def test_should_export_gaintable_with_proper_suffix(
     flag_on_gains_mock,
     export_gaintable_mock,
+    export_fits_mock,
     plot_curve_mock,
     plot_flag_mock,
     get_gaintables_path_mock,
+    get_derived_path_mock,
     log_flagging_stat_mock,
     delayed_mock,
     plot_config,
@@ -146,9 +158,15 @@ def test_should_export_gaintable_with_proper_suffix(
         "/output/path/gaintables/gain_flag.gaintable.h5parm",
         "/output/path/gaintables/gain_flag_1.gaintable.h5parm",
     ]
+    get_derived_path_mock.side_effect = [
+        "/output/path/derived/gain_fit_flag.zarr",
+        "/output/path/derived/gain_fit_flag_1.zarr",
+    ]
 
     upstream_output = UpstreamOutput()
     upstream_output["ms_prefix"] = "ms_prefix"
+    upstream_output["field_id"] = "field-a"
+    upstream_output["run_metadata"] = RunManifest("/output/path")
     initialtable = Mock(name="initial_gaintable")
     upstream_output["gaintable"] = initialtable
     soltype = "amplitude"
@@ -160,7 +178,7 @@ def test_should_export_gaintable_with_proper_suffix(
     normalize_gains = False
     apply_flag = True
     skip_cross_pol = False
-    export_gaintable = True
+    export_qa_data = True
     plot_config.curve_fit_plot = False
     plot_config.gain_flag_plot = False
 
@@ -188,7 +206,7 @@ def test_should_export_gaintable_with_proper_suffix(
         soltype=soltype,
         order=order,
         skip_cross_pol=skip_cross_pol,
-        export_gaintable=export_gaintable,
+        export_qa_data=export_qa_data,
         max_ncycles=max_ncycles,
         n_sigma=n_sigma,
         n_sigma_rolling=n_sigma_rolling,
@@ -204,7 +222,7 @@ def test_should_export_gaintable_with_proper_suffix(
         soltype=soltype,
         order=order,
         skip_cross_pol=skip_cross_pol,
-        export_gaintable=export_gaintable,
+        export_qa_data=export_qa_data,
         max_ncycles=max_ncycles,
         n_sigma=n_sigma,
         n_sigma_rolling=n_sigma_rolling,
@@ -217,6 +235,12 @@ def test_should_export_gaintable_with_proper_suffix(
         [
             call("/output/path", "ms_prefix/gain_flag.gaintable.h5parm"),
             call("/output/path", "ms_prefix/gain_flag_1.gaintable.h5parm"),
+        ]
+    )
+    get_derived_path_mock.assert_has_calls(
+        [
+            call("/output/path", "ms_prefix/gain_fit_flag.zarr"),
+            call("/output/path", "ms_prefix/gain_fit_flag_1.zarr"),
         ]
     )
     export_gaintable_mock.assert_has_calls(
@@ -232,8 +256,41 @@ def test_should_export_gaintable_with_proper_suffix(
         ]
     )
 
+    # The stage ran twice on one MS: only its last write is kept
+    field_metadata = upstream_output.run_metadata.field_metadata["field-a"]
+    assert field_metadata.get_data_for(ManifestSchema.FLAGGING.GAIN_FITS) == {
+        "ms_prefix": "/output/path/derived/gain_fit_flag_1.zarr"
+    }
+    assert field_metadata.get_data_for(ManifestSchema.FLAGGING.GAINTABLE) == {
+        "ms_prefix": "/output/path/gaintables/gain_flag_1.gaintable.h5parm"
+    }
+
+    expected_fits_attrs = {"soltype": soltype, "normalize_gains": 0}
+
+    export_fits_mock.assert_has_calls(
+        [
+            call(
+                fits,
+                gaintable_mock,
+                "/output/path/derived/gain_fit_flag.zarr",
+                attrs=expected_fits_attrs,
+            ),
+            call(
+                fits,
+                gaintable_mock,
+                "/output/path/derived/gain_fit_flag_1.zarr",
+                attrs=expected_fits_attrs,
+            ),
+        ]
+    )
+
     delayed_mock.assert_has_calls(
-        [call(export_gaintable_mock), call(export_gaintable_mock)]
+        [
+            call(export_gaintable_mock),
+            call(export_fits_mock),
+            call(export_gaintable_mock),
+            call(export_fits_mock),
+        ]
     )
 
 
@@ -279,7 +336,7 @@ def test_should_plot_flag_on_gain(
     normalize_gains = False
     apply_flag = True
     skip_cross_pol = False
-    export_gaintable = False
+    export_qa_data = False
 
     gaintable_mock = Mock(name="gaintable")
     amp_fit_mock = Mock(name="Amp fit")
@@ -304,7 +361,7 @@ def test_should_plot_flag_on_gain(
         soltype=soltype,
         order=order,
         skip_cross_pol=skip_cross_pol,
-        export_gaintable=export_gaintable,
+        export_qa_data=export_qa_data,
         max_ncycles=max_ncycles,
         n_sigma=n_sigma,
         n_sigma_rolling=n_sigma_rolling,

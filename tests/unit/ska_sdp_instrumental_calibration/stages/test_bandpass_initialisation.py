@@ -1,5 +1,11 @@
 from mock import Mock, patch
 
+from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema import (  # noqa: E501
+    ManifestSchema,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.repository.run_manifest import (  # noqa: E501
+    RunManifest,
+)
 from ska_sdp_instrumental_calibration.scheduler import UpstreamOutput
 from ska_sdp_instrumental_calibration.stages import (
     bandpass_initialisation_stage,
@@ -12,7 +18,6 @@ def test_should_have_the_expected_default_configuration():
             "refant": 0,
             "niter": 200,
             "tol": 1.0e-06,
-            "export_gaintable": True,
         }
     }
 
@@ -58,7 +63,7 @@ def test_should_initialize_gains_for_bandpass(
         refant=refant,
         niter=niter,
         tol=tol,
-        export_gaintable=False,
+        export_qa_data=False,
     )
 
     parse_ref_ant_mock.assert_called_once_with(
@@ -110,7 +115,7 @@ def test_should_initialize_gains_using_beam_normalised_vis(
     bandpass_initialisation_stage(
         upstream_output,
         _qa_dir_="/output/path",
-        export_gaintable=False,
+        export_qa_data=False,
     )
 
     run_solver_mock.assert_called_once_with(
@@ -146,7 +151,7 @@ def test_should_not_initialize_gains_if_delay_calibration_is_done(
         refant=refant,
         niter=niter,
         tol=tol,
-        export_gaintable=False,
+        export_qa_data=False,
     )
 
     run_solver_mock.assert_not_called()
@@ -187,6 +192,8 @@ def test_should_export_gaintable(
 ):
     upstream_output = UpstreamOutput()
     upstream_output["ms_prefix"] = "ms_prefix"
+    upstream_output["field_id"] = "field-a"
+    upstream_output["run_metadata"] = RunManifest("/output/path")
     upstream_output["vis"] = Mock(name="vis")
     upstream_output["modelvis"] = Mock(name="modelvis")
     initial_gaintable = Mock(name="initial_gaintable")
@@ -209,7 +216,7 @@ def test_should_export_gaintable(
         refant=refant,
         niter=niter,
         tol=tol,
-        export_gaintable=True,
+        export_qa_data=True,
     )
 
     get_gaintables_path_mock.assert_called_once_with(
@@ -222,5 +229,15 @@ def test_should_export_gaintable(
     )
 
     delayed_mock.assert_called_once_with(export_gaintable_mock)
+
+    # The initial gaintable is recorded per MS prefix
+    field_metadata = upstream_output.run_metadata.field_metadata["field-a"]
+    assert field_metadata.get_data_for(
+        ManifestSchema.BANDPASS.INIT_GAINTABLE
+    ) == {
+        "ms_prefix": (
+            "/output/path/gaintables/bandpass_initialisation.gaintable.h5parm"
+        )
+    }
 
     assert actual.gaintable == gaintable_mock

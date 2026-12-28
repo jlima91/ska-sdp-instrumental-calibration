@@ -51,8 +51,8 @@ def test_should_have_the_expected_default_configuration():
             "refine_fit": True,
             "max_rm": 50.0,
             "visibility_key": "vis",
-            "plot_rm_config": {"plot_rm": True, "station": None},
-            "plot_table": True,
+            "plot_rm_config": {"plot_rm": False, "station": None},
+            "plot_table": False,
             "run_solver_config": {
                 "solver": "jones_substitution",
                 "refant": 0,
@@ -61,7 +61,6 @@ def test_should_have_the_expected_default_configuration():
                 "tol": 0.001,
                 "crosspol": False,
             },
-            "export_gaintable": True,
             "external_tec_fits": None,
         },
     }
@@ -166,7 +165,7 @@ def test_should_gen_channel_rm_using_predict_model_vis_when_beam_is_none(
         visibility_key="corrected_vis",
         plot_rm_config=plot_rm_config,
         plot_table=False,
-        export_gaintable=False,
+        export_qa_data=False,
         run_solver_config=run_solver_config,
         _qa_dir_="/output/path",
     )
@@ -319,7 +318,7 @@ def test_should_update_beam_normalised_model_vis_when_beam_is_not_none(
         visibility_key="corrected_vis",
         plot_rm_config=plot_rm_config,
         plot_table=False,
-        export_gaintable=False,
+        export_qa_data=False,
         run_solver_config=run_solver_config,
         _qa_dir_="/output/path",
     )
@@ -490,7 +489,7 @@ def test_should_plot_with_proper_suffix(
         plot_rm_config=plot_rm_config,
         plot_table=True,
         run_solver_config=run_solver_config,
-        export_gaintable=False,
+        export_qa_data=False,
         _qa_dir_="/output/path",
     )
 
@@ -504,7 +503,7 @@ def test_should_plot_with_proper_suffix(
         plot_rm_config=plot_rm_config,
         plot_table=True,
         run_solver_config=run_solver_config,
-        export_gaintable=False,
+        export_qa_data=False,
         _qa_dir_="/output/path",
     )
 
@@ -687,7 +686,7 @@ def test_should_export_gaintable_with_proper_suffix(
         plot_rm_config=plot_rm_config,
         plot_table=False,
         run_solver_config=run_solver_config,
-        export_gaintable=True,
+        export_qa_data=True,
         _qa_dir_="/output/path",
     )
 
@@ -701,7 +700,7 @@ def test_should_export_gaintable_with_proper_suffix(
         plot_rm_config=plot_rm_config,
         plot_table=False,
         run_solver_config=run_solver_config,
-        export_gaintable=True,
+        export_qa_data=True,
         _qa_dir_="/output/path",
     )
 
@@ -807,7 +806,7 @@ def test_should_not_use_corrected_vis_in_run_solver_when_config_is_false(
         visibility_key="vis",
         plot_rm_config=plot_rm_config,
         plot_table=False,
-        export_gaintable=False,
+        export_qa_data=False,
         run_solver_config=run_solver_config,
         _qa_dir_="/output/path",
     )
@@ -921,7 +920,7 @@ def test_should_use_external_tec_rm_when_fits_is_given(
         visibility_key="vis",
         plot_rm_config=PlotRMConfig(plot_rm=True, station=0),
         plot_table=False,
-        export_gaintable=False,
+        export_qa_data=False,
         run_solver_config=run_solver_config,
         external_tec_fits="screen.fits",
         _qa_dir_="/output/path",
@@ -1015,7 +1014,7 @@ def test_should_plot_rm_station_with_parsed_refant_index(
         upstream_output,
         plot_rm_config=PlotRMConfig(plot_rm=True, station="station_b"),
         plot_table=False,
-        export_gaintable=False,
+        export_qa_data=False,
         run_solver_config=RunSolverConfig(refant="station_a"),
         _qa_dir_="/output/path",
     )
@@ -1094,7 +1093,7 @@ def test_should_plot_station_with_largest_rm_when_station_not_given(
         upstream_output,
         plot_rm_config=PlotRMConfig(plot_rm=True),
         plot_table=False,
-        export_gaintable=False,
+        export_qa_data=False,
         run_solver_config=RunSolverConfig(refant=3),
         _qa_dir_="/output/path",
     )
