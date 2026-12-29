@@ -24,7 +24,7 @@ INST provides three pipelines:
      - ``ska-sdp-instrumental-target-ionospheric``
      - Ionospheric phase screen gains
 
-The parameters of every stage are described in :doc:`stage_config`.
+The parameters of every stage are described in :doc:`reference/stage_parameters`.
 
 .. _diagram-legend:
 
@@ -394,7 +394,7 @@ Change only the parameters you need, with ``--set``. It works with both ``instal
        --set parameters.load_data.nchannels_per_chunk 32 \
        /path/to/data.ms
 
-The parameters are described in :doc:`stage_config`.
+The parameters are described in :doc:`reference/stage_parameters`. To change them, see :doc:`stage_config`.
 
 The `configs <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/tree/main/configs>`_ directory of the repository holds example configs, with example values filled in. They are only meant as a reference: start from the config written by ``install-config``, so that it matches the version of the pipeline you run.
 

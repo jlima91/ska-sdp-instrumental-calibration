@@ -45,11 +45,14 @@ The repository is `hosted on gitlab <https://gitlab.com/ska-telescope/sdp/scienc
    sdm_mode
    how_to/interpret_qa_diagnostics
    how_to/verify_pipeline_outputs
+   how_to/open_h5parm_files
    how_to/setup_dev_environment
 
 .. toctree::
    :maxdepth: 1
    :caption: Reference
 
+   reference/stage_parameters
+   reference/pipeline_outputs
    api/api
    DEVELOPMENT

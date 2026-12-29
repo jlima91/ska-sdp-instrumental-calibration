@@ -1,126 +1,204 @@
 # How to set up a development environment
 
-## Cloning the repository
+This guide shows how to get a local copy of the repository, with the Python environment, git hooks and commit signing that you need to work on the pipeline. Do this once, before your first change.
 
-Clone the submodules with:
+If you only want to run the pipeline, follow the [Installation Guide](../installation.md) instead.
 
-```bash
-git clone --recurse-submodules git@gitlab.com:ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration.git
-```
+## Related
 
-Update submodules after every pull with:
+- {doc}`Developer Guide <../DEVELOPMENT>`: the `make` commands for daily work, and how to make a release
+- [Installation Guide](../installation.md)
+- [How to run the pipeline](../running_pipeline.rst), including how to run a branch on the SKA DP HPC cluster
 
-```bash
-git submodule update --init
-```
+## Prerequisites
 
-## Setting up virtual environment using uv
+- `git`, `make` and `curl` are installed.
+- You have a GitLab account, with an [SSH key](https://docs.gitlab.com/user/ssh/) added to it.
+- For the `pre-push` git hook: `jq` is installed, and you have a [GitLab access token](https://docs.gitlab.com/user/profile/personal_access_tokens/) with the `read_api` scope.
 
-Use [uv](https://docs.astral.sh/uv/) to manage the Python virtual environment for development.
-If uv is not installed, run the following command to [install it](https://docs.astral.sh/uv/getting-started/installation/):
+## Steps
 
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
+### Clone the repository
 
-This installs uv to `$HOME/.local/bin`. If `uv` is not found afterwards, restart your shell, or add this path to the `PATH` environment variable.
+1. Clone the repository with its submodules:
 
-Once uv is in `PATH`, run the following command from the repository root:
+    ```bash
+    git clone --recurse-submodules git@gitlab.com:ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration.git
+    cd ska-sdp-instrumental-calibration
+    ```
 
-```bash
-uv sync --python 3.11 --all-extras --all-groups
-```
+1. Update the submodules after every pull:
 
-This will create a new virtual environment in `.venv` and install all the dependencies required for development, at the versions locked in `uv.lock`.
-The `--all-extras` flag installs the optional `dp3` and `ska-sdp-dataproduct-metadata` extras, which some solvers, export tasks and tests depend on.
-The `--all-groups` flag installs the `dev` and `docs` dependency groups.
-For detailed package requirements, see `pyproject.toml` file.
+    ```bash
+    git submodule update --init
+    ```
 
-Prefix a command with `uv run` to run it in this environment, for example:
+Run all the commands below from the root of the repository.
 
-```bash
-uv run ska-sdp-instrumental-calibration --help
-```
+### Create the Python environment
 
-Or activate the environment:
+The project uses [uv](https://docs.astral.sh/uv/) to manage its Python environment.
 
-```bash
-source .venv/bin/activate
-```
+1. [Install uv](https://docs.astral.sh/uv/getting-started/installation/), if you do not have it. This installs it to `$HOME/.local/bin`:
 
-## Git hooks
+    ```bash
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    ```
 
-To enable `git-hooks` for the current repository, run
+1. Create the environment. This makes a `.venv` directory, and installs the versions locked in `uv.lock`:
 
-```bash
-make dev-git-hooks
-```
+    ```bash
+    uv sync --python 3.11 --all-extras --all-groups
+    ```
 
-The `pre-commit` hook is defined for the main branch and located in the `.githooks` folder. It runs the following:
+    - `--all-extras` installs the optional `dp3` and `ska-sdp-dataproduct-metadata` extras, which some solvers, export tasks and tests need.
+    - `--all-groups` installs the `dev` and `docs` dependency groups.
 
-1. If there is a change in `pyproject.toml` or `uv.lock`, prompt you to confirm whether the local environment has been updated.
-2. Run `ruff`, which checks the linting rules and the formatting.
-3. Run `pytest`, with coverage not to fall below 80%.
-4. Build documentation
+1. Run commands in the environment, in one of these ways:
 
-A `prepare-commit-msg` hook runs after the `pre-commit` hook and formats the commit message according to the agreed convention.
+    - Put `uv run` before the command:
 
-A `pre-push` hook checks the GitLab CI pipeline status and warns you if the status is not "success".
+        ```bash
+        uv run ska-sdp-instrumental-calibration --help
+        ```
 
-> **Note:** Due to the interactive nature of these git hooks, run all git commands from a terminal. GUI-based git clients may not work correctly.
+    - Or activate the environment first:
 
-## Ignoring formatting commits in git blame
+        ```bash
+        source .venv/bin/activate
+        ```
 
-The `.git-blame-ignore-revs` file lists the commits which only change the formatting of the code. To make `git blame` skip them, run
+### Enable the git hooks
+
+1. Enable the hooks of the `.githooks` folder:
+
+    ```bash
+    make dev-git-hooks
+    ```
+
+1. Set your GitLab access token in the terminal that you push from. The `pre-push` hook uses it to read the CI status. Do not commit the token:
+
+    ```bash
+    read -rs GITLAB_TOKEN && export GITLAB_TOKEN
+    ```
+
+    Paste the token and press Enter. It is not shown on the screen.
+
+The hooks do the following:
+
+| Hook | What it does |
+| --- | --- |
+| `pre-commit` | Asks you to confirm that your environment is up to date, if `pyproject.toml` or `uv.lock` changed, and that you have linted the `Dockerfile`, if it changed. Then checks the linting and formatting, runs the tests (coverage must be at least 85%), and builds the package and the documentation. |
+| `prepare-commit-msg` | Asks for the Jira ticket and the title, and writes the commit message in the agreed format. It is skipped if you give the message with `git commit -m`. |
+| `pre-push` | Checks the status of the latest GitLab CI pipeline of the branch, and asks whether to push if it is not `success`. |
+
+### Set up commit signing
+
+1. Set your name and email for this repository. The email must match the one of your GitLab account:
+
+    ```bash
+    git config user.name "username"
+    git config user.email "email address"
+    ```
+
+1. Turn on signing:
+
+    ```bash
+    git config commit.gpgsign true
+    ```
+
+1. Choose the key to sign with.
+
+    **SSH key:** set the path of your public key:
+
+    ```bash
+    PUB_KEY="$HOME/.ssh/id_ed25519.pub" # set appropriate path
+
+    git config gpg.format ssh
+    git config user.signingkey "$PUB_KEY"
+    ```
+
+    Optionally, add the key to the allowed signers, so that git on your machine can verify your signatures. This changes your global git config:
+
+    ```bash
+    mkdir -p ~/.config/git
+    EMAIL=$(git config --get user.email)
+    echo "$EMAIL $(cat "$PUB_KEY")" >> ~/.config/git/allowed-signers
+    git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed-signers
+    ```
+
+    **GPG key:** set the ID of your key:
+
+    ```bash
+    git config gpg.format openpgp
+    git config user.signingkey "GPG KEY" # set GPG key value
+    ```
+
+### Optional: ignore formatting commits in git blame
+
+The `.git-blame-ignore-revs` file lists the commits which only change the formatting of the code. To make `git blame` skip them:
 
 ```bash
 git config blame.ignoreRevsFile .git-blame-ignore-revs
 ```
 
-> **Note:** With this setting, `git blame` fails on branches which do not have this file. To remove it, run `git config --unset blame.ignoreRevsFile`.
-
 After reformatting a large part of the code, commit the formatting changes separately, and add the full hash of that commit to this file in a later commit. Add the hash as it is on the `main` branch, because rebasing or squashing changes it.
 
-## GPG signing the commits
+## Verification
 
-First, set the git username and email for your local repository.
+1. Check that the pipeline is installed. This prints the usage message:
 
-```bash
-git config user.name "username"
-git config user.email "email address"
-```
+    ```bash
+    uv run ska-sdp-instrumental-calibration --help
+    ```
 
-> The git `user.email` must match your gitlab account's email address.
+1. Check that the linting and the tests pass:
 
-Now, enable signing for commits by setting the `commit.gpgsign` config variable to `true`
+    ```bash
+    make python-lint
+    make python-test
+    ```
 
-```bash
-git config commit.gpgsign true
-```
+1. Check that the git hooks are enabled. This prints `.githooks/`:
 
-### Signing with SSH key
+    ```bash
+    git config core.hooksPath
+    ```
 
-To use an SSH key to sign commits, set `gpg.format` to `ssh` and `user.signingkey` to the path of your SSH public key.
+1. After your first commit, check that it is signed:
 
-```bash
-PUB_KEY="path to ssh public key" # set appropriate path
+    ```bash
+    git log --show-signature -1
+    ```
 
-git config gpg.format ssh
-git config user.signingkey $PUB_KEY
+## FAQ
 
-# Optionally, add your ssh key added into the "allowedSignersFile"
-# globally in your home/.config, so that git can trust your ssh key
-mkdir -p ~/.config/git
-EMAIL=$(git config --get user.email)
-echo "$EMAIL $(cat $PUB_KEY)" >> ~/.config/git/allowed-signers
-git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed-signers
-```
+**Which Python versions can I use?**
 
-### Signing with GPG key
+Python 3.11, 3.12 or 3.13. Change the version in the `uv sync` command.
 
-To use GPG keys to sign commits:
+**When do I need to update the environment?**
 
-```bash
-git config gpg.format openpgp
-git config user.signingkey "GPG KEY" #set GPG key value
-```
+When `pyproject.toml` or `uv.lock` changes, for example after a pull. Run `uv sync --all-extras --all-groups` again.
+
+**Can I use a graphical git client?**
+
+It may not work correctly, because the hooks ask questions in the terminal. Without a terminal, the `pre-commit` hook skips its questions but still runs the checks, and the `pre-push` hook stops the push unless the CI status is `success`.
+
+## Troubleshooting
+
+**`uv` is not found after installing it**
+
+Restart your shell, or add `$HOME/.local/bin` to the `PATH` environment variable.
+
+**`make` says "No rule to make target"**
+
+The `.make` submodule is probably missing. Run `git submodule update --init`.
+
+**"GITLAB_TOKEN is not set; cannot check the pipeline status"**
+
+The `pre-push` hook has no token. Set it as described in [Enable the git hooks](#enable-the-git-hooks), or answer `y` to push without the check.
+
+**`git blame` fails on some branches**
+
+The branch does not have the `.git-blame-ignore-revs` file. Remove the setting with `git config --unset blame.ignoreRevsFile`.

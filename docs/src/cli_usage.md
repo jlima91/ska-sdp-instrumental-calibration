@@ -6,6 +6,8 @@ It starts with the instrumental calibration pipeline, then covers the target cal
 
 Before you start, install the pipeline using the steps in the [Installation Guide](installation.md).
 
+To try the pipeline without your own data, go to the [`test.ms` example](#test-ms-example), which includes its own installation steps.
+
 ## Using the CLI for Instrumental Calibration pipeline
 
 Once the pipeline is installed, you should be able to access its CLI with the `ska-sdp-instrumental-calibration` command.
@@ -34,7 +36,13 @@ subcommands:
 The INST pipeline expects a YAML config file as one of the inputs, which defines the stages and their parameters.
 See [How to configure the stages](stage_config.rst) for the available stages and their parameters.
 
-Install the default config YAML of the pipeline to a specific directory using the `install-config` subcommand.
+Create the directory to store the config in, if it doesn't exist already. The `install-config` subcommand does not create it.
+
+```bash
+mkdir -p path/to/dir
+```
+
+Install the default config YAML of the pipeline to that directory using the `install-config` subcommand.
 
 ```bash
 ska-sdp-instrumental-calibration install-config --config-install-path path/to/dir
@@ -64,6 +72,68 @@ ska-sdp-instrumental-calibration run \
 Please run `ska-sdp-instrumental-calibration run --help` to see  all supported options of the `run` subcommand.
 
 The pipeline can run with local threads, on a dask cluster it creates itself (locally or inside a SLURM allocation), or on an existing dask cluster. See [How to run the pipeline](running_pipeline.rst) for the details of each.
+
+(test-ms-example)=
+### Example: run the pipeline on `test.ms`
+
+This example uses the small measurement set and sky model from the pipeline repository. Run all the commands in the same terminal, starting in an empty directory.
+
+1. Create and activate a Python environment. Skip the first command if `.venv` already exists:
+
+    ```bash
+    uv venv --python 3.10
+    source .venv/bin/activate
+    ```
+
+1. Install the pipeline:
+
+    ```bash
+    uv pip install --extra-index-url https://artefact.skao.int/repository/pypi-internal/simple \
+        "ska-sdp-instrumental-calibration[python-casacore,ska-sdp-func,ska-sdp-dataproduct-metadata]==1.5.0" \
+        "ska-sdp-exec-piper>=2.1.0,<2.3"
+    ```
+
+    > **Note:** Keep the `<2.3` limit: `ska-sdp-exec-piper` 2.3 moved the `log_config` module, which breaks version 1.5.0 of the pipeline. The `python-casacore` extra is required.
+
+1. Check the installation. This should print the usage message:
+
+    ```bash
+    ska-sdp-instrumental-calibration --help
+    ```
+
+1. Clone the repository to get the example data, then extract the measurement set:
+
+    ```bash
+    git clone https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration.git
+    tar -xzf ska-sdp-instrumental-calibration/tests/e2e/resources/test.ms.tgz
+    ```
+
+1. Generate the default config file:
+
+    ```bash
+    mkdir -p config
+    ska-sdp-instrumental-calibration install-config --config-install-path config
+    ```
+
+1. Run the pipeline. The `--set` option gives it the example sky model:
+
+    ```bash
+    ska-sdp-instrumental-calibration run \
+        --config config/ska_sdp_instrumental_calibration.yaml \
+        --set parameters.predict_vis.lsm_csv_path ska-sdp-instrumental-calibration/tests/e2e/resources/sky_model.csv \
+        --output output \
+        test.ms
+    ```
+
+    The run is complete when the log shows `FINISH`.
+
+1. List the outputs:
+
+    ```bash
+    ls output/ska_sdp_instrumental_calibration_*/
+    ```
+
+See [How to inspect pipeline outputs](how_to/verify_pipeline_outputs.rst) to check the results, [Pipeline output files](reference/pipeline_outputs.rst) for what each file contains, and [How to open H5parm files](how_to/open_h5parm_files.rst) to look inside the solutions.
 
 ### Reordering stages in pipeline
 

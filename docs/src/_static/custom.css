@@ -12,3 +12,16 @@ details > summary {
     cursor: pointer;
     margin-bottom: 0.5em;
 }
+
+/* Tables of output files: show file names at the same size as in the text.
+   The theme shrinks them, as it scales the code font within the table font. */
+.rst-content table.output-files code.literal {
+    font-size: 12px;
+}
+
+/* Sub-headings on the "Pipeline output files" page, such as "Bandpass plots": smaller
+   than the folder headings above them, and in a different colour. */
+.rst-content #pipeline-output-files h3 {
+    font-size: 16px;
+    color: #00707a;
+}
