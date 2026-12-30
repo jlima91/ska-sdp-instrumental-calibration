@@ -40,13 +40,15 @@ def test_should_run_inst_and_generate_required_files():
         output_dir = Path(f"{temp_dir}/output")
         qa_dir = output_dir
 
-        assert (output_dir / ".cache" / "a_test.ms_fid0_ddid0").exists()
-        assert (output_dir / ".cache" / "test.ms_fid0_ddid0").exists()
+        # MSv2 inputs are read in place, without an intermediate zarr copy
+        assert not (output_dir / ".cache").exists()
 
-        assert (output_dir / "visibilities/test/corrected.ms/").exists()
-        assert (output_dir / "visibilities/a_test/corrected.ms/").exists()
-        assert (output_dir / "visibilities/test/modelvis.ms/").exists()
-        assert (output_dir / "visibilities/a_test/modelvis.ms/").exists()
+        # Exported as Processing Sets by default
+        visibilities_dir = output_dir / "visibilities"
+        assert (visibilities_dir / "test/corrected.ps.zarr").exists()
+        assert (visibilities_dir / "a_test/corrected.ps.zarr").exists()
+        assert (visibilities_dir / "test/modelvis.ps.zarr").exists()
+        assert (visibilities_dir / "a_test/modelvis.ps.zarr").exists()
 
         assert (output_dir / "CAL_FIELD_gaintable.h5parm").exists()
 

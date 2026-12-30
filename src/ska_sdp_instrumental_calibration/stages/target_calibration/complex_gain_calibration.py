@@ -12,9 +12,9 @@ from ...numpy_processors.solvers import Solver
 from ...plot import PlotGaintableTime
 from ...scheduler import delayed
 from ...xarray_processors import parse_antenna, with_chunks
-from ...xarray_processors.solver import run_solver
 from .._utils import get_gaintables_path, get_plots_path
 from ..configuration_models import PlotConfig, TargetRunSolverConfig
+from .msv2_calibration import run_solver
 
 logger = logging.getLogger()
 
@@ -97,7 +97,7 @@ def complex_gain_calibration_stage(
         **run_solver_config, solver="gain_substitution", phase_only=True
     )
     gaintable = run_solver(
-        ms_xdt=vis,
+        vis=vis,
         modelvis=modelvis,
         gaintable=initial_gaintable,
         solver=solver,

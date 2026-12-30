@@ -39,8 +39,10 @@
 #  --config PATH             Path to the YAML config.
 #  --sky-model PATH          Path to sky model file, in SKA LSM (.csv) format
 #  --sky-model-gleam PATH    Path to sky model file, in GLEAM (.dat) format
-#  --cache-dir PATH          Path to the directory which INST uses
-#                            to dump temporary visibilities
+#  --cache-dir PATH          Path to the directory which the target calibration
+#                            pipelines use to dump temporary visibilities.
+#                            Ignored by the calibrator pipeline, which reads
+#                            its inputs in place.
 #  --extra-cli-args STR      Additional CLI args passed to pipeline command.
 #                            Shell quoting rules apply.
 #  --output-dir PATH         Output directory of the pipeline. If PATH exists, script
@@ -280,6 +282,12 @@ if [[ "${#ms_paths[@]}" -lt 1 ]]; then
   usage_error "At least one measurement set path must be passed as positional arg."
 fi
 
+# Only the target pipelines (ska-sdp-instrumental-target-*) have a cache
+if [[ -n "$cache_dir" && "$(basename "$cmd")" != *-target-* ]]; then
+  ignored_cache_dir="$cache_dir"
+  cache_dir=""
+fi
+
 # Until captured.log is set up, buffer all output in a temp file, and replay it
 # afterwards so that captured.log is complete. Original stdout is kept on fd 3.
 # If the script exits before that, the buffer is replayed to fd 3.
@@ -313,6 +321,10 @@ rm -f "$early_log_file"
 exec 3>&-
 
 log "Captured stdout/stderr logs are stored at: ${captured_log_file@Q}"
+
+if [[ -n "${ignored_cache_dir:-}" ]]; then
+  log WARN "Ignoring --cache-dir ${ignored_cache_dir@Q}: ${cmd@Q} does not use a cache"
+fi
 
 log "Output paths are set to:
   output_dir=${output_dir@Q}
@@ -405,7 +417,7 @@ if config_path := "$config_path":
 if cache_dir := "$cache_dir":
     command.extend([
         "--set",
-        "parameters.load_data.cache_directory",
+        "parameters.target_load_data.cache_directory",
         "$cache_dir",
     ])
 

@@ -49,7 +49,6 @@ if [[ ! -f $INST_CONFIG ]]; then
 fi
 
 BATCHLET_CONFIG="${OUTPUT_PATH}/inst_batchlet_config.json"
-INST_CACHE_DIR=${INST_CACHE_DIR:-$OUTPUT_PATH}
 
 # Create output directories
 mkdir -p $OUTPUT_PATH $REPORT_PATH
@@ -68,9 +67,6 @@ cat <<EOF >$BATCHLET_CONFIG
     "--set",
     "parameters.predict_vis.lsm_csv_path",
     "$CALIBRATOR_SKY_MODEL",
-    "--set",
-    "parameters.load_data.cache_directory",
-    "$WORK_PATH",
     "$PRE_PROCESSED_CALIBRATOR"
   ],
   "dask_params": {

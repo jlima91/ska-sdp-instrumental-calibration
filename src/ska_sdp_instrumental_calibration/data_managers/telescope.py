@@ -2,6 +2,10 @@
 import threading
 from typing import Annotated, Optional
 
+# Unused, but importing casacore points AIPSPATH (unless already set) to the
+# measures data (e.g. leap seconds) of the python-casacore wheel. The casacore
+# bundled with everybeam needs it, and has no measures data of its own.
+import casacore  # noqa: F401  # pylint: disable=unused-import
 import everybeam as eb
 import numpy as np
 import numpy.typing as npt

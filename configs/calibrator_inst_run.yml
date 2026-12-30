@@ -5,12 +5,12 @@ global_parameters:
 parameters:
   load_data:
     nchannels_per_chunk: 32
-    ntimes_per_ms_chunk: 5
-    cache_directory: null
-    ack: false
-    datacolumn: DATA
     field_id: 0
-    data_desc_id: 0
+    ddi_id: 0
+    field_name: null
+    spw_name: null
+    scan_intents: null
+    data_group: base
   predict_vis:
     use_everybeam: true
     normalise_at_beam_centre: true
@@ -95,6 +95,7 @@ parameters:
   export_visibilities:
     data_to_export: all
     apply_gaintable_to_vis: true
+    export_format: ps
   export_gain_table:
     file_name: gaintable
     export_format: h5parm

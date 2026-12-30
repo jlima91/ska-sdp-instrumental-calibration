@@ -95,7 +95,7 @@ def test_should_perform_complex_gain_calibration(
         timeslice=1,
     )
     run_solver_mock.assert_called_once_with(
-        ms_xdt=upstream_output[visibility_key_attr],
+        vis=upstream_output[visibility_key_attr],
         modelvis=upstream_output.modelvis,
         gaintable=initial_gaintable,
         solver="SOLVER",
