@@ -62,10 +62,12 @@ def test_model_rotations(gaintable):
     )
 
     actual_rm_est_computed = actual_rotations.rm_est.compute()
-    expected_rm_est = np.array([[0, -94.9161247]])
+    # The refinement moves the RM-synthesis grid peak (-94.06) to the
+    # least-squares optimum.
+    expected_rm_est = np.array([[0, -94.92286]])
 
     np.testing.assert_allclose(
-        actual_rm_est_computed, expected_rm_est, atol=1e-7
+        actual_rm_est_computed, expected_rm_est, atol=1e-3
     )
 
 

@@ -1,6 +1,7 @@
 """Tests of the frozen Visibility implementation used by target calibration."""
 
 import numpy as np
+import pytest
 from mock import Mock, call, patch
 
 from ska_sdp_instrumental_calibration.scheduler import UpstreamOutput
@@ -232,8 +233,92 @@ def test_should_normalise_at_beam_centre(
 
     assert result.central_beams == mock_beams
     assert result.beams_factory == beams_factory_mock.return_value
-    assert result.vis == normalised_vis
-    assert result.modelvis == normalised_modelvis
+    # The un-normalised data is kept, for the stages which solve on it
+    assert result.vis == vis
+    assert result.modelvis == model_vis
+    assert result["beam_normalised_vis"] == normalised_vis
+    assert result["beam_normalised_modelvis"] == normalised_modelvis
+
+
+@patch(
+    "ska_sdp_instrumental_calibration.stages.target_calibration"
+    ".msv2_calibration.Telescope"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.target_calibration"
+    ".msv2_calibration.BeamsFactory"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.target_calibration"
+    ".msv2_calibration.GlobalSkyModel"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.target_calibration"
+    ".msv2_calibration.predict_vis"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.target_calibration"
+    ".msv2_calibration.prediction_central_beams"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.target_calibration"
+    ".msv2_calibration.apply_gaintable_to_dataset"
+)
+@pytest.mark.parametrize("normalise_at_beam_centre", ["vis", "modelvis"])
+def test_should_normalise_only_selected_vis_at_beam_centre(
+    apply_gaintable_mock,
+    prediction_beams_mock,
+    predict_vis_mock,
+    global_sky_model_mock,
+    beams_factory_mock,
+    telescope_mock,
+    normalise_at_beam_centre,
+):
+    upstream_output = _get_prepopulated_upstream_output()
+    vis = Mock(name="Visibilities")
+    upstream_output["vis"] = vis
+    input = "path/to/input/ms"
+
+    model_vis = Mock(name="Model Visibilities")
+    predict_vis_mock.return_value = model_vis
+    mock_beams = Mock(name="Beams")
+    mock_beams.persist.return_value = mock_beams
+    prediction_beams_mock.return_value = mock_beams
+
+    normalised = Mock(name="Normalised")
+    apply_gaintable_mock.return_value = normalised
+
+    params = {
+        "use_everybeam": True,
+        "normalise_at_beam_centre": normalise_at_beam_centre,
+        "eb_ms": None,
+        "gleamfile": "/path/to/gleam.dat",
+        "lsm_csv_path": None,
+        "element_response_model": "dipole_model",
+        "fov": 10.0,
+        "flux_limit": 1.0,
+        "alpha0": -0.78,
+        "export_sky_model": False,
+        "_qa_dir_": "./output_dir",
+    }
+
+    result = predict_visibilities(
+        upstream_output,
+        input_ms=input,
+        **params,
+    )
+
+    selected = {"vis": vis, "modelvis": model_vis}[normalise_at_beam_centre]
+    apply_gaintable_mock.assert_called_once_with(
+        selected, mock_beams, inverse=True
+    )
+    assert result.vis == vis
+    assert result.modelvis == model_vis
+    assert {
+        name: result[f"beam_normalised_{name}"] for name in ("vis", "modelvis")
+    } == {"vis": None, "modelvis": None} | {
+        normalise_at_beam_centre: normalised
+    }
 
 
 @patch(

@@ -1,4 +1,4 @@
-version: 1.3.0
+version: 2.1.0
 global_parameters: {}
 parameters:
   target_load_data:
@@ -8,6 +8,7 @@ parameters:
     timeslice: 120.0
     ack: false
     datacolumn: DATA
+    weightcolumn: auto
     field_id: 0
     data_desc_id: 0
   predict_vis:
@@ -28,6 +29,7 @@ parameters:
     tol: 1.0e-06
     zernike_limit: null
     plot_table: true
+    external_tec_fits: null
   export_gain_table:
     file_name: gaintable
     export_format: h5parm

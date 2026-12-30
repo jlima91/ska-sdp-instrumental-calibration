@@ -1,5 +1,8 @@
 from mock import Mock, call, patch
 
+from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema import (  # noqa: E501
+    ManifestSchema,
+)
 from ska_sdp_instrumental_calibration.scheduler import UpstreamOutput
 from ska_sdp_instrumental_calibration.stages.data_exports import (
     INST_METADATA_FILE,
@@ -225,12 +228,120 @@ def test_should_not_export_metadata_if_prerequisites_are_not_met(
     inst_metadata_mock.assert_not_called()
 
 
+@patch(
+    "ska_sdp_instrumental_calibration.stages.data_exports"
+    ".export_gaintable_to_h5parm"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.data_exports.concat_gaintables"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.data_exports.delayed",
+    side_effect=lambda f: f,
+)
+def test_should_write_run_metadata_of_first_upstream_output(
+    delayed_mock, concat_mock, export_gaintable_h5parm_mock
+):
+    upstream_output1 = _get_prepopulated_upstream_output(field_id="field_a")
+    upstream_output2 = _get_prepopulated_upstream_output(field_id="field_b")
+    concat_mock.side_effect = [upstream_output1, upstream_output2]
+
+    export_gaintable_stage(
+        [upstream_output1, upstream_output2],
+        _output_dir_="dir/to/save",
+        file_name="test_gains",
+        export_format="h5parm",
+        export_metadata=False,
+    )
+
+    # All upstream outputs share one run metadata, written once
+    upstream_output1.run_metadata.to_json.assert_called_once_with()
+    upstream_output2.run_metadata.to_json.assert_not_called()
+
+
+@patch(
+    "ska_sdp_instrumental_calibration.stages.data_exports"
+    ".export_gaintable_to_h5parm"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.data_exports.concat_gaintables"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.data_exports.delayed",
+    side_effect=lambda f: f,
+)
+def test_should_record_final_gaintable_and_channels_in_run_metadata(
+    delayed_mock, concat_mock, export_gaintable_h5parm_mock
+):
+    upstream_output = _get_prepopulated_upstream_output(nchannels=16)
+    concat_mock.return_value = upstream_output
+
+    export_gaintable_stage(
+        [upstream_output],
+        _output_dir_="dir/to/save",
+        file_name="test_gains",
+        export_format="h5parm",
+        export_metadata=False,
+    )
+
+    upstream_output.run_metadata.add_for_field.assert_has_calls(
+        [
+            call(
+                "field_a",
+                ManifestSchema.METADATA_SUMMARY.FINAL_GAINTABLE,
+                "dir/to/save/field_a_test_gains.h5parm",
+            ),
+            call("field_a", ManifestSchema.METADATA_SUMMARY.CHANNELS, 16),
+        ]
+    )
+
+
+@patch(
+    "ska_sdp_instrumental_calibration.stages.data_exports"
+    ".export_gaintable_to_h5parm"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.data_exports.concat_gaintables"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.data_exports.delayed",
+    side_effect=lambda f: f,
+)
+def test_should_export_gaintable_without_run_metadata(
+    delayed_mock, concat_mock, export_gaintable_h5parm_mock
+):
+    upstream_output = UpstreamOutput()
+    upstream_output["gaintable"] = Mock(name="gaintable")
+    upstream_output["field_id"] = "field_a"
+    upstream_output["calibration_purpose"] = "gains"
+    concat_mock.return_value = upstream_output
+
+    export_gaintable_stage(
+        [upstream_output],
+        _output_dir_="dir/to/save",
+        file_name="test_gains",
+        export_format="h5parm",
+        export_metadata=False,
+    )
+
+    assert "run_metadata" not in upstream_output
+    export_gaintable_h5parm_mock.assert_called_once_with(
+        upstream_output["gaintable"],
+        "dir/to/save/field_a_test_gains.h5parm",
+        False,
+    )
+
+
 def _get_prepopulated_upstream_output(
-    field_id="field_a", calibration_purpose="gains"
+    field_id="field_a", calibration_purpose="gains", nchannels=4
 ):
     upstream_output = UpstreamOutput()
     upstream_output["gaintable"] = Mock(name="gaintable")
     upstream_output["field_id"] = field_id
     upstream_output["calibration_purpose"] = calibration_purpose
+    upstream_output["run_metadata"] = Mock(name="run_metadata")
+    # The stage records the number of channels of the visibility
+    upstream_output["vis"] = Mock(name="vis")
+    upstream_output.vis.ds.sizes = {"frequency": nchannels}
     upstream_output.calibration_tables = "gaintable"
     return upstream_output

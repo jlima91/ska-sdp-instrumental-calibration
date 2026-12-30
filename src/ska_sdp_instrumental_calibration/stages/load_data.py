@@ -16,6 +16,8 @@ from ..data_managers.msv4 import (
     MSReader,
     field_name_without_xradio_suffix,
 )
+from ..qa_metrics.repository.manifest_schema import ManifestSchema
+from ..qa_metrics.repository.run_manifest import RunManifest
 from ..scheduler import UpstreamOutput
 from ..tagger import Tags
 
@@ -26,7 +28,9 @@ logger = logging.getLogger(__name__)
 @Tags.BROADCASTER
 def load_data_stage(
     _upstream_output_,
+    _qa_dir_,
     input_ms: Annotated[list[str], CLIArgument],
+    export_qa_data: Annotated[bool, CLIArgument],
     field_id: Annotated[
         int,
         Field(
@@ -98,8 +102,13 @@ def load_data_stage(
     ----------
     _upstream_output_: dict
         Output from the upstream stage
+    _qa_dir_: str
+        Directory path where the diagnostic QA outputs will be written.
     input_ms: CLIArgument
         Input MSv2 measurement sets or Processing Sets.
+    export_qa_data: bool
+        Record the run metadata of each input, shared by all of them, for
+        the QA report. If False, no run metadata is created.
     field_id: int
         MSv2 inputs only: FIELD_ID to calibrate.
     ddi_id: int
@@ -143,6 +152,7 @@ def load_data_stage(
         else nchannels_per_chunk
     )
 
+    run_metadata = RunManifest(_qa_dir_) if export_qa_data else None
     upstream_outputs = []
     for ps, ms_xdt in zip(reader.inputs, nodes, strict=True):
         upstream_output = UpstreamOutput()
@@ -157,9 +167,77 @@ def load_data_stage(
             ms_xdt.field_name
         )
         upstream_output["calibration_purpose"] = "bandpass"
+        upstream_output["input_ms"] = ps.path
+        # Array reference of OSKAR TEC screens, None if not recorded
+        upstream_output["array_centre"] = ps.array_centre
+        if run_metadata is not None:
+            _record_run_metadata(run_metadata, upstream_output)
         upstream_outputs.append(upstream_output)
 
     return upstream_outputs
+
+
+def _record_run_metadata(
+    run_metadata: RunManifest, upstream_output: UpstreamOutput
+) -> None:
+    """
+    Record the metadata of an input in the run metadata: its path,
+    stations, phase centre, timestamps and integration time.
+
+    The run metadata is added to ``upstream_output``, for the next stages
+    to record to.
+
+    Parameters
+    ----------
+    run_metadata
+        Run metadata, shared by all inputs of the run.
+    upstream_output
+        Loaded input, with its path, field ID, prefix and MSv4 node.
+    """
+    ms_xdt = upstream_output.vis
+    field_id = upstream_output.field_id
+    prefix = upstream_output.ms_prefix
+    labels = ManifestSchema.METADATA_SUMMARY
+
+    run_metadata.add_for_field(
+        field_id, labels.MS, upstream_output.input_ms, prefix=prefix
+    )
+    run_metadata.add_for_field(
+        field_id,
+        labels.STATION_CONFIGURATION,
+        {
+            name: {"name": station, "position": position}
+            for name, station, position in zip(
+                ms_xdt.antenna_names.tolist(),
+                ms_xdt.station_names.tolist(),
+                ms_xdt.antenna_positions.tolist(),
+                strict=True,
+            )
+        },
+    )
+    phase_centre = ms_xdt.phase_centre
+    run_metadata.add_for_field(
+        field_id,
+        labels.PHASE_CENTRE,
+        {
+            "ra": float(phase_centre.ra.deg),
+            "dec": float(phase_centre.dec.deg),
+        },
+    )
+    # The QA report expects MJD seconds, not the Unix seconds of MSv4
+    run_metadata.add_for_field(
+        field_id,
+        labels.TIMESTAMPS,
+        ms_xdt.time_mjd_seconds.tolist(),
+        prefix=prefix,
+    )
+    run_metadata.add_for_field(
+        field_id,
+        labels.INTEGRATION_TIME,
+        ms_xdt.integration_time,
+        prefix=prefix,
+    )
+    upstream_output["run_metadata"] = run_metadata
 
 
 def _estimate_nchannels_per_chunk(vis_shape: tuple[int, ...]) -> int:

@@ -283,13 +283,25 @@ class MSv4Node:
         return self._tree["antenna_xds"].ds.antenna_name.values
 
     @property
-    def array_location(self) -> EarthLocation:
+    def station_names(self) -> np.ndarray:
         """
-        Array location, i.e. the position of the first antenna.
+        Station name of each antenna, in :attr:`antenna_names` order.
 
-        Replaces ``Visibility.configuration.location``. The first antenna is
-        used, as in the MSv2 Visibility reader. The OSKAR beam normalisation
-        in :class:`~...xarray_processors.beams.BeamsLow` relies on this.
+        Replaces ``Visibility.configuration.stations``. The antenna names
+        are used if the input has no station names.
+        """
+        antenna = self._tree["antenna_xds"].ds
+        if "station_name" not in antenna.coords:
+            return self.antenna_names
+        return antenna.station_name.values
+
+    @property
+    def antenna_positions(self) -> np.ndarray:
+        """
+        Geocentric ITRS antenna positions in metres, of shape
+        ``(antenna_name, 3)``, in :attr:`antenna_names` order.
+
+        Replaces ``Visibility.configuration.xyz``.
 
         Raises
         ------
@@ -304,9 +316,36 @@ class MSv4Node:
                 f"Unsupported antenna positions with units {units!r} and "
                 f"frame {frame!r}. Expected ITRS positions in metres."
             )
-        x, y, z = positions.transpose("antenna_name", "cartesian_pos_label")[
-            0
-        ].values
+        return positions.transpose(
+            "antenna_name", "cartesian_pos_label"
+        ).values
+
+    @property
+    def time_mjd_seconds(self) -> np.ndarray:
+        """
+        Times in UTC seconds since the MJD epoch, as ``Visibility.time``.
+        """
+        return msv4_time_to_mjd_seconds(self._tree.ds.time.values)
+
+    @property
+    def integration_time(self) -> float:
+        """Integration time in seconds, the same for all times."""
+        return float(self._tree.ds.time.attrs["integration_time"]["data"])
+
+    @property
+    def array_location(self) -> EarthLocation:
+        """
+        Array location, i.e. the position of the first antenna.
+
+        Replaces ``Visibility.configuration.location``. The first antenna is
+        used, as in the MSv2 Visibility reader.
+
+        Raises
+        ------
+        NotImplementedError
+            If antenna positions are not geocentric ITRS positions in metres.
+        """
+        x, y, z = self.antenna_positions[0]
         return EarthLocation.from_geocentric(x, y, z, unit="m")
 
     @property

@@ -302,7 +302,7 @@ def dft_skycomponent(
     scaled_uvw = np.einsum(
         "tbs,f->tbfs",
         uvw,
-        frequency / const.c.value,  # pylint: disable=no-member
+        frequency / const.c.value,
     )
     scaled_u = scaled_uvw[..., 0]
     scaled_v = scaled_uvw[..., 1]
@@ -329,8 +329,6 @@ def dft_skycomponent(
     )
 
 
-# pylint: disable=too-many-arguments,too-many-positional-arguments
-# pylint: disable=too-many-locals
 def deconvolve_gaussian(
     a_arcsec: float,
     b_arcsec: float,

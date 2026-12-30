@@ -46,22 +46,22 @@ def mocks():
     deferred functions are called directly. get_visibilities_path returns
     "<output_dir>/visibilities/<file_prefix>".
     """
-    with patch(f"{MODULE}.delayed", side_effect=lambda func: func), patch(
-        f"{MODULE}.get_visibilities_path",
-        side_effect=lambda output_dir, prefix: (
-            f"{output_dir}/visibilities/{prefix}"
-        ),
-    ) as get_visibilities_path, patch(
-        f"{MODULE}.apply_gaintable_to_dataset"
-    ) as apply_gaintable_to_dataset, patch(
-        f"{MODULE}.export_msv4_to_ps"
-    ) as export_msv4_to_ps, patch(
-        f"{MODULE}.msv4_to_visibility"
-    ) as msv4_to_visibility, patch(
-        f"{MODULE}._export_visibility_to_ms"
-    ) as export_visibility_to_ms, patch(
-        f"{MODULE}._wait_for_ps_write"
-    ) as wait_for_ps_write:
+    with (
+        patch(f"{MODULE}.delayed", side_effect=lambda func: func),
+        patch(
+            f"{MODULE}.get_visibilities_path",
+            side_effect=lambda output_dir, prefix: (
+                f"{output_dir}/visibilities/{prefix}"
+            ),
+        ) as get_visibilities_path,
+        patch(
+            f"{MODULE}.apply_gaintable_to_dataset"
+        ) as apply_gaintable_to_dataset,
+        patch(f"{MODULE}.export_msv4_to_ps") as export_msv4_to_ps,
+        patch(f"{MODULE}.msv4_to_visibility") as msv4_to_visibility,
+        patch(f"{MODULE}._export_visibility_to_ms") as export_visibility_to_ms,
+        patch(f"{MODULE}._wait_for_ps_write") as wait_for_ps_write,
+    ):
         yield Mock(
             get_visibilities_path=get_visibilities_path,
             apply_gaintable_to_dataset=apply_gaintable_to_dataset,

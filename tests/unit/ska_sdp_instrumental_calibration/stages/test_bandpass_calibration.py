@@ -1,6 +1,12 @@
 import pytest
 from mock import Mock, call, patch
 
+from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema import (  # noqa: E501
+    ManifestSchema,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.repository.run_manifest import (  # noqa: E501
+    RunManifest,
+)
 from ska_sdp_instrumental_calibration.scheduler import UpstreamOutput
 from ska_sdp_instrumental_calibration.stages.bandpass_calibration import (
     PlotConfig,
@@ -47,9 +53,8 @@ def test_should_have_the_expected_default_configuration():
                 "crosspol": False,
             },
             "visibility_filters": {"uvdist": None, "exclude_baselines": None},
-            "plot_config": {"plot_table": True, "fixed_axis": False},
+            "plot_config": {"plot_table": False, "fixed_axis": False},
             "visibility_key": "vis",
-            "export_gaintable": True,
         }
     }
 
@@ -65,8 +70,7 @@ def test_bandpass_calibration_stage_is_required():
     ".parse_antenna"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
-    ".run_solver"
+    "ska_sdp_instrumental_calibration.stages.bandpass_calibration.run_solver"
 )
 @patch("ska_sdp_instrumental_calibration.stages.bandpass_calibration.Solver")
 def test_should_perform_bandpass_calibration(
@@ -97,7 +101,7 @@ def test_should_perform_bandpass_calibration(
         visibility_filters=visibility_filters,
         plot_config=plot_config,
         visibility_key="corrected_vis",
-        export_gaintable=False,
+        export_qa_data=False,
         _qa_dir_="/output/path",
     )
 
@@ -134,8 +138,7 @@ def test_should_perform_bandpass_calibration(
     ".PlotGaintableFrequency"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
-    ".run_solver"
+    "ska_sdp_instrumental_calibration.stages.bandpass_calibration.run_solver"
 )
 @patch("ska_sdp_instrumental_calibration.stages.bandpass_calibration.Solver")
 def test_should_plot_bp_gaintable_with_proper_suffix(
@@ -174,7 +177,7 @@ def test_should_plot_bp_gaintable_with_proper_suffix(
         visibility_filters=visibility_filters,
         plot_config=plot_config,
         visibility_key="corrected_vis",
-        export_gaintable=False,
+        export_qa_data=False,
         _qa_dir_="/output/path",
     )
 
@@ -184,7 +187,7 @@ def test_should_plot_bp_gaintable_with_proper_suffix(
         visibility_filters=visibility_filters,
         plot_config=plot_config,
         visibility_key="corrected_vis",
-        export_gaintable=False,
+        export_qa_data=False,
         _qa_dir_="/output/path",
     )
 
@@ -237,8 +240,7 @@ def test_should_plot_bp_gaintable_with_proper_suffix(
     ".export_gaintable_to_h5parm"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
-    ".run_solver"
+    "ska_sdp_instrumental_calibration.stages.bandpass_calibration.run_solver"
 )
 @patch("ska_sdp_instrumental_calibration.stages.bandpass_calibration.Solver")
 def test_should_export_gaintable_with_proper_suffix(
@@ -258,6 +260,8 @@ def test_should_export_gaintable_with_proper_suffix(
     ]
     upstream_output = UpstreamOutput()
     upstream_output["ms_prefix"] = "ms_prefix"
+    upstream_output["field_id"] = "field-a"
+    upstream_output["run_metadata"] = RunManifest("/output/path")
     upstream_output["vis"] = Mock(name="vis")
     upstream_output["corrected_vis"] = Mock(name="corrected_vis")
     upstream_output["modelvis"] = Mock(name="modelvis")
@@ -273,7 +277,7 @@ def test_should_export_gaintable_with_proper_suffix(
         visibility_filters=visibility_filters,
         plot_config=plot_config,
         visibility_key="corrected_vis",
-        export_gaintable=True,
+        export_qa_data=True,
         _qa_dir_="/output/path",
     )
 
@@ -283,7 +287,7 @@ def test_should_export_gaintable_with_proper_suffix(
         visibility_filters=visibility_filters,
         plot_config=plot_config,
         visibility_key="corrected_vis",
-        export_gaintable=True,
+        export_qa_data=True,
         _qa_dir_="/output/path",
     )
 
@@ -311,14 +315,19 @@ def test_should_export_gaintable_with_proper_suffix(
         [call(export_gaintable_mock), call(export_gaintable_mock)]
     )
 
+    # The stage ran twice on one MS: only its last write is kept
+    field_metadata = upstream_output.run_metadata.field_metadata["field-a"]
+    assert field_metadata.get_data_for(ManifestSchema.BANDPASS.GAINTABLE) == {
+        "ms_prefix": "/output/path/gaintables/bandpass_1.gaintable.h5parm"
+    }
+
 
 @patch(
     "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
     ".parse_antenna"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
-    ".run_solver"
+    "ska_sdp_instrumental_calibration.stages.bandpass_calibration.run_solver"
 )
 @patch("ska_sdp_instrumental_calibration.stages.bandpass_calibration.Solver")
 def test_should_not_use_corrected_vis_when_config_is_false(
@@ -348,7 +357,7 @@ def test_should_not_use_corrected_vis_when_config_is_false(
         visibility_filters=visibility_filters,
         plot_config=plot_config,
         visibility_key="vis",
-        export_gaintable=False,
+        export_qa_data=False,
         _qa_dir_="/output/path",
     )
 
@@ -379,8 +388,7 @@ def test_should_not_use_corrected_vis_when_config_is_false(
     ".parse_antenna"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.bandpass_calibration"
-    ".run_solver"
+    "ska_sdp_instrumental_calibration.stages.bandpass_calibration.run_solver"
 )
 @patch("ska_sdp_instrumental_calibration.stages.bandpass_calibration.Solver")
 def test_should_apply_uvrange_and_bandpass_filters_before_run_solver(
@@ -417,7 +425,7 @@ def test_should_apply_uvrange_and_bandpass_filters_before_run_solver(
         visibility_filters=visibility_filters,
         plot_config=plot_config,
         visibility_key="vis",
-        export_gaintable=False,
+        export_qa_data=False,
         _qa_dir_="/output/path",
     )
 

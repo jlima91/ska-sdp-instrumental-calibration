@@ -1,122 +1,8 @@
 # Developer Guide
 
-## Cloning the repository
+## Setting up the development environment
 
-Clone the submodules with:
-
-```bash
-git clone --recurse-submodules git@gitlab.com:ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration.git
-```
-
-Update submodules after every pull with:
-
-```bash
-git submodule update --init
-```
-
-## Setting up virtual environment using Poetry
-
-Use Poetry to manage the Python virtual environment for development.
-If Poetry is not installed, run the following command to [install a specific version of Poetry](https://python-poetry.org/docs/#installing-with-the-official-installer):
-
-```bash
-curl -sSL https://install.python-poetry.org | POETRY_VERSION=2.5.1 python3.11 -
-```
-
-This installs Poetry to `$HOME/.local/bin`. To make `poetry` available, add this path to the `PATH` environment variable.
-
-```bash
-export PATH=$PATH:$HOME/.local/bin
-```
-
-To permanently add this path to `PATH`, add it to your shell's login file, for example `~/.bashrc` for bash:
-
-```bash
-echo "export PATH=\$PATH:\$HOME/.local/bin" >> $HOME/.bashrc
-```
-
-Once Poetry is in `PATH`, run the following commands from the repository root:
-
-```bash
-poetry env use python3.11
-
-poetry install --all-extras
-```
-
-This will create a new virtual environment (either in current working directory or in poetry's user specific path) and install all the dependencies required for development.
-The `--all-extras` flag installs the optional `dp3`, `ska-sdp-func` and `ska-sdp-dataproduct-metadata` extras, which some solvers, export tasks and tests depend on.
-For detailed package requirements, see `pyproject.toml` file.
-
-To activate the environment, please run:
-
-```bash
-eval "$(poetry env activate)"
-```
-
-## Git hooks
-
-To enable `git-hooks` for the current repository, run
-
-```bash
-make dev-git-hooks
-```
-
-The `pre-commit` hook is defined for the main branch and located in the `.githooks` folder. It runs the following:
-
-1. If there is a change in `pyproject.toml`, prompt you to confirm whether the local environment has been updated.
-2. Run `pylint`, which is set to fail on warnings.
-3. Run `pytest`, with coverage not to fall below 80%.
-4. Build documentation
-
-A `prepare-commit-msg` hook runs after the `pre-commit` hook and formats the commit message according to the agreed convention.
-
-A `pre-push` hook checks the GitLab CI pipeline status and warns you if the status is not "success".
-
-> **Note:** Due to the interactive nature of these git hooks, run all git commands from a terminal. GUI-based git clients may not work correctly.
-
-## GPG signing the commits
-
-First, set the git username and email for your local repository.
-
-```bash
-git config user.name "username"
-git config user.email "email address"
-```
-
-> The git `user.email` must match your gitlab account's email address.
-
-Now, enable signing for commits by setting the `commit.gpgsign` config variable to `true`
-
-```bash
-git config commit.gpgsign true
-```
-
-### Signing with SSH key
-
-To use an SSH key to sign commits, set `gpg.format` to `ssh` and `user.signingkey` to the path of your SSH public key.
-
-```bash
-PUB_KEY="path to ssh public key" # set appropriate path
-
-git config gpg.format ssh
-git config user.signingkey $PUB_KEY
-
-# Optionally, add your ssh key added into the "allowedSignersFile"
-# globally in your home/.config, so that git can trust your ssh key
-mkdir -p ~/.config/git
-EMAIL=$(git config --get user.email)
-echo "$EMAIL $(cat $PUB_KEY)" >> ~/.config/git/allowed-signers
-git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed-signers
-```
-
-### Signing with GPG key
-
-To use GPG keys to sign commits:
-
-```bash
-git config gpg.format openpgp
-git config user.signingkey "GPG KEY" #set GPG key value
-```
+Refer to the [How to set up a development environment](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/how_to/setup_dev_environment.html) page for cloning the repository, setting up the virtual environment with uv, enabling the git hooks, ignoring formatting commits in git blame, and signing the commits.
 
 ## Useful commands for developers
 
@@ -146,6 +32,15 @@ make docs-build html
 make oci-build-all
 ```
 
+## Links in shared markdown files
+
+`DEVELOPMENT.md` and `CHANGELOG.md` are symlinked into `docs/src/`, so they are rendered both on GitLab and on Read the Docs.
+
+- To link to another of these shared files, use a relative path with the file extension, e.g. `[Developer Guide](DEVELOPMENT.md)`.
+- To link to a docs-only page (one that exists only in `docs/src/`), use its absolute URL, e.g. `https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/running_pipeline.html`, or the docs home URL ending in `/en/latest/` for the index page. This works on GitLab.
+
+During the docs build, `docs/src/conf.py` rewrites both kinds of links into links to the local pages, so they point to the docs version being built. Links with an anchor (`#section`) become plain HTML links, which Sphinx does not validate, so double-check those anchors.
+
 ## Making a release
 
 ### Pre-requisites
@@ -154,10 +49,10 @@ make oci-build-all
 
 We should ensure that the pipeline can always run with the latest version of its dependencies, unless explicitly limited due to any constraint. For this:
 
-1. Run the `poetry update` command to update the dependencies to their latest versions.
-   1. To minimize effort, you may try to only update the `main` group dependencies by explicitly passing dependency names to the above command, e.g. `poetry update dask xarray ...`
+1. Run the `uv lock --upgrade` command to update the dependencies to their latest versions, then `uv sync --all-extras --all-groups` to install them.
+   1. To minimize effort, you may try to only update some of the dependencies by explicitly passing their names, e.g. `uv lock --upgrade-package dask --upgrade-package xarray ...`
 2. With these updated dependencies, ensure that the pipeline runs end-to-end, with all stages and export tasks enabled.
-3. If a version upgrade causes any failure, add necessary upper limits in `pyproject.toml` and also add a backlog item to support the latest version.
+3. If a version upgrade causes any failure, add necessary upper limits in `pyproject.toml` with appropriate comments, and also add a backlog item to support the latest version.
 
 #### Update make submodule
 
@@ -170,7 +65,7 @@ The SKA benchmarking machinery will use the scripts and config required for benc
 We should ensure that these are aligned with the latest changes/improvements in the pipeline. Therefore:
 
 1. Make necessary changes to the scripts and config in `scripts/benchmark`.
-2. Ensure that the scripts can run successfully with the latest version of INST.
+2. Ensure that the scripts can run successfully with the latest version of the pipeline.
 
 ### Release guidelines
 
@@ -194,31 +89,34 @@ The following steps are simplified and specific to this repository:
 
     - .release
     - pyproject.toml
+    - uv.lock
     - docs/src/conf.py ('release' and 'version' variable)
 
     If it doesn't happen automatically, please make manual changes.
 
     The `make show-version` command should now show the next version. Use this version for all the later changes.
 
-4. In addition to the above files, update the `__version__` variable in the following modules:
+4. In addition to the above files, update the `__version__` variable in the following module:
 
     - `src/ska_sdp_instrumental_calibration/__init__.py`
 
-5. Add a new `H2` heading in [CHANGELOG](CHANGELOG), and add release notes under that heading. The heading should be the new version number.
+5. Add a new `H2` (`##`) heading in [CHANGELOG](CHANGELOG.md), and add release notes under that heading. The heading should be the new version number.
 
-6. Using the new version, create a new issue on the [Release Management](https://jira.skatelescope.org/projects/REL/summary) Jira Project with a summary of your release, and set the issue status to "IN PROGRESS".
+6. Update the `docker pull` command in the "As OCI container" section of `docs/src/installation.md` to the new version.
 
-7. Stage all the changes, create a new commit with:
+7. Using the new version, create a new issue on the [Release Management](https://jira.skatelescope.org/projects/REL/summary) Jira Project with a summary of your release, and set the issue status to "IN PROGRESS".
+
+8. Stage all the changes, create a new commit with:
 
     1. The JIRA Ticket ID = ID of the release issue created in previous step.
 
     2. The commit message title = "Bump version to V.V.V"
 
-8. Push the changes to the `main` branch. **Make sure that the pipeline is green.**
+9. Push the changes to the `main` branch. **Make sure that the pipeline is green.**
 
-9. Create a git-tag for the new version using `make create-git-tag` command.
+10. Create a git-tag for the new version using `make create-git-tag` command.
 
-10. Run `make push-git-tag` to push the tag to the main branch.
+11. Run `make push-git-tag` to push the tag to the main branch.
 
 ### Post-release
 

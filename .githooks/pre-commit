@@ -11,7 +11,7 @@ if (exec < /dev/tty) 2>/dev/null; then
 fi
 
 # List of files to track
-ENV_FILES=("pyproject.toml")
+ENV_FILES=("pyproject.toml" "uv.lock")
 
 # Check if any of the specified files have changed, either
 # now or since previous head change
@@ -35,7 +35,7 @@ if [[ $CHECK_FOR_ENV_FILE_CHANGE -eq 1 ]] ; then
         read -rp 'Have you updated your local python environment? [y/n] ' response
         case "$response" in
             [Yy]*) ;;
-            [Nn]*) echo -e "\nPlease update the python environment and reinstall the package using poetry.\n" ; exit 1;;
+            [Nn]*) echo -e "\nPlease update the python environment using 'uv sync --all-extras --all-groups'.\n" ; exit 1;;
             *) echo -e "\nPlease answer yes or no. Exiting.\n"; exit 1 ;;
         esac
     fi

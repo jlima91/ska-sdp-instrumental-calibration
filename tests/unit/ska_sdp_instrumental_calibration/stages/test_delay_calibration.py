@@ -1,6 +1,12 @@
 import pytest
 from mock import MagicMock, Mock, call, patch
 
+from ska_sdp_instrumental_calibration.qa_metrics.repository.manifest_schema import (  # noqa: E501
+    ManifestSchema,
+)
+from ska_sdp_instrumental_calibration.qa_metrics.repository.run_manifest import (  # noqa: E501
+    RunManifest,
+)
 from ska_sdp_instrumental_calibration.scheduler import UpstreamOutput
 from ska_sdp_instrumental_calibration.stages.delay_calibration import (
     PlotConfig,
@@ -17,12 +23,11 @@ def test_should_have_the_expected_default_configuration():
     expected_config = {
         "delay_calibration": {
             "oversample": 1,
-            "plot_config": {"plot_table": True, "fixed_axis": False},
+            "plot_config": {"plot_table": False, "fixed_axis": False},
             "extract_delays_from_vis": False,
             "refant": 0,
             "niter": 200,
             "tol": 1e-06,
-            "export_gaintable": True,
         },
     }
 
@@ -38,8 +43,7 @@ def test_delay_calibration_stage_is_not_optional():
     ".apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".reset_gaintable"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
@@ -50,12 +54,9 @@ def test_delay_calibration_stage_is_not_optional():
     "delay_calibration.apply_delay_to_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".parse_antenna"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna"
 )
-@patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration" ".run_solver"
-)
+@patch("ska_sdp_instrumental_calibration.stages.delay_calibration.run_solver")
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
     ".Solver.get_solver"
@@ -99,7 +100,7 @@ def test_should_perform_delay_calibration_using_gaintable(
         _qa_dir_="/output/path",
         oversample=oversample,
         plot_config=plot_config,
-        export_gaintable=False,
+        export_qa_data=False,
     )
 
     calculate_delay_mock.assert_called_once_with(gaintable_mock, oversample)
@@ -135,8 +136,166 @@ def test_should_perform_delay_calibration_using_gaintable(
     ".apply_gaintable_to_dataset"
 )
 @patch(
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
+)
+@patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".reset_gaintable"
+    ".calculate_delays_from_gain"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages."
+    "delay_calibration.apply_delay_to_gaintable"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna"
+)
+@patch("ska_sdp_instrumental_calibration.stages.delay_calibration.run_solver")
+@patch(
+    "ska_sdp_instrumental_calibration.stages.delay_calibration"
+    ".Solver.get_solver"
+)
+def test_should_perform_delay_calibration_using_beam_normalised_vis(
+    get_solver_mock,
+    run_solver_mock,
+    parse_antenna_mock,
+    apply_delay_mock,
+    calculate_delay_mock,
+    reset_gaintable_mock,
+    apply_gaintable_to_dataset_mock,
+    plot_config,
+):
+    vis_mock = Mock(name="vis")
+    normalised_vis_mock = Mock(name="normalised vis")
+    normalised_modelvis_mock = Mock(name="normalised modelvis")
+    gaintable_mock = Mock(name="gaintable")
+    delay_correction_mock = Mock(name="delay_correction")
+    corrected_normalised_vis_mock = Mock(name="corrected normalised vis")
+    corrected_vis_mock = Mock(name="corrected vis")
+
+    run_solver_mock.return_value = gaintable_mock
+    apply_delay_mock.side_effect = [
+        Mock(name="gaintable_without_delay"),
+        delay_correction_mock,
+    ]
+    apply_gaintable_to_dataset_mock.side_effect = [
+        corrected_normalised_vis_mock,
+        corrected_vis_mock,
+    ]
+
+    upstream_output = UpstreamOutput()
+    upstream_output["ms_prefix"] = "ms_prefix"
+    upstream_output["vis"] = vis_mock
+    upstream_output["modelvis"] = Mock(name="modelvis")
+    upstream_output["beam_normalised_vis"] = normalised_vis_mock
+    upstream_output["beam_normalised_modelvis"] = normalised_modelvis_mock
+    upstream_output["gaintable"] = gaintable_mock
+
+    output = delay_calibration_stage(
+        upstream_output,
+        _qa_dir_="/output/path",
+        plot_config=plot_config,
+        export_qa_data=False,
+    )
+
+    run_solver_mock.assert_called_once_with(
+        ms_xdt=normalised_vis_mock,
+        modelvis=normalised_modelvis_mock,
+        gaintable=gaintable_mock,
+        solver=get_solver_mock.return_value,
+    )
+    apply_gaintable_to_dataset_mock.assert_has_calls(
+        [
+            call(normalised_vis_mock, delay_correction_mock, inverse=True),
+            call(vis_mock, delay_correction_mock, inverse=True),
+        ]
+    )
+
+    assert output.vis == corrected_vis_mock
+    assert output["beam_normalised_vis"] == corrected_normalised_vis_mock
+    assert output["beam_normalised_modelvis"] == normalised_modelvis_mock
+
+
+@patch(
+    "ska_sdp_instrumental_calibration.stages.delay_calibration"
+    ".apply_gaintable_to_dataset"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.delay_calibration"
+    ".calculate_delays_from_gain"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages."
+    "delay_calibration.apply_delay_to_gaintable"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna"
+)
+@patch("ska_sdp_instrumental_calibration.stages.delay_calibration.run_solver")
+@patch(
+    "ska_sdp_instrumental_calibration.stages.delay_calibration"
+    ".Solver.get_solver"
+)
+def test_should_perform_delay_calibration_using_only_normalised_modelvis(
+    get_solver_mock,
+    run_solver_mock,
+    parse_antenna_mock,
+    apply_delay_mock,
+    calculate_delay_mock,
+    reset_gaintable_mock,
+    apply_gaintable_to_dataset_mock,
+    plot_config,
+):
+    vis_mock = Mock(name="vis")
+    normalised_modelvis_mock = Mock(name="normalised modelvis")
+    gaintable_mock = Mock(name="gaintable")
+    delay_correction_mock = Mock(name="delay_correction")
+
+    run_solver_mock.return_value = gaintable_mock
+    apply_delay_mock.side_effect = [
+        Mock(name="gaintable_without_delay"),
+        delay_correction_mock,
+    ]
+
+    upstream_output = UpstreamOutput()
+    upstream_output["ms_prefix"] = "ms_prefix"
+    upstream_output["vis"] = vis_mock
+    upstream_output["modelvis"] = Mock(name="modelvis")
+    upstream_output["beam_normalised_vis"] = None
+    upstream_output["beam_normalised_modelvis"] = normalised_modelvis_mock
+    upstream_output["gaintable"] = gaintable_mock
+
+    output = delay_calibration_stage(
+        upstream_output,
+        _qa_dir_="/output/path",
+        plot_config=plot_config,
+        export_qa_data=False,
+    )
+
+    run_solver_mock.assert_called_once_with(
+        ms_xdt=vis_mock,
+        modelvis=normalised_modelvis_mock,
+        gaintable=gaintable_mock,
+        solver=get_solver_mock.return_value,
+    )
+    # Only the un-normalised vis is delay corrected
+    apply_gaintable_to_dataset_mock.assert_called_once_with(
+        vis_mock, delay_correction_mock, inverse=True
+    )
+
+    assert output.vis == apply_gaintable_to_dataset_mock.return_value
+    assert output["beam_normalised_vis"] is None
+    assert output["beam_normalised_modelvis"] == normalised_modelvis_mock
+
+
+@patch(
+    "ska_sdp_instrumental_calibration.stages.delay_calibration"
+    ".apply_gaintable_to_dataset"
+)
+@patch(
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
@@ -147,8 +306,7 @@ def test_should_perform_delay_calibration_using_gaintable(
     "delay_calibration.apply_delay_to_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".parse_antenna"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna"
 )
 def test_should_perform_delay_calibration_using_visibilities(
     parse_antenna_mock,
@@ -179,7 +337,7 @@ def test_should_perform_delay_calibration_using_visibilities(
         _qa_dir_="/output/path",
         oversample=oversample,
         plot_config=plot_config,
-        export_gaintable=False,
+        export_qa_data=False,
         extract_delays_from_vis=True,
     )
 
@@ -206,12 +364,10 @@ def test_should_perform_delay_calibration_using_visibilities(
     ".apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".reset_gaintable"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".get_plots_path"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.get_plots_path"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
@@ -230,8 +386,7 @@ def test_should_perform_delay_calibration_using_visibilities(
     "delay_calibration.apply_delay_to_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".parse_antenna",
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna",
     return_value=2,
 )
 def test_should_plot_the_delayed_gaintable_with_proper_suffix(
@@ -271,7 +426,7 @@ def test_should_plot_the_delayed_gaintable_with_proper_suffix(
         _qa_dir_="/output/path",
         oversample=oversample,
         plot_config=plot_config,
-        export_gaintable=False,
+        export_qa_data=False,
         extract_delays_from_vis=True,
     )
 
@@ -280,7 +435,7 @@ def test_should_plot_the_delayed_gaintable_with_proper_suffix(
         _qa_dir_="/output/path",
         oversample=oversample,
         plot_config=plot_config,
-        export_gaintable=False,
+        export_qa_data=False,
         extract_delays_from_vis=True,
     )
 
@@ -339,8 +494,7 @@ def test_should_plot_the_delayed_gaintable_with_proper_suffix(
     ".apply_gaintable_to_dataset"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".reset_gaintable"
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.reset_gaintable"
 )
 @patch(
     "ska_sdp_instrumental_calibration.stages.delay_calibration"
@@ -367,8 +521,7 @@ def test_should_plot_the_delayed_gaintable_with_proper_suffix(
     "delay_calibration.apply_delay_to_gaintable"
 )
 @patch(
-    "ska_sdp_instrumental_calibration.stages.delay_calibration"
-    ".parse_antenna",
+    "ska_sdp_instrumental_calibration.stages.delay_calibration.parse_antenna",
     return_value=2,
 )
 def test_should_export_gaintable_with_proper_suffix(
@@ -394,6 +547,8 @@ def test_should_export_gaintable_with_proper_suffix(
     ]
     upstream_output = UpstreamOutput()
     upstream_output["ms_prefix"] = "ms_prefix"
+    upstream_output["field_id"] = "field-a"
+    upstream_output["run_metadata"] = RunManifest("/output/path")
     upstream_output["vis"] = Mock(name="vis")
     upstream_output["gaintable"] = Mock(name="gaintable")
     upstream_output["modelvis"] = Mock(name="modelvis")
@@ -405,7 +560,7 @@ def test_should_export_gaintable_with_proper_suffix(
         _qa_dir_="/output/path",
         oversample=oversample,
         plot_config=plot_config,
-        export_gaintable=True,
+        export_qa_data=True,
         extract_delays_from_vis=True,
     )
 
@@ -414,7 +569,7 @@ def test_should_export_gaintable_with_proper_suffix(
         _qa_dir_="/output/path",
         oversample=oversample,
         plot_config=plot_config,
-        export_gaintable=True,
+        export_qa_data=True,
         extract_delays_from_vis=True,
     )
 
@@ -449,3 +604,12 @@ def test_should_export_gaintable_with_proper_suffix(
             call(export_clock_mock),
         ]
     )
+
+    # The stage ran twice on one MS: only its last write is kept
+    field_metadata = upstream_output.run_metadata.field_metadata["field-a"]
+    assert field_metadata.get_data_for(ManifestSchema.DELAY.GAINTABLE) == {
+        "ms_prefix": "/output/path/gaintables/delay_1.gaintable.h5parm"
+    }
+    assert field_metadata.get_data_for(ManifestSchema.DELAY.DELAYTABLE) == {
+        "ms_prefix": "/output/path/gaintables/delay_1.clock.h5parm"
+    }

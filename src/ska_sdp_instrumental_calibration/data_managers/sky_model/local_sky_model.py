@@ -135,9 +135,7 @@ class LocalSkyModel:
         if station_rm is not None:
             faraday_rot_matrix = generate_rotation_matrices(
                 station_rm, frequency, output_dtype
-            )[
-                np.newaxis, ...
-            ]  # Add time axis at the start
+            )[np.newaxis, ...]  # Add time axis at the start
 
         beams = None
         if beams_factory is not None:
@@ -224,7 +222,7 @@ class GlobalSkyModel:
             logger.warning("GSM: GLEAMFILE and CSV provided. Using GLEAMFILE")
 
         logger.info("Generating GSM for predict with:")
-        logger.info(f" - Search radius: {fov/2} deg")
+        logger.info(f" - Search radius: {fov / 2} deg")
         logger.info(f" - Flux limit: {flux_limit} Jy")
 
         if gleamfile is not None:

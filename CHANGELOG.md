@@ -1,6 +1,66 @@
 # Changelog
 
-# main
+## main
+
+1. Use uv instead of Poetry to manage dependencies and build the package, and Ruff instead of black, isort, flake8 and pylint for formatting and linting. See the [Developer Guide](DEVELOPMENT.md) to set up the environment.
+2. Restructure the documentation navigation into Cookbook, Pipeline Overview, Changelog, Installation, Tutorial, How-to Guides and Reference sections. The installation and CLI usage sections of the README move to the new Installation (`installation.html`) and Quickstart (`cli_usage.html`) pages, and the development environment setup instructions move to How-to Guides. The pages under How-to Guides now have "How to ..." titles.
+3. Add the `qa-metric` subcommand, which writes the bandpass QA metric HTML report of an INST run: `ska-sdp-instrumental-calibration qa-metric --output <output-dir>`, or `--sdm-path <sdm>` for the latest INST run in the SDM. One report is written per measurement set of each field, as `<qa-dir>/qa-reports/<ms-prefix>/index.html`, with these sections:
+    - Metadata summary: the input measurement sets, output folder, observation parameters, the stations, and the UV coverage plot of the field.
+    - Flagging statistics: per station, the gain solutions that cannot be solved before calibration (from the initial bandpass gaintable) and those flagged by `flag_gain`, with the totals.
+    - Bandpass fit: per station, the phase and gain amplitude fit quality in X and Y; stations below the acceptable thresholds are highlighted.
+    - Cable delays: per station, the median X and Y delay of the delay tables, in nanoseconds.
+
+    The table sections link to a plots page: the gain flagging, delay and bandpass plots are drawn by the report, in parallel, one process per CPU available to the run. A section whose products are missing or unreadable shows its error instead of its content, and the other sections are still reported.
+4. `qa-metric` options:
+    - `--acceptable-phase-fit-threshold` and `--acceptable-gain-fit-threshold` set the fit quality below which a station fails the bandpass fit. Both default to 0.75.
+    - `--fail-on-error` exits with a non-zero status, listing each failed report, if a section cannot be built, a station fails the fit thresholds, a report cannot be written, or the plots cannot be drawn. By default these are only logged.
+5. The pipeline records the products the QA report needs in `run_metadata.json` in its QA directory, and writes the gain fits of `flag_gain` to `derived/` next to the intermediate gaintables. Adds the `jinja2` dependency.
+6. **Breaking:** the `export_gaintable` option of the `bandpass_initialisation`, `bandpass_calibration`, `delay_calibration`, `flag_gain`, `generate_channel_rm` and `smooth_gain_solution` stages is removed. The intermediate data products, needed by the QA report, are exported with the new `--export-intermediate-data` run option, on by default; `--no-export-intermediate-data` turns them off, and no QA report can then be built for the run. Remove `export_gaintable` from existing configs.
+7. **Changed:** the stage plots are off by default; the QA report draws the gain flagging, delay and bandpass plots instead: `plot_table` of `plot_config` (including `smooth_gain_solution`), `plot_rm` of `plot_rm_config`, and `curve_fit_plot` and `gain_flag_plot` of `flag_gain` now default to `false`. Set them to `true` for the old behaviour.
+8. **Breaking:** the `load_data` stage of the calibrator pipeline reads MSv2 inputs in place, as MSv4, and also accepts Processing Sets. It no longer writes a zarr copy to `.cache`. Its `cache_directory`, `ntimes_per_ms_chunk`, `ack` and `weightcolumn` parameters are removed, `data_desc_id` is renamed to `ddi_id`, and `datacolumn` is replaced by `data_group` (`DATA`, `CORRECTED_DATA` and `MODEL_DATA` are now `base`, `corrected` and `model`). `field_name`, `spw_name` and `scan_intents` are added. Weights are read from `WEIGHT_SPECTRUM` when the MSv2 has this column, else from `WEIGHT`; a `WEIGHT_SPECTRUM` column without data is an error. The `target_load_data` stage is unchanged.
+9. **Breaking:** the `export_visibilities` stage of the calibrator pipeline writes Processing Sets (`<name>.ps.zarr`) by default, instead of MSv2. Set its new `export_format` parameter to `ms` or `both` to export MSv2.
+10. The `external_tec_fits` option of `generate_channel_rm` needs an MSv2 input with the array centre (`OBSERVATION::ARRAY_CENTER`). Processing Sets do not have it.
+
+
+## 2.1.0
+
+1. `clean-with-gains` also accepts `--help`, like the other utility tools.
+2. Fix the `flag_gain` stage:
+    - A fully flagged antenna no longer crashes the stage.
+    - `soltype: real-imag` no longer fails with "assignment destination is read-only". It now uses the same phasor fit as the other soltypes instead of a 3-channel running median, which flagged most channels of clean gains with a delay.
+    - `soltype: real-imag` is pre-flagged on the gain amplitude instead of the real and imag parts separately, which doubled the false flags on clean, near-constant gains.
+    - NaN or infinite gains are flagged instead of crashing the fit.
+    - Negative delays are fitted correctly; the initial guess used to drop their sign.
+    - Phases either side of ±180° are no longer flagged as outliers. Residuals are wrapped, and the pre-flag measures phases about their circular median with wrapped deviations; its linear median flagged about half of the clean channels of a phase centred on ±180°.
+    - The phasor model is fitted on a centred, scaled frequency axis, so the fit no longer runs out of function evaluations.
+    - The rolling RMS ignores flagged channels instead of blanking out their neighbours.
+    - The flagging statistics count flags in every polarization, not only XX.
+    - With `normalize_gains`, the curve fit plot scales the fit like the data.
+3. `normalize_gains` in `flag_gain` only affects the curve fit plot, and is removed from `flag_on_gains`.
+4. `generate_channel_rm` keeps the flags of its input gaintable. It re-solves from a reset table, which used to drop every flag set by the bandpass solver and `flag_gain`, so the exported gaintable had none. Flags are applied per Jones matrix: if any polarization is flagged, all four get zero weight and keep their input gains, so no partly flagged Jones (e.g. flagged diagonals with unflagged cross-pols carrying the rotation) is exported.
+5. The `generate_channel_rm` bandpass stages plot is written again when the reference antenna has flagged (zeroed) gains. Those channels are left blank instead of failing the plot with "Singular matrix".
+6. Add the `external_tec_fits` option to `ionospheric_delay`. When set to an OSKAR TEC-screen FITS file, the ionospheric gains are computed from the screen instead of being solved from the visibilities. It needs the array centre (`OBSERVATION::ARRAY_CENTER`) of the MS, so visibility caches (`cache_directory`) written by earlier versions must be regenerated to use it.
+7. Add the `external_tec_fits` option to `generate_channel_rm`. When set, each station's rotation measure is computed from the OSKAR TEC screen and the IGRF-14 geomagnetic field instead of being estimated from the bandpass gains. The RM spectrum plot is skipped in this mode. Adds the `ppigrf` dependency.
+8. Make the `generate_channel_rm` RM estimate robust:
+    - The rotation angle per channel is taken from one circular-hand product instead of unwrapping each hand along frequency, so noisy or flagged channels no longer corrupt their neighbours.
+    - The peak is refined with a bounded search instead of `curve_fit`, which could fail to converge.
+    - Flagged and non-finite channels are left out of the fit, and NaN gains no longer crash the stage.
+    - Stations with no peak above `peak_threshold`, the reference antenna and fully flagged stations get an RM of 0.
+    - The RM search grid no longer depends on the channel order (descending frequencies gave an empty grid).
+9. Add the `max_rm` option to `generate_channel_rm`, the upper limit on the absolute RM searched. It defaults to 50 rad/m^2; before, the limit followed from the channel spacing, which gave very large search grids for narrow channels. Set it to `null` for the old behaviour.
+10. `plot_rm_config.station` in `generate_channel_rm` defaults to `null`, which plots the station with the largest absolute RM relative to the reference antenna. It used to default to station 0.
+11. Fix the RM plots: a station name as `refant` no longer crashes the stage, and the imaginary parts in the bandpass stages and RM plots are taken from the right indices.
+12. Log the time taken to build and compute the dask graph.
+13. **Changed:** `scripts/user/inst.sh` keeps all files of a run in `--output-dir`, which is now the working directory of the pipeline:
+    - `--output-dir` defaults to `$PWD/inst-run` instead of `$PWD/output`.
+    - Pipeline outputs go to `<output-dir>/output/`, reports to `<output-dir>/reports/`.
+    - `captured.log`, the slurm output file and the slurm job details go to `<output-dir>/logs/`.
+    - `--memory-per-worker` defaults to `auto` instead of `16GB`.
+    - Relative input paths are made absolute.
+14. `scripts/dev/run.sh` is renamed `scripts/dev/run_inst.sh`.
+15. Rework the documentation: the Calibration Flow page is now Pipeline Flow (`pipeline_flow.html`), with draw.io diagrams of every stage, and a new Running the Pipeline page describes the helper scripts and dask setups.
+
+## 2.0.0
 
 1. Add support `auto` for `nchannels_per_chunk` in `load_data` stage.
 2. Update `ska-sdp-exec-piper` to 2.3.1. The dask report is now written as `dask_performance_report.html` in the QA directory, and new dask cluster options (`--[no-]create-dask-cluster`, `--workers-per-node`, `--threads-per-worker`) are available.
@@ -10,8 +70,13 @@
 6. The exported sky model CSV now includes the catalogue metadata header, so it can be fed back to the pipeline as `lsm_csv_path`.
 7. Add the `gleam-to-ska-lsm` script, which converts the GLEAM-EGC catalogue to an SKA LSM CSV. `oskar-to-ska-lsm` now writes the metadata header, with new `--catalogue-name`, `--catalogue-version`, `--description` and `--author` options.
 8. Remove `Component`, `generate_lsm_from_csv`, `generate_lsm_from_gleamegc`, `export_lsm_to_csv` and `ComponentConverters` from `data_managers.sky_model`. `GlobalSkyModel.components` is replaced by `GlobalSkyModel.sky_model`, and GLEAM files are read with `read_gleamegc`, which returns a `SkyModel`.
-9. **Breaking:** the sky model converter scripts moved to `scripts/convert/` and are named after what they convert: `oskar-csv-converter` is now `oskar-to-ska-lsm`, and `gleam-csv-converter` is now `gleam-to-ska-lsm`.
+9. **Breaking:** the sky model converter scripts moved to the new `inst_cli_tools` package, are installed as console scripts, and are named after what they convert: `oskar-csv-converter` is now `oskar-to-ska-lsm`, and `gleam-csv-converter` is now `gleam-to-ska-lsm`.
 10. Add the `ska-lsm-to-sourcedb` script, which converts an SKA LSM CSV to a sourcedb (makesourcedb) sky model, as read by DP3. The semi-axes are doubled to the FWHM that sourcedb expects.
+11. Require `everybeam >= 0.9.1` and remove the OSKAR zenith beam scaling, which is 1 to machine precision with this version. The `scale` parameter of `Telescope.station_response` is removed.
+12. Normalisation at the beam centre (`normalise_at_beam_centre` in `predict_vis`) now applies only to the initial gain solutions, `delay_calibration` and `bandpass_initialisation`, as in RCAL. The other bandpass calibration stages solve on the un-normalised vis and model vis, so the exported bandpass is the physical gain. The target calibration stages, `complex_gain_calibration` and `ionospheric_delay`, still solve on the normalised vis and model vis.
+13. `normalise_at_beam_centre` in `predict_vis` also accepts `"vis"` or `"modelvis"`, to normalise only the vis or only the model vis. `true` (the default) still normalises both and `false` neither.
+14. Remove the unused `ska-sdp-func` optional dependency and its `ska-sdp-func` extra.
+15. **Breaking:** remove the `visibility_key` parameter of `complex_gain_calibration`. It always solves on `vis`, normalised at the beam centre when `predict_vis` provides it, so the vis and model vis stay on the same scale. Remove `visibility_key` from existing `complex_gain_calibration` configs.
 
 ## 1.5.0
 
@@ -234,8 +299,9 @@
   Please refer to the `stage_config` page.
 
 - For distributed run using dask workers, the workers must have a
-  resource called `process`. Please refer to the "dask distribution"
-  section in [README](README) to understand the usage.
+  resource called `process`. Please refer to the
+  [How to run the pipeline](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/running_pipeline.html)
+  page to understand the usage.
 
 ### Added
 

@@ -2,7 +2,7 @@ import logging
 from typing import Annotated
 
 from pydantic import Field
-from ska_sdp_piper.piper import ConfigurableStage
+from ska_sdp_piper.piper import CLIArgument, ConfigurableStage
 
 from ska_sdp_instrumental_calibration.xarray_processors.apply import (
     apply_gaintable_to_dataset,
@@ -15,6 +15,7 @@ from ..data_managers.data_export import (
 from ..data_managers.gaintable import reset_gaintable
 from ..numpy_processors.solvers import Solver
 from ..plot import PlotGaintableFrequency, plot_station_delays
+from ..qa_metrics.repository.manifest_schema import ManifestSchema
 from ..scheduler import delayed
 from ..xarray_processors import parse_antenna
 from ..xarray_processors.delay import (
@@ -23,7 +24,12 @@ from ..xarray_processors.delay import (
     create_delaytable_from_vis,
 )
 from ..xarray_processors.solver import run_solver
-from ._utils import get_gaintables_path, get_plots_path
+from ._utils import (
+    get_gaintables_path,
+    get_plots_path,
+    get_value_or_fallback,
+    has_value,
+)
 from .configuration_models import PlotConfig
 
 logger = logging.getLogger()
@@ -33,6 +39,7 @@ logger = logging.getLogger()
 def delay_calibration_stage(
     _upstream_output_,
     _qa_dir_,
+    export_qa_data: Annotated[bool, CLIArgument],
     plot_config: Annotated[
         PlotConfig,
         Field(description="Plot parameters", default_factory=PlotConfig),
@@ -55,9 +62,6 @@ def delay_calibration_stage(
                 in the gain solution is below this tolerance."""
         ),
     ] = 1e-06,
-    export_gaintable: Annotated[
-        bool, Field(description="Export intermediate gain solutions.")
-    ] = True,
 ):
     """
     Extract delays from bandpass solutions for plotting
@@ -83,7 +87,7 @@ def delay_calibration_stage(
         tol: float
             Iteration stops when the fractional change in the gain solution is
             below this tolerance.
-        export_gaintable: bool
+        export_qa_data: bool
             Export intermediate gain solutions
     Returns
     -------
@@ -93,7 +97,12 @@ def delay_calibration_stage(
 
     ms_xdt = _upstream_output_.vis
     prefix = _upstream_output_.ms_prefix
-    modelvis = _upstream_output_.modelvis
+    solve_vis = get_value_or_fallback(
+        _upstream_output_, "beam_normalised_vis", "vis"
+    )
+    solve_modelvis = get_value_or_fallback(
+        _upstream_output_, "beam_normalised_modelvis", "modelvis"
+    )
     gaintable = _upstream_output_.gaintable
 
     call_counter_suffix = ""
@@ -104,19 +113,18 @@ def delay_calibration_stage(
 
     if extract_delays_from_vis:
         delaytable = create_delaytable_from_vis(
-            ms_xdt, gaintable, refant, oversample
+            solve_vis, gaintable, refant, oversample
         )
 
     else:
-
         delay_solver = Solver.get_solver(refant=refant, niter=niter, tol=tol)
         logger.info(
             "Delay Calibration will be done with solver: %s", delay_solver
         )
 
         gaintable = run_solver(
-            ms_xdt=ms_xdt,
-            modelvis=modelvis,
+            ms_xdt=solve_vis,
+            modelvis=solve_modelvis,
             gaintable=gaintable,
             solver=delay_solver,
         )
@@ -133,11 +141,15 @@ def delay_calibration_stage(
 
     initialtable = reset_gaintable(gaintable)
     delay_corrections = apply_delay_to_gaintable(initialtable, delaytable)
+    # Keep the beam normalised visibilities, if used, delay corrected too
+    if has_value(_upstream_output_, "beam_normalised_vis"):
+        _upstream_output_["beam_normalised_vis"] = apply_gaintable_to_dataset(
+            solve_vis, delay_corrections, inverse=True
+        )
     ms_xdt = apply_gaintable_to_dataset(
         ms_xdt, delay_corrections, inverse=True
     )
     if plot_config.plot_table:
-
         path_prefix = get_plots_path(
             _qa_dir_, f"{prefix}/delay{call_counter_suffix}"
         )
@@ -159,7 +171,7 @@ def delay_calibration_stage(
             path_prefix,
         )
 
-    if export_gaintable:
+    if export_qa_data:
         gaintable_file_path = get_gaintables_path(
             _qa_dir_,
             f"{prefix}/delay{call_counter_suffix}.gaintable.h5parm",
@@ -174,6 +186,26 @@ def delay_calibration_stage(
         )
 
         delayed(export_clock_to_h5parm)(delaytable, delaytable_file_path)
+
+        _upstream_output_.run_metadata.add_for_field(
+            _upstream_output_.field_id,
+            ManifestSchema.DELAY.GAINTABLE,
+            gaintable_file_path,
+            prefix=prefix,
+        )
+
+        _upstream_output_.run_metadata.add_for_field(
+            _upstream_output_.field_id,
+            ManifestSchema.DELAY.DELAYTABLE,
+            delaytable_file_path,
+            prefix=prefix,
+        )
+
+        _upstream_output_.run_metadata.add_for_field(
+            _upstream_output_.field_id,
+            ManifestSchema.DELAY.REFANT,
+            int(refant),
+        )
 
     _upstream_output_["vis"] = ms_xdt
     _upstream_output_["delay"] = delay_corrections

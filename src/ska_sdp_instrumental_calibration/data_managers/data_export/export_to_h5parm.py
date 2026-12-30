@@ -11,6 +11,7 @@ from ..h5parm import (
     to_null_terminated_bytes,
 )
 from ..schema.calibration_set import GainCalibrationSetXds
+from ..schema.polarization import LINEAR_POLS
 
 logger = logging.getLogger(__name__)
 
@@ -63,13 +64,19 @@ def export_gaintable_to_h5parm(
     gaintable = gaintable.rename(
         {"antenna_name": "ant", "frequency": "freq", "polarization": "pol"}
     )
+
+    # check polarisations
+    if not np.array_equal(gaintable["pol"].data, LINEAR_POLS):
+        raise ValueError("Subsequent pipelines assume linear pol order")
+
+    # remove cross pols if not required.
+    # Diagonal pols have the same receptor twice, e.g. 'XX'.
+    if exclude_cross_pols:
+        diagonal_pols = [p for p in gaintable["pol"].data if p[0] == p[1]]
+        gaintable = gaintable.sel(pol=diagonal_pols)
+
     polstrs = to_null_terminated_bytes(gaintable["pol"].data)
     gaintable = gaintable.assign_coords({"pol": polstrs})
-
-    # check polarisations and discard unused terms
-    polstrs = to_null_terminated_bytes(["XX", "XY", "YX", "YY"])
-    if not np.array_equal(gaintable["pol"].data, polstrs):
-        raise ValueError("Subsequent pipelines assume linear pol order")
 
     antenna_names = to_null_terminated_bytes(gaintable["ant"].data)
 
@@ -82,10 +89,6 @@ def export_gaintable_to_h5parm(
 
     gaintable = gaintable.assign(CALPARAM_GAIN=gaintable_gain)
 
-    # remove cross pols if not required
-    if exclude_cross_pols:
-        gaintable = gaintable.isel(pol=[0, 3])
-
     # remove axes of length one if required
     if squeeze:
         gaintable = gaintable.squeeze(drop=True)
@@ -93,7 +96,6 @@ def export_gaintable_to_h5parm(
     logger.info(f"output dimensions: {dict(gaintable.CALPARAM_GAIN.sizes)}")
 
     with h5py.File(filename, "w") as file:
-
         solset = file.create_group("sol000")
 
         # Amplitude table
@@ -127,12 +129,14 @@ def export_clock_to_h5parm(
     logger.info(f"exporting cal solutions to {filename}")
 
     # check delaytable gain and weight dimensions
-    dims = ["time", "antenna_name", "pol"]
+    dims = ["time", "antenna_name", "polarization"]
     if list(delaytable.delay.sizes) != dims:
         raise ValueError(f"Unexpected dims: {list(delaytable.delay.sizes)}")
 
     # adjust dimensions to be consistent with H5Parm output format
-    delaytable = delaytable.rename({"antenna_name": "ant"})
+    delaytable = delaytable.rename(
+        {"antenna_name": "ant", "polarization": "pol"}
+    )
 
     if not np.array_equal(delaytable.pol.data, ["XX", "YY"]):
         raise ValueError("Subsequent pipelines assume linear pol order")
@@ -150,7 +154,6 @@ def export_clock_to_h5parm(
     logger.info(f"output dimensions: {dict(delaytable.delay.sizes)}")
 
     with h5py.File(filename, "w") as file:
-
         solset = file.create_group("sol000")
 
         soltab = create_soltab_group(solset, "clock")

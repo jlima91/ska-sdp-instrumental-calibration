@@ -8,13 +8,13 @@ from pathlib import Path
 
 import h5py
 import numpy as np
-from resources import (  # pylint: disable=import-error
+from resources import (
     INST_TARGET_COMPLEX_GAIN_CONFIG,
     INST_TARGET_IONOSPHERIC_CONFIG,
     SKY_MODEL,
 )
-from utils.constants import RANDOM_SEED  # pylint: disable=import-error
-from utils.data_sim import (  # pylint: disable=import-error
+from utils.constants import RANDOM_SEED
+from utils.data_sim import (
     apply_gain_corrections,
     generate_target_data,
     init_config,
@@ -137,9 +137,9 @@ def validate_ionospheric(input_data_path, gaintable):
         err_msg="Freq don't match between INST gaintable and visibility",
     )
 
-    assert (
-        actual_pols == expected_pols
-    ), "Gaintable pols don't match expected pols"
+    assert actual_pols == expected_pols, (
+        "Gaintable pols don't match expected pols"
+    )
 
     vis = corrected_vis.vis.isel(
         baselineid=VALIDATION_STATIONS,
@@ -184,7 +184,6 @@ def validate_ionospheric(input_data_path, gaintable):
 
 
 class TargetCalibration(unittest.TestCase):
-
     def test_target_complex_gain_calibration(self):
         """Run integration test for Target Complex Gain calibration Pipeline"""
         logger.info(

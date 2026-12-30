@@ -315,13 +315,39 @@ def align_node(
     return aligned
 
 
+def _require_filled_weights(ms_path: str, field_id_: int) -> None:
+    """
+    Check that the weights xarray-ms reads for a field are defined.
+
+    xarray-ms reads WEIGHT_SPECTRUM whenever the column exists, and gives
+    NaN weights if its cells are not filled. The MSv2 Visibility reader
+    falls back to WEIGHT in this case, which xarray-ms does not support.
+
+    Raises
+    ------
+    ValueError
+        If the MSv2 has a WEIGHT_SPECTRUM column without data.
+    """
+    from ..visibility import _column_has_data
+
+    with table(ms_path) as tb:
+        if "WEIGHT_SPECTRUM" not in tb.columns():
+            return
+        first_row = np.flatnonzero(tb.getcol("FIELD_ID") == field_id_)[0]
+        if not _column_has_data(tb, "WEIGHT_SPECTRUM", first_row):
+            raise ValueError(
+                f"The WEIGHT_SPECTRUM column of {ms_path} exists but has no "
+                "data. Fill it, or remove it to use the WEIGHT column."
+            )
+
+
 def _is_processing_set(path: str) -> bool:
     """Whether ``path`` is a zarr store holding an xradio Processing Set."""
     if not os.path.isdir(path):
         return False
     try:
         attrs = zarr.open_group(path, mode="r").attrs
-    except Exception:  # pylint: disable=broad-exception-caught
+    except Exception:
         return False
     return attrs.get("type") == "processing_set"
 
@@ -511,7 +537,9 @@ class ProcessingSet:
 
     def _align_msv2_node(self, tree: xr.DataTree) -> xr.DataTree:
         field_name = str(tree.ds.field_name.values[0])
-        return align_node(tree, field_id(self.path, field_name))
+        field_id_ = field_id(self.path, field_name)
+        _require_filled_weights(self.path, field_id_)
+        return align_node(tree, field_id_)
 
     def _require_msv2(self, val: str):
         if self.input_type != "msv2":
@@ -571,6 +599,22 @@ class ProcessingSet:
         self._require_msv2("Selection by FIELD_ID and DATA_DESC_ID")
         return read_selection_shape(self.path, field_id, ddi_id)
 
+    @cached_property
+    def array_centre(self) -> Optional[list[float]]:
+        """
+        Array reference position that OSKAR centres TEC screens on, as ITRF
+        coordinates in metres.
+
+        It is read from the non-standard ``OBSERVATION::ARRAY_CENTER``
+        column written by OSKAR. None for an MSv2 without this column, and
+        for a Processing Set, as MSv4 does not have it.
+        """
+        if self.input_type != "msv2":
+            return None
+        from ..visibility import read_array_centre
+
+        return read_array_centre(self.path)
+
     def station_layout(self) -> dict[str, np.ndarray]:
         """
         Station layout needed by EveryBeam, see
@@ -585,7 +629,6 @@ class ProcessingSet:
             If there is no MSv4 node, or it has no phased array.
         """
         if self.input_type == "msv2":
-            # pylint: disable-next=import-outside-toplevel
             from ..visibility import read_antenna_response_data
 
             return {

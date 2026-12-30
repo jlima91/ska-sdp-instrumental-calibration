@@ -87,7 +87,6 @@ def _apply_ufunc_return_template_arrays(*args, **kwargs):
 
 
 class TestRunSolverUfunc:
-
     def _arrays(self):
         return (
             "vis_vis",
@@ -229,7 +228,6 @@ def _canonical(ms_xdt):
 
 
 class TestRunSolverMSv4:
-
     @pytest.mark.parametrize("jones_type", ["B", "G"])
     def test_solved_gains_reproduce_corrupted_visibilities(
         self, make_ms_xdt, jones_type

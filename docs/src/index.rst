@@ -3,30 +3,53 @@
 SKA SDP Instrumental Calibration (INST) Pipeline
 ================================================
 
-.. toctree::
-   :maxdepth: 1
-   :caption: Readme
-
-   README
-   DEVELOPMENT
+The repository is `hosted on gitlab <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration>`_.
 
 .. toctree::
    :maxdepth: 1
-   :caption: Releases
+   :caption: Cookbook
+
+   SDP Cookbook <https://developer.skao.int/projects/ska-sdp-docs/en/latest/>
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Pipeline Overview
+
+   pipeline_flow
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Changelog
 
    CHANGELOG
 
 .. toctree::
    :maxdepth: 1
-   :caption: Contents
+   :caption: Installation
 
-   stage_config
-   calibration_strategy
-   sdm_mode
+   Installation Guide <installation>
 
 .. toctree::
    :maxdepth: 1
-   :caption: API
+   :caption: Tutorial
+
+   cli_usage
+
+.. toctree::
+   :maxdepth: 1
+   :caption: How-to Guides
+
+   running_pipeline
+   stage_config
+   experimental_pipeline
+   sdm_mode
+   how_to/interpret_qa_diagnostics
+   how_to/verify_pipeline_outputs
+   how_to/setup_dev_environment
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Reference
 
    api/api
-
+   DEVELOPMENT

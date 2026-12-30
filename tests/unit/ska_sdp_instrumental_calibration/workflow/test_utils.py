@@ -39,7 +39,7 @@
 # @patch("ska_sdp_instrumental_calibration.workflow.utils.table")
 # @patch("ska_sdp_instrumental_calibration.workflow.utils.PolarisationFrame")
 # @patch(
-#     "ska_sdp_instrumental_calibration.workflow.utils.create_visibility_from_ms"
+#     "ska_sdp_instrumental_calibration.workflow.utils.create_visibility_from_ms"  # noqa: E501
 # )
 # def test_should_get_ms_metadata(create_ms_mock, polframe_mock, table_mock):
 #     spwtab_mock = MagicMock(name="spwtab")

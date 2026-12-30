@@ -92,29 +92,29 @@ def unwrap_dask_scalar(wrapped: np.ndarray | Any) -> Any:
     return wrapped
 
 
-def normalize_data(data):
+def normalize_data(data, reference=None):
     """
-    Scales array data to the [0, 1] range, ignoring NaN values.
-
-    This function performs min-max normalization on a *copy* of the
-    input array. The minimum non-NaN value is mapped to 0 and the
-    maximum non-NaN value is mapped to 1. NaN values are left unchanged.
+    Scales 1D array data by the L1 norm (sum of absolute values) of a
+    reference array, ignoring NaN values.
 
     Parameters
     ----------
     data : numpy.ndarray
         The input array containing numerical data to be normalized.
         This array is *not* modified in-place.
+    reference : numpy.ndarray, optional
+        Array whose L1 norm is the scale factor. Defaults to ``data``.
+        Pass the data here to put a fit of the data on the same scale.
 
     Returns
     -------
     numpy.ndarray
-        A new array with non-NaN values scaled to the [0, 1] range.
-        If the input array is empty or contains only NaN values,
-        a copy of the original array is returned.
+        A new array, ``data / sum(abs(reference))``. NaN values stay NaN.
     """
+    if reference is None:
+        reference = data
 
-    return data / np.linalg.norm(data, ord=1)
+    return data / np.nansum(np.abs(reference))
 
 
 def simplify_baselines_dim(vis: xr.Dataset) -> xr.Dataset:

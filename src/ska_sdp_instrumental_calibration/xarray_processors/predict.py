@@ -63,7 +63,10 @@ def _predict_vis_ufunc(
         station_rm,
         output_dtype,
     ).transpose(
-        0, 2, 1, 3  # time, frequency, baseline_id, polarization
+        0,
+        2,
+        1,
+        3,  # time, frequency, baseline_id, polarization
     )
 
 
@@ -134,9 +137,9 @@ def predict_vis(
     ValueError
         If the polarizations are not XX XY YX YY, the only ones predicted.
     """
-    assert len(soln_interval_slices) == len(
-        soln_time
-    ), "lengths of soln_interval_slices and soln_time do not match"
+    assert len(soln_interval_slices) == len(soln_time), (
+        "lengths of soln_interval_slices and soln_time do not match"
+    )
 
     correlated_data = ms_xdt.correlated_data
     polarization = np.asarray(correlated_data.polarization.values, dtype=str)

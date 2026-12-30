@@ -194,3 +194,41 @@ def test_should_raise_replacing_flags_on_other_coords(make_ms_xdt):
 
     with pytest.raises(ValueError, match="Flag dims"):
         ms_xdt.with_flag(ms_xdt.flag.isel(time=0))
+
+
+def test_should_read_antenna_positions_in_antenna_order(make_ms_xdt):
+    ms_xdt = make_ms_xdt()
+
+    assert ms_xdt.antenna_positions.shape == (ms_xdt.antenna_names.size, 3)
+    np.testing.assert_allclose(
+        ms_xdt.antenna_positions[0],
+        [c.to_value("m") for c in ms_xdt.array_location.geocentric],
+    )
+
+
+def test_should_read_station_names_or_else_antenna_names(make_ms_xdt):
+    tree = make_ms_xdt().tree.copy(deep=False)
+    antenna = (
+        tree["antenna_xds"]
+        .to_dataset()
+        .drop_vars("station_name", errors="ignore")
+    )
+    tree["antenna_xds"] = xr.DataTree(antenna)
+    np.testing.assert_array_equal(
+        MSv4Node(tree).station_names, antenna.antenna_name.values
+    )
+
+    stations = [f"station{i}" for i in range(antenna.antenna_name.size)]
+    tree["antenna_xds"] = xr.DataTree(
+        antenna.assign_coords(station_name=("antenna_name", stations))
+    )
+    np.testing.assert_array_equal(MSv4Node(tree).station_names, stations)
+
+
+def test_should_give_times_in_mjd_seconds(make_ms_xdt):
+    ms_xdt = make_ms_xdt()
+
+    np.testing.assert_array_equal(
+        ms_xdt.time_mjd_seconds,
+        msv4_time_to_mjd_seconds(ms_xdt.ds.time.values),
+    )

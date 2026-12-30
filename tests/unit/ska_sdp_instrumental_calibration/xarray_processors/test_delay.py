@@ -219,13 +219,11 @@ def test_calculate_delays_from_gain_should_recover_known_delays():
 
     delaytable = calculate_delays_from_gain(gaintable, oversample=16)
 
-    assert list(delaytable.pol.values) == ["XX", "YY"]
-    assert delaytable.delay.dims == ("time", "antenna_name", "pol")
-    # Time and antenna_name chunks of the gaintable are preserved
-    assert delaytable.delay.chunksizes["time"] == (1, 1)
-    assert delaytable.delay.chunksizes["antenna_name"] == (2, 1)
-    assert delaytable.offset.chunksizes["time"] == (1, 1)
-    assert delaytable.offset.chunksizes["antenna_name"] == (2, 1)
+    assert list(delaytable.polarization.values) == ["XX", "YY"]
+    assert delaytable.delay.dims == ("time", "antenna_name", "polarization")
+    # Delays are calculated in a single task, so the output is one chunk
+    assert delaytable.delay.data.numblocks == (1, 1, 1)
+    assert delaytable.offset.data.numblocks == (1, 1, 1)
 
     np.testing.assert_allclose(
         delaytable.delay.values, expected_delay, rtol=1e-6
@@ -253,7 +251,7 @@ def test_apply_delay_to_gaintable_should_preserve_chunks():
         offset=offset,
         time=gaintable.time.values,
         antenna_name=gaintable.antenna_name.values,
-        pol=["XX", "YY"],
+        polarization=["XX", "YY"],
     )
 
     actual = apply_delay_to_gaintable(gaintable, delaytable, inverse=True)
@@ -281,6 +279,26 @@ def test_apply_delay_to_gaintable_should_preserve_chunks():
         gaintable.CALPARAM_GAIN.values[..., 3],
         atol=1e-6,
     )
+
+
+def test_apply_delay_to_gaintable_should_raise_for_missing_pol():
+    ntime, nant = 1, 2
+    frequency = np.linspace(100e6, 150e6, 8)
+    delay = np.zeros((ntime, nant, 2))
+    offset = np.zeros((ntime, nant, 2))
+
+    gaintable = _gaintable_with_known_delays(delay, offset, frequency)
+    # RR is not a gaintable pol: get_indexer would return -1 for it
+    delaytable = DelayTable.constructor(
+        delay=delay,
+        offset=offset,
+        time=gaintable.time.values,
+        antenna_name=gaintable.antenna_name.values,
+        polarization=["XX", "RR"],
+    )
+
+    with pytest.raises(ValueError, match="are not all in the gaintable pols"):
+        apply_delay_to_gaintable(gaintable, delaytable, inverse=True)
 
 
 # Delays of the 3 antennas of the conftest MSv4 node, small enough for the

@@ -6,11 +6,13 @@ build:
     python: "3.11"
   jobs:
     post_create_environment:
-      - python -m pip install poetry
+      - python -m pip install uv
     post_install:
-      - VIRTUAL_ENV=$READTHEDOCS_VIRTUALENV_PATH poetry install --only main,docs
+      # --inexact keeps the packages installed by Read the Docs, and uv itself
+      - UV_PROJECT_ENVIRONMENT=$READTHEDOCS_VIRTUALENV_PATH uv sync --locked --inexact --no-dev --group docs
     pre_build:
-      - make docs-pre-build
+      # Read the Docs has already activated the environment
+      - make docs-pre-build UV_RUN=
 
 sphinx:
    configuration: docs/src/conf.py
