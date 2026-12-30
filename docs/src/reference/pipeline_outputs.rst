@@ -21,6 +21,8 @@ pipeline got there, or find out what went wrong.
    - **[delay]** marks files that only appear when ``delay_calibration`` is on.
      It is on in the default config file, which the
      :ref:`test.ms example <test-ms-example>` uses.
+   - Versions up to 2.1.0 create the plots by default, and do not create
+     ``run_metadata.json``.
 
 No ``plots/`` or ``gaintables/`` folder in your run? See
 `Turn output files on or off`_.
@@ -29,8 +31,8 @@ Folder structure
 ----------------
 
 A run with the default config file looks like this. ``<run>`` is short for
-``ska_sdp_instrumental_calibration_<date>T<time>``. Files marked ``*`` are only
-created when turned on in the config file; they are on by default. See
+``ska_sdp_instrumental_calibration_<date>T<time>``. Files marked ``*`` are created by
+default, but can be turned off. Files marked ``+`` are only created when turned on. See
 `Turn output files on or off`_.
 
 .. code-block:: text
@@ -46,19 +48,20 @@ created when turned on in the config file; they are on by default. See
        |       `-- bandpass.gaintable.h5parm                    *
        |-- plots/
        |   `-- <MS>/
-       |       |-- bandpass-all_station_amp_vs_freq.png         *
-       |       |-- bandpass-gain-amp-freq.png                   *
-       |       |-- bandpass-gain-phase-freq.png                 *
-       |       |-- bandpass-leakage-amp-freq.png                *
-       |       |-- bandpass-leakage-phase-freq.png              *
-       |       |-- delay_station_delay.png                      * [delay]
-       |       |-- delay-gain-amp-freq.png                      * [delay]
-       |       |-- delay-gain-phase-freq.png                    * [delay]
-       |       |-- delay-leakage-amp-freq.png                   * [delay]
-       |       `-- delay-leakage-phase-freq.png                 * [delay]
+       |       |-- bandpass-all_station_amp_vs_freq.png         +
+       |       |-- bandpass-gain-amp-freq.png                   +
+       |       |-- bandpass-gain-phase-freq.png                 +
+       |       |-- bandpass-leakage-amp-freq.png                +
+       |       |-- bandpass-leakage-phase-freq.png              +
+       |       |-- delay_station_delay.png                      + [delay]
+       |       |-- delay-gain-amp-freq.png                      + [delay]
+       |       |-- delay-gain-phase-freq.png                    + [delay]
+       |       |-- delay-leakage-amp-freq.png                   + [delay]
+       |       `-- delay-leakage-phase-freq.png                 + [delay]
        |-- sky/
        |   `-- <MS>/
        |       `-- sky_model.csv                                * sources used
+       |-- run_metadata.json                                    * index for the QA report
        |-- <run>.log                                            messages from the run
        |-- <run>.config.yaml                                    settings used
        |-- <run>.cli.yaml                                       command-line options
@@ -157,8 +160,9 @@ plots/: pictures of the solutions
 
 Location: ``output/<run>/plots/<MS>/``
 
-Pictures of the solutions, and the quickest way to check a run. Open them with
-any image viewer. Start with the first one. "gain" in a plot name means the main
+Pictures of the solutions. They are off by default: turn them on as described in
+`Turn output files on or off`_, or use the `QA report`_, which draws the bandpass and
+delay plots after the run. Open them with any image viewer. Start with the first one. "gain" in a plot name means the main
 signals, XX and YY.
 
 Bandpass plots
@@ -198,6 +202,37 @@ Delay plots [delay]
      - Delay of each station in nanoseconds, on a map and as a line plot
    * - ``delay-gain-*.png``, ``delay-leakage-*.png``
      - Same as the bandpass plots, but for the delay stage
+
+.. _qa-report:
+
+QA report
+---------
+
+Location: ``output/<run>/qa-reports/<MS>/index.html``
+
+A web page to check the bandpass solutions of a run, with links to pages of plots. The
+run does not create it: the ``qa-metric`` subcommand does, afterwards. It reads the
+intermediate files of the run, through ``run_metadata.json``. To create it, see
+:doc:`../how_to/verify_pipeline_outputs`.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+   :width: 100%
+   :class: output-files
+
+   * - Section
+     - Contents
+   * - Metadata summary
+     - The input files, observation parameters and stations, with a UV coverage plot
+   * - Flagging statistics
+     - For each station, the percentage of solutions flagged before calibration and by
+       ``flag_gain``. Needs the ``flag_gain`` stage, which is off by default.
+   * - Bandpass fit
+     - For each station, the quality of the phase and amplitude fits in X and Y. Stations
+       below the accepted thresholds are highlighted.
+   * - Cable delays
+     - For each station, the median X and Y delay in nanoseconds
 
 sky/: sky model
 ---------------
@@ -240,63 +275,68 @@ with which settings:
 Turn output files on or off
 ---------------------------
 
-Settings in the config file control which files a run creates: ``true`` creates
-the files, ``false`` stops them. If a folder is missing from your run, check that
-its settings are ``true``. The main result, log and settings files do not depend
-on the settings in this table.
+The main result, log and settings files are always created when their stages run. The
+others are controlled by a command-line option and by settings in the config file.
 
-All of these are ``true`` in the default config file. They are under
-``parameters``:
+Intermediate files
+~~~~~~~~~~~~~~~~~~
+
+The ``--export-intermediate-data`` option of ``run`` and ``experimental`` controls the
+``gaintables/`` folder and ``run_metadata.json``, for all the stages together. It is on by
+default. To turn it off, add ``--no-export-intermediate-data`` to the command. No
+`QA report`_ can then be created for the run.
+
+.. note::
+
+   This option replaces the ``export_gaintable`` setting of each stage, used up to version
+   2.1.0. Remove ``export_gaintable`` from older config files of this pipeline.
+
+Plots and sky model
+~~~~~~~~~~~~~~~~~~~
+
+These settings are in the config file, under ``parameters``. ``true`` creates the files,
+and ``false`` stops them:
 
 .. list-table::
    :header-rows: 1
-   :widths: 45 55
+   :widths: 50 15 35
    :width: 100%
    :class: output-files
 
    * - Setting
+     - Default
      - Files it controls
-   * - ``delay_calibration.export_gaintable``
-     - ``delay.clock.h5parm`` and ``delay.gaintable.h5parm``
-   * - ``bandpass_initialisation.export_gaintable``
-     - ``bandpass_initialisation.gaintable.h5parm``
-   * - ``bandpass_calibration.export_gaintable``
-     - ``bandpass.gaintable.h5parm``
    * - ``delay_calibration.plot_config.plot_table``
+     - ``false``
      - All delay plots
    * - ``bandpass_calibration.plot_config.plot_table``
+     - ``false``
      - All bandpass plots
    * - ``predict_vis.export_sky_model``
+     - ``true``
      - ``sky_model.csv``
 
-In the config file
-~~~~~~~~~~~~~~~~~~
-
-Find the setting under its stage and change the value. For example, to stop the
-bandpass plots but keep the bandpass gaintable:
+To change a setting in the config file, find it under its stage. For example, to create
+the bandpass plots:
 
 .. code-block:: yaml
 
    parameters:
      bandpass_calibration:
        plot_config:
-         plot_table: false
-       export_gaintable: true
-
-On the command line
-~~~~~~~~~~~~~~~~~~~
+         plot_table: true
 
 To change a setting for one run without editing the config file, add ``--set``
 with the full name of the setting to the ``run`` command:
 
 .. code-block:: bash
 
-   --set parameters.bandpass_calibration.plot_config.plot_table false
+   --set parameters.bandpass_calibration.plot_config.plot_table true
 
 Turn off the delay stage
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-The settings above only control the files; the stage still runs. To skip the
+The options above only control the files; the stage still runs. To skip the
 delay stage itself, set ``delay_calibration`` to ``false`` under ``pipeline``.
 None of the **[delay]** files are then created, and the main result has no delay
 correction:

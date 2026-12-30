@@ -38,16 +38,26 @@ For prediction of model visibilities, here are the pre-requisites:
 
 ### In python environments
 
-The latest release is available in SKA's pip repository. You can install this package using following command:
+The latest release is available in SKA's pip repository. It needs Python 3.11 to 3.13. Create an environment with a supported Python version using [uv](https://docs.astral.sh/uv/getting-started/installation/), then install the package:
 
 ```bash
-pip install --extra-index-url https://artefact.skao.int/repository/pypi-internal/simple ska-sdp-instrumental-calibration
+uv venv --python 3.11
+source .venv/bin/activate
+uv pip install --extra-index-url https://artefact.skao.int/repository/pypi-internal/simple "ska-sdp-instrumental-calibration>=2.1.0"
+```
+
+> **Note:** Keep the `>=2.1.0`. Without it, an environment with Python 3.10 gets an old version of the pipeline, instead of an error.
+
+Check the installed version:
+
+```bash
+ska-sdp-instrumental-calibration --version
 ```
 
 To also install the optional `dp3` extra:
 
 ```bash
-pip install --extra-index-url https://artefact.skao.int/repository/pypi-internal/simple "ska-sdp-instrumental-calibration[dp3]"
+uv pip install --extra-index-url https://artefact.skao.int/repository/pypi-internal/simple "ska-sdp-instrumental-calibration[dp3]>=2.1.0"
 ```
 
 ### As spack package

@@ -148,8 +148,8 @@ The run adds these files to the SDM:
            ├── qa-reports/                # only after running qa-metric
            └── sky/                       # exported sky model, if enabled
 
-``gaintables``, ``plots`` and ``sky`` are only created when the stages export or plot
-something. The ``<purpose>`` directory depends on the pipeline:
+``gaintables``, ``derived``, ``plots`` and ``sky`` are only created when the stages export
+or plot something. To turn them on or off, see :ref:`turn-output-files-on-or-off`. The ``<purpose>`` directory depends on the pipeline:
 
 .. list-table::
    :header-rows: 1

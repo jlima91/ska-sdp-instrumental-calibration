@@ -72,14 +72,14 @@ Method 1: Local threads
 Without any dask option, no dask cluster is used. Dask computes the task graph in the
 pipeline process, using a thread pool.
 
-#. Run the pipeline:
+Example CLI usage:
 
-   .. code-block:: bash
+.. code-block:: bash
 
-      ska-sdp-instrumental-calibration run \
-          --config config.yml \
-          --output output \
-          /path/to/data.ms
+   ska-sdp-instrumental-calibration run \
+       --config config.yml \
+       --output output \
+       /path/to/data.ms
 
 .. _run-create-dask-cluster:
 
@@ -90,7 +90,8 @@ With ``--create-dask-cluster``, the pipeline starts its own dask cluster before 
 and shuts it down once the run ends.
 
 #. Install the ``dask-cluster`` extra of ``ska-sdp-exec-piper`` in the python environment
-   of the pipeline (once). It installs ``ska-sdp-exec-batchlet``:
+   of the pipeline (once). This extra adds the ``ska-sdp-exec-batchlet`` package, which the
+   pipeline needs to create the dask cluster. To install it, run:
 
    .. code-block:: bash
 
@@ -156,24 +157,9 @@ and shuts it down once the run ends.
 
       sbatch run_inst.sbatch
 
-The pipeline uses SLURM when the ``SLURM_JOB_ID`` environment variable is set. The dask
-scheduler runs on the node where the pipeline is started, and the workers are launched
-with ``srun``. The run starts once all workers have joined.
-
-The temporary files of the workers are written to the output directory of the run.
-
-These environment variables also change the cluster:
-
-.. list-table::
-   :header-rows: 1
-   :widths: 50 50
-
-   * - Variable
-     - Effect
-   * - ``BATCHLET_DASK_CLUSTER__FORCE_LOCAL``
-     - If set, a local cluster is created even inside a SLURM allocation.
-   * - ``BATCHLET_DASK_CLUSTER__DASHBOARD_ADDRESS``
-     - Address on which the dask dashboard is served, for example ``:8787``.
+For more settings of the cluster, such as the dashboard address or the memory to keep free
+on each node, see the
+`batchlet documentation <https://developer.skao.int/projects/ska-sdp-exec-batchlet/en/latest/dask_cluster/index.html#shared-configuration>`_.
 
 .. _connect-existing-dask-cluster:
 

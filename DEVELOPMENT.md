@@ -50,7 +50,8 @@ During the docs build, `docs/src/conf.py` rewrites both kinds of links into link
 We should ensure that the pipeline can always run with the latest version of its dependencies, unless explicitly limited due to any constraint. For this:
 
 1. Run the `uv lock --upgrade` command to update the dependencies to their latest versions, then `uv sync --all-extras --all-groups` to install them.
-   1. To minimize effort, you may try to only update some of the dependencies by explicitly passing their names, e.g. `uv lock --upgrade-package dask --upgrade-package xarray ...`
+
+   To minimize effort, you may try to only update some of the dependencies by explicitly passing their names, e.g. `uv lock --upgrade-package dask --upgrade-package xarray ...`
 2. With these updated dependencies, ensure that the pipeline runs end-to-end, with all stages and export tasks enabled.
 3. If a version upgrade causes any failure, add necessary upper limits in `pyproject.toml` with appropriate comments, and also add a backlog item to support the latest version.
 

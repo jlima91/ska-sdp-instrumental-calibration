@@ -175,38 +175,3 @@ FAQ
    Yes, in the `configs <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/tree/main/configs>`_
    directory of the repository. Use them only as a reference, and start from the file
    written by ``install-config``, so that it matches your version of the pipeline.
-
-Troubleshooting
----------------
-
-**"Extra inputs are not permitted"**
-   The parameter named in the message does not exist in that stage. Check its spelling and
-   indentation. The config file may also come from another version of the pipeline: generate
-   a new one with ``install-config``.
-
-**"Input should be a valid ..."**
-   The value has the wrong type, for example text instead of a number. See
-   :doc:`reference/stage_parameters`.
-
-**"Found unknown stages" in the log**
-   A stage name in the config file is misspelled. The pipeline ignores it and continues, so
-   your settings for that stage are not used.
-
-**StageNotFoundException**
-   A stage name in ``--set`` is misspelled.
-
-**"Invalid configuration path"**
-   The path in ``--set`` must start with ``parameters.``, ``pipeline.`` or
-   ``global_parameters``.
-
-**"Path ... not found in configuration yaml"**
-   ``--set`` cannot change a nested setting if the config file has the stage, but not the
-   group that the setting is in (such as ``run_solver_config``). Add the group to the config
-   file, or start from the file written by ``install-config``.
-
-**A stage given in** ``--stages`` **does not run**
-   Check its spelling: unknown names are ignored without a warning.
-
-**"the following arguments are required: input_ms"**
-   ``--stages`` takes all the values after it, including the measurement set. Put another
-   option, such as ``--output``, between them.
