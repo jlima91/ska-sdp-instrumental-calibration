@@ -10,6 +10,7 @@ __pycache__
 
 Pipfile.lock
 output/*
+output_rm/*
 htmlcov
 .coverage*
 coverage.xml

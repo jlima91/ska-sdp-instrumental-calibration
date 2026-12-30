@@ -44,6 +44,11 @@ def _predict_vis_ufunc(
 
     returns: (time, frequency, baselineid, polarisation)
     """
+    # Only the predict which follows the RM fit gets station RMs. This is
+    # logged by every chunk, so the first line is the start of the predict.
+    if station_rm is not None:
+        logger.info("predict_vis with station RMs started")
+
     # Need to remove extra frequency dimension from uvw
     uvw_shape = uvw.shape
     uvw = uvw.reshape(uvw_shape[0], *uvw_shape[2:])

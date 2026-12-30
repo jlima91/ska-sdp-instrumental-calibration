@@ -1,6 +1,7 @@
 """Post-calibration fits."""
 
 import logging
+import os
 
 import dask.array as da
 import numpy as np
@@ -350,6 +351,28 @@ def model_rotations(
     -------
         A dataset holding RM estimates and other data computed
     """
+    # Spike only: run a single block prototype instead of the code below
+    variant = os.environ.get("INST_RM_VARIANT", "baseline")
+    if variant != "baseline":
+        # Imported here, as that module imports this one
+        from .rotation_measures_block import model_rotations_block
+
+        fit_options = {}
+        if variant == "threads":
+            fit_options["n_threads"] = int(
+                os.environ.get("INST_RM_THREADS", 4)
+            )
+        return model_rotations_block(
+            gaintable,
+            peak_threshold=peak_threshold,
+            refine_fit=refine_fit,
+            refant=refant,
+            oversample=oversample,
+            max_rm=max_rm,
+            variant=variant,
+            **fit_options,
+        )
+
     gaintable = gaintable.chunk(time=1, antenna_name=1, frequency=-1)
     gaintable_refant = gaintable.isel(antenna_name=refant, drop=True)
 
@@ -430,6 +453,7 @@ def _model_rotation_block_(
     Processes one template block (time x antenna) at a time, converting
     xarray inputs to pure numpy for computation and wrapping the results back.
     """
+    logger.info("model_rotations block started")
 
     rm_vals = template_block.coords["resolution"].values
     lambda_sq = template_block["lambda_sq"].values
@@ -482,6 +506,7 @@ def _model_rotation_block_(
         ),
     )
 
+    logger.info("model_rotations block finished")
     return block_ds
 
 
