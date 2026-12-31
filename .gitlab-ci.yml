@@ -88,7 +88,12 @@ integration-test:
   script:
     - |
       git clone https://github.com/abhinavn17/ARatmospy
-      export PYTHONPATH=$PWD/src/:$PWD/ARatmospy:$PYTHONPATH
+      # TODO: remove once ska-sdp-spack provides xarray-ms >= 0.5.16. The image
+      # has 0.5.14, which the calibrator pipeline can not read MSv2 with.
+      # --no-deps keeps all the other packages of the image.
+      python -m pip install --no-deps --target "$PWD/ci-deps" "xarray-ms==0.5.16"
+      export PYTHONPATH=$PWD/ci-deps:$PWD/src/:$PWD/ARatmospy:$PYTHONPATH
+      python -c "from importlib.metadata import version; print('xarray-ms', version('xarray-ms'))"
       python -m unittest discover tests/validation/ -p "*.py"
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"

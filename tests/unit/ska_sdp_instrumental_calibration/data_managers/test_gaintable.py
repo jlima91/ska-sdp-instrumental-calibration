@@ -187,6 +187,37 @@ def test_should_generate_gaintable_from_msv4_for_jonestype_B():
     )
 
 
+def test_should_accept_visibility_with_inconsistent_time_chunks(generate_vis):
+    """As after applying gains with several solution intervals."""
+    vis, _ = generate_vis
+    vis = vis.assign(
+        vis=vis.vis.chunk(time=1, frequency=2), weight=vis.weight.chunk(time=2)
+    )
+    with pytest.raises(ValueError, match="inconsistent chunks"):
+        vis.chunksizes
+
+    gaintable = create_gaintable_from_visibility(vis, "full", "B")
+
+    assert gaintable.chunksizes["frequency"] == vis.vis.chunksizes["frequency"]
+
+
+def test_should_accept_msv4_with_inconsistent_time_chunks():
+    ms_xdt = _make_ms_xdt()
+    data = ms_xdt.correlated_data
+    ds = ms_xdt.to_dataset().assign(
+        VISIBILITY=data.chunk(time=1, frequency=3), OTHER=data.chunk(time=2)
+    )
+    ms_xdt = MSv4Node(
+        xr.DataTree.from_dict(
+            {"/": ds, "/antenna_xds": ms_xdt["antenna_xds"].to_dataset()}
+        )
+    )
+
+    gaintable = create_gaintable_from_msv4(ms_xdt, "full", "B")
+
+    assert gaintable.chunksizes["frequency"] == (3, 3)
+
+
 def test_should_generate_gaintable_from_msv4_for_jonestype_G():
     ms_xdt = _make_ms_xdt()
 

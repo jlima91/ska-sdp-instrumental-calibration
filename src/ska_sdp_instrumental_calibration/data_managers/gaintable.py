@@ -219,7 +219,10 @@ def create_gaintable_from_visibility(
         frequency=vis.frequency.data,
         polarization=_get_vis_polarization(vis),
         antenna_names=vis.configuration.names.data,
-        frequency_chunks=vis.chunksizes.get("frequency"),
+        # Chunks are read from the data only: Dataset.chunksizes raises if
+        # variables are chunked differently in time, as they are after gains
+        # with several solution intervals are applied to the visibilities
+        frequency_chunks=vis.vis.chunksizes.get("frequency"),
         timeslice=timeslice,
         jones_type=jones_type,
         lower_precision=lower_precision,
@@ -278,7 +281,12 @@ def create_gaintable_from_msv4(
         frequency=ds.frequency.data,
         polarization=_check_polarization(ds.polarization.data),
         antenna_names=ms_xdt.antenna_names,
-        frequency_chunks=ds.chunksizes.get("frequency"),
+        # Chunks are read from the data only: Dataset.chunksizes raises if
+        # variables are chunked differently in time, as they are after gains
+        # with several solution intervals are applied to the visibilities
+        frequency_chunks=ms_xdt.correlated_data.variable.chunksizes.get(
+            "frequency"
+        ),
         timeslice=timeslice,
         jones_type=jones_type,
         lower_precision=lower_precision,
