@@ -90,8 +90,11 @@ integration-test:
       git clone https://github.com/abhinavn17/ARatmospy
       # TODO: remove once ska-sdp-spack provides xarray-ms >= 0.5.16. The image
       # has 0.5.14, which the calibrator pipeline can not read MSv2 with.
-      # --no-deps keeps all the other packages of the image.
-      python -m pip install --no-deps --target "$PWD/ci-deps" "xarray-ms==0.5.16"
+      # The image has no pip, so unpack the (pure python) wheel from uv.lock.
+      XARRAY_MS_WHEEL=https://files.pythonhosted.org/packages/8e/78/074af51dd2fe7b6559c3c7c519603ecf827968290cbd87ab233f47821cb0/xarray_ms-0.5.16-py3-none-any.whl
+      python -c "import sys, urllib.request; urllib.request.urlretrieve(*sys.argv[1:])" "$XARRAY_MS_WHEEL" xarray_ms.whl
+      echo "293cc2fab1d3b422413615f6089c209f04ef15bd4f63ded4d01fd8587f3c1bd3  xarray_ms.whl" | sha256sum --check
+      python -m zipfile -e xarray_ms.whl ci-deps
       export PYTHONPATH=$PWD/ci-deps:$PWD/src/:$PWD/ARatmospy:$PYTHONPATH
       python -c "from importlib.metadata import version; print('xarray-ms', version('xarray-ms'))"
       python -m unittest discover tests/validation/ -p "*.py"
