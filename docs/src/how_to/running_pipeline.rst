@@ -1,18 +1,16 @@
-How to run the pipeline
-=======================
+How to run the pipeline locally or on a cluster
+===============================================
 
-This guide shows how to run the INST pipelines on your own data: on one machine, on a
-SLURM cluster, or on a dask cluster that you manage. Use it once the pipeline is
-installed and configured, to choose the way of running that suits your data.
-
-The pipelines use `dask <https://docs.dask.org>`_ for their computations. The options
-passed to the ``run`` subcommand decide where dask runs.
+This guide shows how to run the INST pipelines on your own data. Choose where to run them
+based on the size of your data and the machines you have: one machine, a SLURM cluster, or
+a `dask <https://docs.dask.org>`_ cluster that you manage.
 
 Related
 -------
 
 - :doc:`Quickstart <../cli_usage>`, including the :ref:`test.ms example <test-ms-example>`
 - :doc:`stage_config`
+- :ref:`change-settings-command-line`
 - :doc:`experimental_pipeline`
 - :doc:`sdm_mode`
 - :doc:`verify_pipeline_outputs`
@@ -68,9 +66,7 @@ Method 1: Local threads
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 Without any dask option, no dask cluster is used. Dask computes the task graph in the
-pipeline process, using a thread pool.
-
-Example CLI usage:
+pipeline process, using a thread pool:
 
 .. code-block:: bash
 
@@ -292,7 +288,7 @@ Optional: capture a dask performance report
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 For benchmarking, the pipeline can capture a
-`dask performance report <https://docs.dask.org/en/stable/diagnostics-distributed.html#performance-reports>`_
+`dask performance report <https://distributed.dask.org/en/stable/diagnosing-performance.html#performance-reports>`_
 of the run. It needs a dask cluster, so use it with method 2 or 3.
 
 #. Install the ``dask-report`` extra of ``ska-sdp-exec-piper`` (once). It installs
@@ -329,14 +325,6 @@ The run is complete when the log shows ``FINISH``. The log is:
 
 To find the run folder, and to check the results, see
 :doc:`verify_pipeline_outputs`.
-
-FAQ
----
-
-**Can I change a setting without editing the config file?**
-   Yes, with ``--set <path> <value>``, for example
-   ``--set parameters.predict_vis.lsm_csv_path sky_model.csv``. See
-   :ref:`change-settings-command-line`.
 
 Troubleshooting
 ---------------

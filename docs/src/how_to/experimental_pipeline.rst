@@ -88,15 +88,11 @@ and the later ones get a number, counted from 1. In the example above, the two d
 are ``delay_calibration`` and ``delay_calibration_1``. Their output files are numbered in the
 same way, so they do not overwrite each other.
 
-Use the numbered name with ``--set``:
+Use the numbered name with :ref:`--set <change-settings-command-line>`, for example:
 
 .. code-block:: bash
 
-   ska-sdp-instrumental-calibration experimental \
-       --config config/ska_sdp_instrumental_calibration.yaml \
-       --set parameters.delay_calibration_1.oversample 16 \
-       --output output \
-       /path/to/data.ms
+   --set parameters.delay_calibration_1.oversample 16
 
 Which value is used
 ~~~~~~~~~~~~~~~~~~~
@@ -114,12 +110,8 @@ A repeated stage with ``{}`` uses the section with the original name: here,
 Verification
 ------------
 
-Check that the log lists the stages in your order, and that the run finished:
-
-.. code-block:: bash
-
-   RUN=$(ls -td output/ska_sdp_instrumental_calibration_*/ | head -n 1)
-   grep -E "Selected stages to run|FINISH" "$RUN"/*.log
+In the log, check that "Selected stages to run" lists the stages in your order. To find the
+log, and check that the run finished, see :doc:`verify_pipeline_outputs`.
 
 FAQ
 ---

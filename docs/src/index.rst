@@ -43,6 +43,7 @@ The repository is `hosted on gitlab <https://gitlab.com/ska-telescope/sdp/scienc
    how_to/stage_config
    how_to/experimental_pipeline
    how_to/sdm_mode
+   how_to/create_qa_report
    how_to/interpret_qa_diagnostics
    how_to/verify_pipeline_outputs
    how_to/open_h5parm_files

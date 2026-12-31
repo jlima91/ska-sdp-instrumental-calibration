@@ -17,7 +17,7 @@
 5. The pipeline records the products the QA report needs in `run_metadata.json` in its QA directory, and writes the gain fits of `flag_gain` to `derived/` next to the intermediate gaintables. Adds the `jinja2` dependency.
 6. **Breaking:** the `export_gaintable` option of the `bandpass_initialisation`, `bandpass_calibration`, `delay_calibration`, `flag_gain`, `generate_channel_rm` and `smooth_gain_solution` stages is removed. The intermediate data products, needed by the QA report, are exported with the new `--export-intermediate-data` run option, on by default; `--no-export-intermediate-data` turns them off, and no QA report can then be built for the run. Remove `export_gaintable` from existing configs.
 7. **Changed:** the stage plots are off by default; the QA report draws the gain flagging, delay and bandpass plots instead: `plot_table` of `plot_config` (including `smooth_gain_solution`), `plot_rm` of `plot_rm_config`, and `curve_fit_plot` and `gain_flag_plot` of `flag_gain` now default to `false`. Set them to `true` for the old behaviour.
-
+8. Convert the How-to Guides to the SKAO template, and add the "How to open H5parm files" and "How to create the QA report" guides and the "Stage parameters" and "Pipeline output files" reference pages. The Quickstart now runs the pipeline on a small example dataset.
 
 ## 2.1.0
 
@@ -297,7 +297,7 @@
 
 - For distributed run using dask workers, the workers must have a
   resource called `process`. Please refer to the
-  [How to run the pipeline](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/running_pipeline.html)
+  [How to run the pipeline locally or on a cluster](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/how_to/running_pipeline.html)
   page to understand the usage.
 
 ### Added

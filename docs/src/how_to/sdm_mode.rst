@@ -46,8 +46,6 @@ Prerequisites
 - You have a measurement set and a config file. To create the config file, follow
   :doc:`stage_config`. It does not need a sky model path.
 - You have a sky model of the field in the :ref:`SKA LSM format <sky-model-format>`.
-  The ``oskar-to-ska-lsm`` and ``gleam-to-ska-lsm`` commands convert other sky models to
-  this format.
 
 Steps
 -----

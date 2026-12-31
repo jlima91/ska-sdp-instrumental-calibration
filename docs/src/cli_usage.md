@@ -1,15 +1,80 @@
 # Quickstart
 
-This tutorial runs the instrumental calibration pipeline on a small example dataset. It then introduces the other subcommands, the target calibration pipelines, and the utility tools installed with the package.
+This tutorial introduces the subcommands of the pipelines, and runs the instrumental calibration pipeline on a small example dataset. It then lists the utility tools installed with the package.
 
-Before you start, install the pipeline using the steps in the [Installation Guide](installation.md).
+## Subcommands
 
-To run the pipeline on your own data, see [How to configure the stages](how_to/stage_config.rst) and [How to run the pipeline](how_to/running_pipeline.rst). To see the options of any command or subcommand, run it with `--help`.
+The package installs three pipelines, each with its own command:
+
+- `ska-sdp-instrumental-calibration` solves for the bandpass of a calibrator
+- `ska-sdp-instrumental-target-calibration` solves for complex gains on the target
+- `ska-sdp-instrumental-target-ionospheric` solves for an ionospheric phase screen on the target
+
+See [Pipeline flow](pipeline_flow.rst) for the stages of each pipeline. The subcommands work the same way in every pipeline that has them:
+
+| Subcommand | Calibrator pipeline | Target pipelines |
+| --- | --- | --- |
+| [`install-config`](#install-config) | Yes | Yes |
+| [`run`](#run) | Yes | Yes |
+| [`experimental`](#experimental) | Yes | No |
+| [`qa-metric`](#qa-metric) | Yes | No |
+
+The examples below use `ska-sdp-instrumental-calibration`. For a target pipeline, replace the command. For all the options of a subcommand, run it with `--help`.
+
+(install-config)=
+### install-config
+
+Writes the default config file of the pipeline to a directory, which must already exist:
+
+```bash
+ska-sdp-instrumental-calibration install-config --config-install-path config
+```
+
+To edit the file, see [How to configure the stages](how_to/stage_config.rst).
+
+(run-subcommand)=
+### run
+
+Runs the pipeline on one or more measurement sets:
+
+```bash
+ska-sdp-instrumental-calibration run \
+    --config config/ska_sdp_instrumental_calibration.yaml \
+    --output output \
+    /path/to/data.ms
+```
+
+To run it on a dask cluster or with SLURM, see [How to run the pipeline locally or on a cluster](how_to/running_pipeline.rst).
+
+### experimental
+
+Runs the stages in an order given in the config, and can run a stage more than once. See [How to reorder the stages (experimental)](how_to/experimental_pipeline.rst).
+
+### qa-metric
+
+Creates an HTML report to check the bandpass solutions of a finished run. See [How to create the QA report](how_to/create_qa_report.rst).
+
+(change-settings-command-line)=
+### Change a setting with `--set`
+
+`--set <path> <value>` changes one setting without editing the config file, and takes priority over it. The path is made of the names in the config file, joined with dots. Repeat the option to change more settings. For example, add this to a `run` command:
+
+```bash
+--set parameters.predict_vis.fov 10 --set pipeline.flag_gain true
+```
+
+`experimental` accepts it too. With `install-config`, the changed settings are written to the config file.
 
 (test-ms-example)=
 ## Run the pipeline on `test.ms`
 
-This example uses the small measurement set and sky model from the pipeline repository. It assumes that the Python environment of the pipeline is active. Run all the commands in the same terminal, starting in an empty directory.
+This example uses the small measurement set and sky model from the pipeline repository. To run the pipeline on your own data, see [How to configure the stages](how_to/stage_config.rst) and [How to run the pipeline locally or on a cluster](how_to/running_pipeline.rst). To see the options of any command or subcommand, run it with `--help`.
+
+Before you start:
+
+- Install the pipeline using the steps in the [Installation Guide](installation.md).
+- Activate the Python environment of the pipeline.
+- Open a terminal in an empty directory, and run all the commands there.
 
 1. Clone the repository to get the example data, then extract the measurement set:
 
@@ -43,23 +108,6 @@ This example uses the small measurement set and sky model from the pipeline repo
     ```
 
 See [How to inspect pipeline outputs](how_to/verify_pipeline_outputs.rst) to check the results, [Pipeline output files](reference/pipeline_outputs.rst) for what each file contains, and [How to open H5parm files](how_to/open_h5parm_files.rst) to look inside the solutions.
-
-## Reordering stages in pipeline
-
-The `experimental` subcommand runs the stages in an order given in the config, and can run a stage more than once. See [How to reorder the stages (experimental)](how_to/experimental_pipeline.rst) for the config format and how the stages are named and configured.
-
-## Generating the QA report
-
-The `qa-metric` subcommand writes an HTML report to check the bandpass solutions of a finished run. See [How to inspect pipeline outputs](how_to/verify_pipeline_outputs.rst) to create it.
-
-## Target calibration pipelines
-
-Two more commands calibrate the target:
-
-- `ska-sdp-instrumental-target-calibration` solves for complex gains
-- `ska-sdp-instrumental-target-ionospheric` solves for an ionospheric phase screen
-
-They are configured and run in the same way as the instrumental calibration pipeline, with the `install-config` and `run` subcommands. They do not have the `experimental` and `qa-metric` subcommands. See [Pipeline flow](pipeline_flow.rst) for the stages of each pipeline.
 
 ## Utility tools
 

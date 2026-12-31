@@ -55,16 +55,8 @@ way, with their own command and config file:
    * - ``ska-sdp-instrumental-target-ionospheric``
      - ``ska_sdp_instrumental_target_ionospheric_calibration.yaml``
 
-#. Generate the default config file. Create the directory first: ``install-config`` does
-   not create it. Without ``--config-install-path``, the file is written to the current
-   directory:
-
-   .. code-block:: bash
-
-      mkdir -p config
-      ska-sdp-instrumental-calibration install-config --config-install-path config
-
-#. Open ``config/ska_sdp_instrumental_calibration.yaml`` in a text editor.
+#. Generate the default config file with :ref:`install-config <install-config>`, and open
+   it in a text editor.
 
 #. Set the path of your sky model, under ``predict_vis``. Use ``lsm_csv_path`` for an SKA
    LSM file, or ``gleamfile`` for a GLEAM file:
@@ -95,53 +87,19 @@ way, with their own command and config file:
    For the parameters of each stage, and their allowed values, see
    :doc:`../reference/stage_parameters`.
 
-#. Run the pipeline with the config file:
+#. Run the pipeline with the config file. See :doc:`running_pipeline`.
 
-   .. code-block:: bash
+To try a setting without editing the config file, see :ref:`change-settings-command-line`.
 
-      ska-sdp-instrumental-calibration run \
-          --config config/ska_sdp_instrumental_calibration.yaml \
-          --output output \
-          /path/to/data.ms
+Run only some of the stages
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. _change-settings-command-line:
-
-Change settings from the command line
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-To try a setting without editing the config file, use these options of ``run``. They take
-priority over the config file.
-
-``--set <path> <value>`` changes one setting. The path is made of the names in the config
-file, joined with dots. Repeat the option to change more settings:
+To run only the given stages, and turn off all the others, add ``--stages`` to the ``run``
+command, before another option:
 
 .. code-block:: bash
 
-   ska-sdp-instrumental-calibration run \
-       --config config/ska_sdp_instrumental_calibration.yaml \
-       --set parameters.predict_vis.fov 10 \
-       --set pipeline.flag_gain true \
-       --output output \
-       /path/to/data.ms
-
-``--stages <names>`` runs only the given stages, and turns off all the others:
-
-.. code-block:: bash
-
-   ska-sdp-instrumental-calibration run \
-       --config config/ska_sdp_instrumental_calibration.yaml \
-       --stages load_data predict_vis bandpass_calibration export_gain_table \
-       --output output \
-       /path/to/data.ms
-
-``install-config`` also accepts ``--set``, to write the changed settings to the config
-file:
-
-.. code-block:: bash
-
-   ska-sdp-instrumental-calibration install-config \
-       --config-install-path config \
-       --set parameters.load_data.nchannels_per_chunk 64
+   --stages load_data predict_vis bandpass_calibration export_gain_table
 
 .. _sky-model-format:
 
@@ -160,18 +118,15 @@ An SKA LSM file must start with the catalogue metadata header lines, for example
    J000000-300000,,0.0,-30.0,1.5,200000000,0,0,0,0,"[-0.7]",true
 
 It is read with ``ska-sdp-datamodels``. The ``oskar-to-ska-lsm`` and ``gleam-to-ska-lsm``
-commands write the header for you.
+commands convert an
+`OSKAR <https://ska-telescope.gitlab.io/sim/oskar/sky_model/sky_model.html#sky-model-file-fixed-format>`_
+sky model or the GLEAM-EGC catalogue to this format, and write the header for you.
 
 Verification
 ------------
 
 Each run saves the settings it used in ``*.config.yaml``, in its run folder. Check that they
-are the ones you expect:
-
-.. code-block:: bash
-
-   RUN=$(ls -td output/ska_sdp_instrumental_calibration_*/ | head -n 1)
-   cat "$RUN"/*.config.yaml
+are the ones you expect. To find the run folder, see :doc:`verify_pipeline_outputs`.
 
 FAQ
 ---

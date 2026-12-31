@@ -93,7 +93,7 @@ The parameters of every stage are described in :doc:`reference/stage_parameters`
 Calibrator pipeline
 -------------------
 
-The calibrator pipeline, ``ska-sdp-instrumental-calibration``, solves for the bandpass of a calibrator observation. It is based on the `script <https://gitlab.com/ska-telescope/ssc/ska-ssc-low-comm-tools/-/blob/main/src/low_comm_tools/sdp/inst_mitch.py?ref_type=heads>`_ used by the CommSci team to validate the AA0.5 data. Its initial solves follow RCAL. Its stages run in the order below. Stages that are off by default can be turned on in the ``pipeline`` section of the config. The ``experimental`` subcommand allows the calibration stages to be reordered and repeated, see :doc:`how_to/experimental_pipeline`. After a run, the ``qa-metric`` subcommand writes its QA report, see :ref:`QA report <qa-report>`.
+The calibrator pipeline, ``ska-sdp-instrumental-calibration``, solves for the bandpass of a calibrator observation. It is based on the `script <https://gitlab.com/ska-telescope/ssc/ska-ssc-low-comm-tools/-/blob/v3.6.0/src/low_comm_tools/sdp/inst_mitch.py>`_ used by the CommSci team to validate the AA0.5 data. Its initial solves follow RCAL. Its stages run in the order below. Stages that are off by default can be turned on in the ``pipeline`` section of the config. The ``experimental`` subcommand allows the calibration stages to be reordered and repeated, see :doc:`how_to/experimental_pipeline`. After a run, the ``qa-metric`` subcommand writes its QA report, see :ref:`QA report <qa-report>`.
 
 .. image:: diagrams/inst_calibrator_pipeline.drawio.svg
    :alt: Stages of the INST calibrator pipeline, coloured by the data their solves use

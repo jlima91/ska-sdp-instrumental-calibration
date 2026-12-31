@@ -41,6 +41,14 @@ make oci-build-all
 
 During the docs build, `docs/src/conf.py` rewrites both kinds of links into links to the local pages, so they point to the docs version being built. Links with an anchor (`#section`) become plain HTML links, which Sphinx does not validate, so double-check those anchors.
 
+## Where to document a change
+
+Explain each topic on one page only, and link to it from the others. Do not copy what the code already provides, such as the `--help` output or default values.
+
+- **New subcommand:** add a row to the table and a short section in `docs/src/cli_usage.md`. Add a guide in `docs/src/how_to/` only if the task needs several steps.
+- **New option:** describe it in the `--help` text. Change the docs only if it changes the steps of a guide.
+- **New pipeline:** add it to `docs/src/cli_usage.md`, `docs/src/pipeline_flow.rst` and `docs/src/reference/stage_parameters.rst`.
+
 ## Making a release
 
 ### Pre-requisites
@@ -70,7 +78,7 @@ We should ensure that these are aligned with the latest changes/improvements in 
 
 ### Release guidelines
 
-We follow the guidelines for a release given [on this page](https://developer.skatelescope.org/en/latest/tutorial/release-management/automate-release-process.html#how-to-make-a-release).
+We follow the guidelines for a release given [on this page](https://developer.skao.int/en/latest/tools/release-management/tutorial-release-management.html).
 
 The following steps are simplified and specific to this repository:
 

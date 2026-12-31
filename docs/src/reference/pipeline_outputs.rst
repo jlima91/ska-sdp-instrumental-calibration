@@ -192,7 +192,7 @@ Location: ``output/<run>/qa-reports/<MS>/index.html``
 A web page to check the bandpass solutions of a run, with links to pages of plots. The
 run does not create it: the ``qa-metric`` subcommand does, afterwards. It reads the
 intermediate files of the run, through ``run_metadata.json``. To create it, see
-:doc:`../how_to/verify_pipeline_outputs`.
+:doc:`../how_to/create_qa_report`.
 
 .. list-table::
    :header-rows: 1
