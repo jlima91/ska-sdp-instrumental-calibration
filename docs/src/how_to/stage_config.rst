@@ -24,8 +24,8 @@ The settings are in a YAML config file, which has these sections:
 Related
 -------
 
-- :doc:`reference/stage_parameters`: every stage and parameter, with the default values
-- :doc:`pipeline_flow`: what each stage does, and the order in which they run
+- :doc:`../reference/stage_parameters`: every stage and parameter, with the default values
+- :doc:`../pipeline_flow`: what each stage does, and the order in which they run
 - :doc:`running_pipeline`
 - :doc:`experimental_pipeline`
 - :ref:`turn-output-files-on-or-off`
@@ -33,7 +33,7 @@ Related
 Prerequisites
 -------------
 
-- The pipeline is installed. See the :doc:`Installation Guide <installation>`.
+- The pipeline is installed. See the :doc:`Installation Guide <../installation>`.
 - You have a sky model file for your data, in GLEAM or SKA LSM (``.csv``) format.
 
 Steps
@@ -93,7 +93,7 @@ way, with their own command and config file:
             solver: normal_equations
 
    For the parameters of each stage, and their allowed values, see
-   :doc:`reference/stage_parameters`.
+   :doc:`../reference/stage_parameters`.
 
 #. Run the pipeline with the config file:
 

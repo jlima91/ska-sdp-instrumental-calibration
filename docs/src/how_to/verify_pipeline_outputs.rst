@@ -12,7 +12,7 @@ Related
   turn them on or off
 - :doc:`open_h5parm_files`
 - :doc:`interpret_qa_diagnostics`
-- :doc:`../stage_config`
+- :doc:`stage_config`
 - :doc:`Quickstart <../cli_usage>`
 
 Prerequisites
@@ -20,7 +20,7 @@ Prerequisites
 
 - The pipeline is installed. See the :doc:`Installation Guide <../installation>`.
 - You have the output folder of a pipeline run. To create one, see
-  :doc:`../running_pipeline`, or follow the :ref:`test.ms example <test-ms-example>` if
+  :doc:`running_pipeline`, or follow the :ref:`test.ms example <test-ms-example>` if
   you have no data of your own.
 - You have a web browser for the QA report, and Python with ``h5py`` or VS Code for
   the ``.h5parm`` files.
@@ -55,7 +55,7 @@ folder that contains ``output/``, all in the same terminal.
    Open ``index.html`` in a web browser. It has links to the bandpass and delay plots. For
    what each section shows, see :ref:`QA report <qa-report>`.
 
-   For a run in :doc:`SDM mode <../sdm_mode>`, give the SDM instead. The report is created
+   For a run in :doc:`SDM mode <sdm_mode>`, give the SDM instead. The report is created
    for its latest INST run, in ``<sdm>/logs/NN-inst/qa-reports/``:
 
    .. code-block:: bash

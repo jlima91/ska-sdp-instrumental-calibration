@@ -8,7 +8,7 @@ If you only want to run the pipeline, follow the [Installation Guide](../install
 
 - {doc}`Developer Guide <../DEVELOPMENT>`: the `make` commands for daily work, and how to make a release
 - [Installation Guide](../installation.md)
-- [How to run the pipeline](../running_pipeline.rst), including how to run a branch on the SKA DP HPC cluster
+- [How to run the pipeline](running_pipeline.rst), including how to run a branch on the SKA DP HPC cluster
 
 ## Prerequisites
 

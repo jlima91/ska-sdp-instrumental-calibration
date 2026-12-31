@@ -4,7 +4,7 @@ This tutorial runs the instrumental calibration pipeline on a small example data
 
 Before you start, install the pipeline using the steps in the [Installation Guide](installation.md).
 
-To run the pipeline on your own data, see [How to configure the stages](stage_config.rst) and [How to run the pipeline](running_pipeline.rst). To see the options of any command or subcommand, run it with `--help`.
+To run the pipeline on your own data, see [How to configure the stages](how_to/stage_config.rst) and [How to run the pipeline](how_to/running_pipeline.rst). To see the options of any command or subcommand, run it with `--help`.
 
 (test-ms-example)=
 ## Run the pipeline on `test.ms`
@@ -46,7 +46,7 @@ See [How to inspect pipeline outputs](how_to/verify_pipeline_outputs.rst) to che
 
 ## Reordering stages in pipeline
 
-The `experimental` subcommand runs the stages in an order given in the config, and can run a stage more than once. See [How to reorder the stages (experimental)](experimental_pipeline.rst) for the config format and how the stages are named and configured.
+The `experimental` subcommand runs the stages in an order given in the config, and can run a stage more than once. See [How to reorder the stages (experimental)](how_to/experimental_pipeline.rst) for the config format and how the stages are named and configured.
 
 ## Generating the QA report
 

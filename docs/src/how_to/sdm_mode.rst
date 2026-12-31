@@ -35,14 +35,14 @@ Related
 
 - :doc:`running_pipeline`
 - :doc:`stage_config`
-- :doc:`pipeline_flow`
-- :doc:`reference/pipeline_outputs`
-- :doc:`how_to/open_h5parm_files`
+- :doc:`../pipeline_flow`
+- :doc:`../reference/pipeline_outputs`
+- :doc:`open_h5parm_files`
 
 Prerequisites
 -------------
 
-- The pipeline is installed. See the :doc:`Installation Guide <installation>`.
+- The pipeline is installed. See the :doc:`Installation Guide <../installation>`.
 - You have a measurement set and a config file. To create the config file, follow
   :doc:`stage_config`. It does not need a sky model path.
 - You have a sky model of the field in the :ref:`SKA LSM format <sky-model-format>`.
@@ -109,7 +109,7 @@ SDM:
 
 Every run gets its own ``logs/NN-inst/`` directory, where ``NN`` is the next free number. It
 holds the log, the settings and the QA files, with the same names as in a normal run folder.
-See :doc:`reference/pipeline_outputs`.
+See :doc:`../reference/pipeline_outputs`.
 
 The location of the final gain table depends on the pipeline. Another run of the same
 pipeline on the same field replaces it:

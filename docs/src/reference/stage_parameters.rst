@@ -5,7 +5,7 @@ This page lists the stages of each INST pipeline, with the parameters of every s
 their types, default values and allowed values. The descriptions are generated from the
 docstrings of the stages.
 
-To change the parameters, see :doc:`../stage_config`.
+To change the parameters, see :doc:`../how_to/stage_config`.
 
 Instrumental Calibration Stages
 -------------------------------

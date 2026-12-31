@@ -11,17 +11,17 @@ passed to the ``run`` subcommand decide where dask runs.
 Related
 -------
 
-- :doc:`Quickstart <cli_usage>`, including the :ref:`test.ms example <test-ms-example>`
+- :doc:`Quickstart <../cli_usage>`, including the :ref:`test.ms example <test-ms-example>`
 - :doc:`stage_config`
 - :doc:`experimental_pipeline`
 - :doc:`sdm_mode`
-- :doc:`how_to/verify_pipeline_outputs`
-- :doc:`reference/pipeline_outputs`
+- :doc:`verify_pipeline_outputs`
+- :doc:`../reference/pipeline_outputs`
 
 Prerequisites
 -------------
 
-- The pipeline is installed. See the :doc:`Installation Guide <installation>`.
+- The pipeline is installed. See the :doc:`Installation Guide <../installation>`.
 - You have a measurement set, and a config file with the path of your sky model. See
   :doc:`stage_config`.
 
@@ -328,7 +328,7 @@ The run is complete when the log shows ``FINISH``. The log is:
   in ``output/``, next to ``logs/``.
 
 To find the run folder, and to check the results, see
-:doc:`how_to/verify_pipeline_outputs`.
+:doc:`verify_pipeline_outputs`.
 
 FAQ
 ---

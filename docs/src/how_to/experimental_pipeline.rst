@@ -4,7 +4,7 @@ How to reorder the stages (experimental)
 This guide shows how to run the stages of the instrumental calibration pipeline in your
 own order, and how to run a stage more than once. Use it to try out other calibration
 strategies. For normal runs, use the ``run`` subcommand, which runs the stages in the
-default order described in :doc:`pipeline_flow`.
+default order described in :doc:`../pipeline_flow`.
 
 The order is set in the config file, and used by the ``experimental`` subcommand. The
 target pipelines do not have this subcommand.
@@ -12,16 +12,16 @@ target pipelines do not have this subcommand.
 Related
 -------
 
-- :doc:`pipeline_flow`: what each stage does, and the default order
+- :doc:`../pipeline_flow`: what each stage does, and the default order
 - :doc:`stage_config`
-- :doc:`reference/stage_parameters`
+- :doc:`../reference/stage_parameters`
 - :doc:`running_pipeline`: ``experimental`` accepts the same options as ``run``
-- :doc:`how_to/verify_pipeline_outputs`
+- :doc:`verify_pipeline_outputs`
 
 Prerequisites
 -------------
 
-- The pipeline is installed. See the :doc:`Installation Guide <installation>`.
+- The pipeline is installed. See the :doc:`Installation Guide <../installation>`.
 - You have a measurement set, and a config file with the path of your sky model. To create
   the config file, follow :doc:`stage_config`.
 
@@ -138,7 +138,7 @@ Troubleshooting
 
 **"KeyError" with the name of a stage**
    The stage name in the list is misspelled. For the names, see
-   :doc:`reference/stage_parameters`.
+   :doc:`../reference/stage_parameters`.
 
 **"'str' object has no attribute 'items'"**
    An entry in the list has no ``: {}`` after the stage name.

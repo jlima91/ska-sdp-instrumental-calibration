@@ -9,7 +9,7 @@ The skills for this repository are in `.agents/skills/<name>/SKILL.md`. Before s
 - `DEVELOPMENT.md`: make targets, links in shared markdown files, release steps.
 - `docs/src/how_to/setup_dev_environment.md`: uv environment, git hooks, commit signing.
 - `docs/src/pipeline_flow.rst`: what each stage does, and how the lazy execution works.
-- `docs/src/running_pipeline.rst`: the helper scripts. Load the `inst-helper-scripts` skill before changing them.
+- `docs/src/how_to/running_pipeline.rst`: the helper scripts. Load the `inst-helper-scripts` skill before changing them.
 
 ## Working on the code
 

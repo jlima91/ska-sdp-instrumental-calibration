@@ -303,7 +303,7 @@ For example, to create the bandpass plots, add this option to the ``run`` comman
 
    --set parameters.bandpass_calibration.plot_config.plot_table true
 
-To change the settings in the config file instead, see :doc:`../stage_config`.
+To change the settings in the config file instead, see :doc:`../how_to/stage_config`.
 
 Turn off the delay stage
 ~~~~~~~~~~~~~~~~~~~~~~~~

@@ -24,7 +24,7 @@ INST provides three pipelines:
      - ``ska-sdp-instrumental-target-ionospheric``
      - Ionospheric phase screen gains
 
-The parameters of every stage are described in :doc:`reference/stage_parameters`. To create a config file and change them, see :doc:`stage_config`.
+The parameters of every stage are described in :doc:`reference/stage_parameters`. To create a config file and change them, see :doc:`how_to/stage_config`.
 
 .. _diagram-legend:
 
@@ -93,7 +93,7 @@ The parameters of every stage are described in :doc:`reference/stage_parameters`
 Calibrator pipeline
 -------------------
 
-The calibrator pipeline, ``ska-sdp-instrumental-calibration``, solves for the bandpass of a calibrator observation. It is based on the `script <https://gitlab.com/ska-telescope/ssc/ska-ssc-low-comm-tools/-/blob/main/src/low_comm_tools/sdp/inst_mitch.py?ref_type=heads>`_ used by the CommSci team to validate the AA0.5 data. Its initial solves follow RCAL. Its stages run in the order below. Stages that are off by default can be turned on in the ``pipeline`` section of the config. The ``experimental`` subcommand allows the calibration stages to be reordered and repeated, see :doc:`experimental_pipeline`. After a run, the ``qa-metric`` subcommand writes its QA report, see :ref:`QA report <qa-report>`.
+The calibrator pipeline, ``ska-sdp-instrumental-calibration``, solves for the bandpass of a calibrator observation. It is based on the `script <https://gitlab.com/ska-telescope/ssc/ska-ssc-low-comm-tools/-/blob/main/src/low_comm_tools/sdp/inst_mitch.py?ref_type=heads>`_ used by the CommSci team to validate the AA0.5 data. Its initial solves follow RCAL. Its stages run in the order below. Stages that are off by default can be turned on in the ``pipeline`` section of the config. The ``experimental`` subcommand allows the calibration stages to be reordered and repeated, see :doc:`how_to/experimental_pipeline`. After a run, the ``qa-metric`` subcommand writes its QA report, see :ref:`QA report <qa-report>`.
 
 .. image:: diagrams/inst_calibrator_pipeline.drawio.svg
    :alt: Stages of the INST calibrator pipeline, coloured by the data their solves use
@@ -157,7 +157,7 @@ The data is read from ``datacolumn`` and ``weightcolumn``, for the given ``field
 predict_vis
 ^^^^^^^^^^^
 
-``predict_vis`` builds a local sky model of the components within ``fov`` degrees of the phase centre and brighter than ``flux_limit`` Jy. The components are read from the GLEAM catalogue (``gleamfile``) or from a sky model CSV in the SKA LSM format (``lsm_csv_path``). When ``--sdm-path`` is passed, the sky model of the field is read from the Science Data Model instead, see :doc:`sdm_mode`.
+``predict_vis`` builds a local sky model of the components within ``fov`` degrees of the phase centre and brighter than ``flux_limit`` Jy. The components are read from the GLEAM catalogue (``gleamfile``) or from a sky model CSV in the SKA LSM format (``lsm_csv_path``). When ``--sdm-path`` is passed, the sky model of the field is read from the Science Data Model instead, see :doc:`how_to/sdm_mode`.
 
 The stage then predicts the model visibilities ``modelvis`` for each solution interval. With ``use_everybeam`` (the default), the station beam from EveryBeam is included. When the Measurement Set lacks the metadata EveryBeam needs, another Measurement Set can be given with ``eb_ms``.
 
@@ -217,7 +217,7 @@ export_visibilities
 export_gain_table
 ^^^^^^^^^^^^^^^^^
 
-``export_gain_table`` writes the final gain table as an h5parm, one per field. When ``--sdm-path`` is passed, it is written to the Science Data Model, under ``calibration/bandpass/<field_id>/``, otherwise to the output directory, see :doc:`sdm_mode`. With ``export_metadata``, a metadata file describing the data product is written too.
+``export_gain_table`` writes the final gain table as an h5parm, one per field. When ``--sdm-path`` is passed, it is written to the Science Data Model, under ``calibration/bandpass/<field_id>/``, otherwise to the output directory, see :doc:`how_to/sdm_mode`. With ``export_metadata``, a metadata file describing the data product is written too.
 
 Target pipelines
 ----------------
@@ -362,6 +362,6 @@ Once all the stages have run, the runner (``InstrumentalDaskRunner``) asks the t
 1. **Persist.** The inputs of all the tasks are persisted together, with ``dask.persist`` and graph optimisation. The parts of the graph that several tasks share, such as the visibilities and the solved gain tables, are computed only once, and kept in memory.
 2. **Compute.** All the tasks are then computed together, with a single ``dask.compute`` call, using the persisted inputs.
 
-Where this computation runs is described in :doc:`running_pipeline`.
+Where this computation runs is described in :doc:`how_to/running_pipeline`.
 
 The only work done earlier is the conversion of a Measurement Set to its zarr cache in ``load_data`` (or ``target_load_data``), when the cache does not exist yet. It is written before the rest of the graph is built, as the later stages read the visibilities from the cache.
