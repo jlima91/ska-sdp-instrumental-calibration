@@ -1,85 +1,15 @@
 # Quickstart
 
-This tutorial shows how to use the pipelines from the command line: check that the CLI is available, generate a YAML config, and run the pipeline on a measurement set.
-
-It starts with the instrumental calibration pipeline, then covers the target calibration pipelines and the utility tools installed with the package.
+This tutorial runs the instrumental calibration pipeline on a small example dataset. It then introduces the other subcommands, the target calibration pipelines, and the utility tools installed with the package.
 
 Before you start, install the pipeline using the steps in the [Installation Guide](installation.md).
 
-To try the pipeline without your own data, go to the [`test.ms` example](#test-ms-example).
-
-## Using the CLI for Instrumental Calibration pipeline
-
-Once the pipeline is installed, you should be able to access its CLI with the `ska-sdp-instrumental-calibration` command.
-
-Running `ska-sdp-instrumental-calibration --help` should show following output:
-
-```text
-usage: ska-sdp-instrumental-calibration [-h] [-V]
-                                        {install-config,run,experimental,qa-metric}
-                                        ...
-
-options:
-  -h, --help            show this help message and exit
-  -V, --version         show program's version number and exit
-
-subcommands:
-  {install-config,run,experimental,qa-metric}
-    install-config      Installs the default config at --config-install-path
-    run                 Run the pipeline
-    experimental        Allows reordering of stages via additional config section
-    qa-metric           Generate the QA metric HTML report of INST run
-```
-
-### Generating YAML config of the pipeline
-
-The INST pipeline expects a YAML config file as one of the inputs, which defines the stages and their parameters.
-See [How to configure the stages](stage_config.rst) for the available stages and their parameters.
-
-Create the default config YAML of the pipeline using the `install-config` subcommand.
-
-```bash
-ska-sdp-instrumental-calibration install-config
-```
-
-This creates `ska_sdp_instrumental_calibration.yaml` in the current working directory.
-
-To create it in another directory, use the `--config-install-path` option. Create the directory first, if it doesn't exist already: the `install-config` subcommand does not create it.
-
-```bash
-mkdir -p path/to/dir
-ska-sdp-instrumental-calibration install-config --config-install-path path/to/dir
-```
-
-Parameters of the default configurations can be overridden
-
-```bash
-ska-sdp-instrumental-calibration install-config --config-install-path path/to/dir \
-                    --set parameters.bandpass_calibration.run_solver_config.solver normal_equations \
-                    --set parameters.load_data.nchannels_per_chunk 64
-```
-
-### Running the pipeline
-
-Run the instrumental calibration pipeline using `run` subcommand.
-
-Example:
-
-```bash
-ska-sdp-instrumental-calibration run \
---config /path/to/config \
---output /path/to/output/dir \
-/path/to/ms
-```
-
-Please run `ska-sdp-instrumental-calibration run --help` to see  all supported options of the `run` subcommand.
-
-The pipeline can run with local threads, on a dask cluster it creates itself (locally or inside a SLURM allocation), or on an existing dask cluster. See [How to run the pipeline](running_pipeline.rst) for the details of each.
+To run the pipeline on your own data, see [How to configure the stages](stage_config.rst) and [How to run the pipeline](running_pipeline.rst). To see the options of any command or subcommand, run it with `--help`.
 
 (test-ms-example)=
-### Example: run the pipeline on `test.ms`
+## Run the pipeline on `test.ms`
 
-This example uses the small measurement set and sky model from the pipeline repository. It assumes that the pipeline is [installed](installation.md) and its Python environment is active. Run all the commands in the same terminal, starting in an empty directory.
+This example uses the small measurement set and sky model from the pipeline repository. It assumes that the Python environment of the pipeline is active. Run all the commands in the same terminal, starting in an empty directory.
 
 1. Clone the repository to get the example data, then extract the measurement set:
 
@@ -114,69 +44,22 @@ This example uses the small measurement set and sky model from the pipeline repo
 
 See [How to inspect pipeline outputs](how_to/verify_pipeline_outputs.rst) to check the results, [Pipeline output files](reference/pipeline_outputs.rst) for what each file contains, and [How to open H5parm files](how_to/open_h5parm_files.rst) to look inside the solutions.
 
-### Reordering stages in pipeline
+## Reordering stages in pipeline
 
 The `experimental` subcommand runs the stages in an order given in the config, and can run a stage more than once. See [How to reorder the stages (experimental)](experimental_pipeline.rst) for the config format and how the stages are named and configured.
 
-### Generating the QA report
+## Generating the QA report
 
-The `qa-metric` subcommand writes the bandpass QA report of a finished run. It reads the intermediate data products the run wrote with `--export-intermediate-data`, which `run` and `experimental` do by default. With `--no-export-intermediate-data`, no QA report can be built for the run.
+The `qa-metric` subcommand writes an HTML report to check the bandpass solutions of a finished run. See [How to inspect pipeline outputs](how_to/verify_pipeline_outputs.rst) to create it.
 
-Pass the output directory of the run:
+## Target calibration pipelines
 
-```bash
-ska-sdp-instrumental-calibration qa-metric --output /path/to/output/dir
-```
+Two more commands calibrate the target:
 
-or, for a run in [SDM mode](sdm_mode.rst), the SDM, from which the report reads the latest INST run (`<sdm>/logs/NN-inst/`):
+- `ska-sdp-instrumental-target-calibration` solves for complex gains
+- `ska-sdp-instrumental-target-ionospheric` solves for an ionospheric phase screen
 
-```bash
-ska-sdp-instrumental-calibration qa-metric --sdm-path /path/to/sdm
-```
-
-One report is written per measurement set of each field, as `<qa-dir>/qa-reports/<ms-prefix>/index.html`, where `<qa-dir>` is the output directory or the logs directory of the latest run. Open it in a browser. It has a metadata summary, flagging statistics, bandpass fit quality and cable delay sections, with links to plots pages. See {ref}`QA report <qa-report>` for what each section shows.
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `--output` | `./output` | Output directory of the run. Ignored if `--sdm-path` is given. |
-| `--sdm-path` | | SDM of the run; the report is built for its latest INST run. |
-| `--acceptable-phase-fit-threshold` | `0.75` | Phase fit quality below which a station fails the bandpass fit. |
-| `--acceptable-gain-fit-threshold` | `0.75` | Gain amplitude fit quality below which a station fails the bandpass fit. |
-| `--[no-]fail-on-error` | off | Exit with a non-zero status, listing each failed report, if the QA directory is not found, a section cannot be built, a station fails the fit thresholds, a report cannot be written, or the plots cannot be drawn. Without it, these errors are only logged. |
-
-## Using the CLI for Target Calibration pipeline
-
-Instrumental Calibration Pipeline for Target has two CLIs `ska-sdp-instrumental-target-calibration` and `ska-sdp-instrumental-target-ionospheric` commands which performs complex gain and ionospheric delay correction on Target respectively.
-
-Running `ska-sdp-instrumental-target-calibration --help` should show following output:
-
-```bash
-usage: ska-sdp-instrumental-target-calibration [-h] {run,install-config} ...
-
-positional arguments:
-  {run,install-config}
-    run                 Run the pipeline
-    install-config      Installs the default config at --config-install-path
-
-options:
-  -h, --help            show this help message and exit
-```
-
-Running `ska-sdp-instrumental-target-ionospheric --help` should show following output:
-
-```bash
-usage: ska-sdp-instrumental-target-ionospheric [-h] {run,install-config} ...
-
-positional arguments:
-  {run,install-config}
-    run                 Run the pipeline
-    install-config      Installs the default config at --config-install-path
-
-options:
-  -h, --help            show this help message and exit
-```
-
-> Generating YAML config of the pipeline and running the pipeline is same as instrumental calibration pipeline. Target calibration pipeline doesn't provide experimental configuration.
+They are configured and run in the same way as the instrumental calibration pipeline, with the `install-config` and `run` subcommands. They do not have the `experimental` and `qa-metric` subcommands. See [Pipeline flow](pipeline_flow.rst) for the stages of each pipeline.
 
 ## Utility tools
 

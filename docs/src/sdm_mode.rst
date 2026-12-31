@@ -45,7 +45,7 @@ Prerequisites
 - The pipeline is installed. See the :doc:`Installation Guide <installation>`.
 - You have a measurement set and a config file. To create the config file, follow
   :doc:`stage_config`. It does not need a sky model path.
-- You have a sky model of the field in the :ref:`SKA LSM format <sdm-sky-model-format>`.
+- You have a sky model of the field in the :ref:`SKA LSM format <sky-model-format>`.
   The ``oskar-to-ska-lsm`` and ``gleam-to-ska-lsm`` commands convert other sky models to
   this format.
 
@@ -95,26 +95,6 @@ If another pipeline has already created the SDM, with the sky model in it, go to
 
 The target pipelines, and the ``experimental`` subcommand, take the same option.
 
-.. _sdm-sky-model-format:
-
-Sky model format
-~~~~~~~~~~~~~~~~
-
-``sky_model.csv`` must be in the SKA LSM format, and start with the catalogue metadata
-header lines, for example:
-
-.. code-block:: text
-
-   # (component_id,source_id,ra_deg,dec_deg,i_pol_jy,ref_freq_hz,epoch,a_arcsec,b_arcsec,pa_deg,spec_idx,log_spec_idx) = format
-   # NUMBER_OF_COMPONENTS=1
-   # CATALOGUE_METADATA_VERSION=1.0.0
-   # CATALOGUE_METADATA_CATALOGUE_NAME=my_catalogue
-   # CATALOGUE_METADATA_UPLOADED_AT=2026-01-01T00:00:00+00:00
-   J000000-300000,,0.0,-30.0,1.5,200000000,0,0,0,0,"[-0.7]",true
-
-It is read with ``ska-sdp-datamodels``. The ``oskar-to-ska-lsm`` and ``gleam-to-ska-lsm``
-commands write the header for you.
-
 Verification
 ------------
 
@@ -127,29 +107,12 @@ SDM:
    tail "$LOGS"/*.log
    ls /path/to/sdm/calibration/*/*/
 
-The run adds these files to the SDM:
+Every run gets its own ``logs/NN-inst/`` directory, where ``NN`` is the next free number. It
+holds the log, the settings and the QA files, with the same names as in a normal run folder.
+See :doc:`reference/pipeline_outputs`.
 
-.. code-block:: text
-
-   <sdm>/
-   ├── calibration/
-   │   └── <purpose>/
-   │       └── <field>/
-   │           └── gaintable.h5parm       # final gain table
-   └── logs/
-       └── NN-inst/                       # NN = next free number (01, 02, …)
-           ├── <pipeline>_<time>.log      # pipeline log
-           ├── <pipeline>_<time>.config.yaml
-           ├── <pipeline>_<time>.cli.yaml
-           ├── run_metadata.json          # calibrator pipeline, index of the files below
-           ├── gaintables/                # intermediate gain tables
-           ├── derived/                   # gain fits of flag_gain, if it is on
-           ├── plots/                     # plots of the stages, if turned on
-           ├── qa-reports/                # only after running qa-metric
-           └── sky/                       # exported sky model, if enabled
-
-``gaintables``, ``derived``, ``plots`` and ``sky`` are only created when the stages export
-or plot something. To turn them on or off, see :ref:`turn-output-files-on-or-off`. The ``<purpose>`` directory depends on the pipeline:
+The location of the final gain table depends on the pipeline. Another run of the same
+pipeline on the same field replaces it:
 
 .. list-table::
    :header-rows: 1
@@ -167,11 +130,6 @@ or plot something. To turn them on or off, see :ref:`turn-output-files-on-or-off
 FAQ
 ---
 
-**What happens if I run the pipeline again on the same SDM?**
-   The new gain table replaces the old one of the same pipeline and field. The logs are
-   kept: every run gets its own ``NN-inst`` directory. The number also counts the logs of
-   the other pipelines, so the first INST run is not always ``01-inst``.
-
 **Are** ``gleamfile`` **and** ``lsm_csv_path`` **used?**
    No, they are ignored in SDM mode, even if they are set in the config file.
 
@@ -180,9 +138,6 @@ FAQ
    measurement set. The ``field_id`` parameter of ``load_data`` is the index of the field to
    read from the measurement set.
 
-**Can I change the name of the gain table file?**
-   Yes, with ``file_name`` in ``export_gain_table``. The default is ``gaintable``.
-
 **Do I still need** ``--output`` **?**
    The visibility cache and the exported visibilities are still written there. Without the
    option, they go to ``./output``.
@@ -190,16 +145,6 @@ FAQ
 Troubleshooting
 ---------------
 
-**"Provided SDM path ... does not exist"**
-   The pipeline does not create the SDM. Check the path, or create the directory as in
-   step 2.
-
-**"No such file or directory: '<sdm>/logs'"**
-   The SDM has no ``logs`` directory. Create it with ``mkdir /path/to/sdm/logs``.
-
 **"Cannot open csv file <sdm>/sky/<field>/sky_model.csv"**
    The sky model is not in the place shown in the message. Check that the directory has
    the name of the field, and that the file is called ``sky_model.csv``.
-
-**"SkyModelMetadata.__init__() missing ... required positional arguments"**
-   The sky model has no catalogue metadata header. See :ref:`sdm-sky-model-format`.

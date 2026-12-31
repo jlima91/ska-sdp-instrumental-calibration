@@ -22,10 +22,8 @@ Prerequisites
 -------------
 
 - The pipeline is installed. See the :doc:`Installation Guide <installation>`.
-- You have a config file, created with the ``install-config`` subcommand. See the
-  :doc:`Quickstart <cli_usage>`.
-- You have a measurement set, and a sky model for it. Set the path of the sky model in
-  the config file, in ``gleamfile`` or ``lsm_csv_path`` under ``predict_vis``.
+- You have a measurement set, and a config file with the path of your sky model. See
+  :doc:`stage_config`.
 
 Some methods need more than this. It is listed at the start of each method.
 
@@ -195,10 +193,8 @@ same python environment where the pipeline is installed.
           /path/to/data.ms
 
 Instead of steps 1 and 2, you can run `scripts/dev/ipy_cluster.py <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/scripts/dev/ipy_cluster.py>`_.
-It starts a ``LocalCluster``, prints the scheduler and dashboard addresses, and keeps the
-cluster running (in an IPython shell, if IPython is installed) until you stop it. The
-cluster size, the ports, and an optional dask performance report are set by the variables
-at the top of the script.
+It starts a ``LocalCluster`` and keeps it running until you stop it. The settings are at the
+top of the script.
 
 .. _run-inst-sh:
 
@@ -208,19 +204,8 @@ Method 4: The inst.sh script
 `scripts/user/inst.sh <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/scripts/user/inst.sh>`_
 runs any of the INST pipelines through
 `batchlet <https://developer.skao.int/projects/ska-sdp-exec-batchlet/en/latest/>`_.
-Compared to calling the pipeline directly, it:
-
-- captures the logs of the script and the pipeline in ``<output-dir>/logs/captured.log``,
-  and mirrors them to the SLURM output file
-- picks a new output directory if the given one already exists, unless ``--reuse-dirs`` is
-  passed
-- starts a dask cluster on all the nodes of the SLURM allocation, and passes it to the
-  pipeline with ``--dask-scheduler``, unless ``--disable-dask-cluster`` is passed
-- monitors the resources and writes the reports to ``<output-dir>/reports``, if
-  ``--enable-monitor`` is passed
-
-The script is self-contained. It runs anywhere, as long as the pipeline and ``batchlet``
-are in the ``PATH``.
+It captures the logs, starts a dask cluster on all the nodes of the SLURM allocation, and can
+monitor the resources. It needs the pipeline and ``batchlet`` in the ``PATH``.
 
 #. Download the script:
 
@@ -229,7 +214,7 @@ are in the ``PATH``.
       curl -o inst.sh 'https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/raw/main/scripts/user/inst.sh'
       chmod +x inst.sh
 
-#. See all its options:
+#. See all its options, and the layout of the output directory:
 
    .. code-block:: bash
 
@@ -288,40 +273,18 @@ submits ``scripts/user/inst.sh``.
 
 #. Check the command that the script prints, and confirm it with ``y``.
 
-The outputs are written to a directory named after ``SCENARIO``, in the current directory.
-
-``run_inst.sh`` can also be changed to:
-
-- load the dependencies from your own spack installation, by replacing the
-  ``load_env_modules`` call with ``load_spack_modules``
-- run without SLURM, by setting ``ENTRYEXEC=('bash')``
+The outputs are written to a directory named after ``SCENARIO``, in the current directory. For
+the other settings, such as running without SLURM, see the comments in the script.
 
 Test packages which are not in the metamodules
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 To also test other packages, for example a branch of a dependency, use
 `scripts/dev/setup_testdir.sh <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/scripts/dev/setup_testdir.sh>`_.
-It clones this repository into ``./code/inst``, and installs the listed packages with
-``uv pip`` into ``./.pip_packages``, using the python of the metamodules. The packages are
-installed without their dependencies, so they do not replace the packages of the
-metamodules.
-
-#. Copy ``setup_testdir.sh`` into an empty test directory.
-
-#. Edit ``REPO_REV`` (the branch or commit to clone) and ``UV_PIP_PACKAGES`` at the top of
-   the script.
-
-#. Run it with bash:
-
-   .. code-block:: bash
-
-      bash setup_testdir.sh
-
-#. Add the lines that the script prints at the end to the ``ENV_SETUP_SCRIPT`` section of
-   ``scripts/dev/run_inst.sh``, so that the installed packages are picked up.
-
-#. Run ``bash scripts/dev/run_inst.sh`` from the test directory, as described above. The
-   script has linked ``./scripts`` to the scripts of the clone.
+It clones this repository, and installs the extra packages next to it, without changing the
+metamodules. The steps are at the top of the script. When it is done, add the lines that it
+prints to the ``ENV_SETUP_SCRIPT`` section of ``scripts/dev/run_inst.sh``, and run that
+script as described above.
 
 .. _dask-performance-report:
 
@@ -358,42 +321,22 @@ when comparing run times.
 Verification
 ------------
 
-The run is complete when the log shows ``FINISH``. For methods 1 to 3, with
-``--output output``, check the log of the latest run:
+The run is complete when the log shows ``FINISH``. The log is:
 
-.. code-block:: bash
+- for methods 1 to 3, the ``*.log`` file in the run folder
+- for methods 4 and 5, ``logs/captured.log`` in the output directory. The pipeline outputs are
+  in ``output/``, next to ``logs/``.
 
-   RUN=$(ls -td output/ska_sdp_instrumental_calibration_*/ | head -n 1)
-   tail "$RUN"/*.log
-
-For methods 4 and 5, check ``logs/captured.log`` in the output directory. The pipeline
-outputs are in ``output/``, next to ``logs/``.
-
-To check the results themselves, see :doc:`how_to/verify_pipeline_outputs`.
+To find the run folder, and to check the results, see
+:doc:`how_to/verify_pipeline_outputs`.
 
 FAQ
 ---
 
-**Where are the outputs?**
-   In a new folder for each run, named with the start time, inside the ``--output``
-   directory (``./output`` by default). To write directly into the ``--output`` directory,
-   pass ``--no-unique-output-subdir``.
-
 **Can I change a setting without editing the config file?**
    Yes, with ``--set <path> <value>``, for example
-   ``--set parameters.predict_vis.lsm_csv_path sky_model.csv``.
-
-**What if I pass both** ``--dask-scheduler`` **and** ``--create-dask-cluster`` **?**
-   The given scheduler is used, and no cluster is created.
-
-**What are the other scripts in the repository for?**
-   Scripts under ``scripts/user`` are for anyone running the pipeline. Scripts under
-   ``scripts/dev`` are for developers and testers. Besides the scripts described above:
-
-   - ``scripts/dev/_utils.sh`` has bash functions shared by the other dev scripts. It is
-     not meant to be run directly.
-   - ``scripts/bin/*`` run the pipeline CLIs from the checkout, without installing them.
-     ``scripts/dev/run_inst.sh`` adds this directory to the ``PATH``.
+   ``--set parameters.predict_vis.lsm_csv_path sky_model.csv``. See
+   :ref:`change-settings-command-line`.
 
 Troubleshooting
 ---------------
@@ -402,15 +345,7 @@ Troubleshooting
    The ``dask-cluster`` extra is not installed. See step 1 of
    :ref:`run-create-dask-cluster`.
 
-**The log says "Workers per node and threads per worker are ignored"**
-   These options only work when the pipeline creates the cluster. Add
-   ``--create-dask-cluster``, and do not pass ``--dask-scheduler``.
-
 **There is no** ``dask_performance_report.html``
    The log has a warning with the reason: either ``bokeh`` is not installed, or the run did
    not use a dask cluster. The pipeline still runs without the report. See
    :ref:`dask-performance-report`.
-
-**The run fails because of the sky model**
-   Check that ``gleamfile`` or ``lsm_csv_path`` is set under ``predict_vis`` in the config
-   file, and that the file exists.

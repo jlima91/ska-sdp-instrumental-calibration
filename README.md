@@ -4,7 +4,7 @@
 
 The **Instrumental Calibration Pipeline (INST)** is a CLI application which generates the initial calibration solutions during standard SKA batch processing. It predicts model visibilities from a sky model (the GLEAM catalogue or an SKA LSM CSV file), and solves for gains by comparing them with the observed visibilities. It provides three pipelines: the instrumental calibration pipeline, `ska-sdp-instrumental-calibration`, which solves for the station delays and the bandpass on a calibrator, and two target calibration pipelines, `ska-sdp-instrumental-target-calibration` and `ska-sdp-instrumental-target-ionospheric`, which solve for phase-only complex gains and for an ionospheric phase screen on the target. The solutions are exported as h5parm files. It is built on the [piper](https://gitlab.com/ska-telescope/sdp/ska-sdp-exec-piper) framework, runs with local threads or on a dask cluster, and is developed by Team DHRUVA for SKAO.
 
-Refer to the [Pipeline Flow](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/pipeline_flow.html) page for the stages of each pipeline, the data they solve on, and example configs.
+Refer to the [Pipeline Flow](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/pipeline_flow.html) page for the stages of each pipeline, and the data they solve on. Refer to [How to configure the stages](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/stage_config.html) for the config file and example configs.
 
 The repository is [hosted on gitlab](https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration).
 The documentation is available [at this page](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/).
@@ -17,4 +17,4 @@ Refer to the [Installation](https://developer.skao.int/projects/ska-sdp-instrume
 
 ## Using the pipeline
 
-Refer to the [Quickstart](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/cli_usage.html) page for how to generate the config and run the instrumental and target calibration pipelines, and for the utility tools installed with the package.
+Refer to the [Quickstart](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/cli_usage.html) page to run the pipeline on a small example dataset, and for the utility tools installed with the package. To run it on your own data, refer to [How to run the pipeline](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/running_pipeline.html).

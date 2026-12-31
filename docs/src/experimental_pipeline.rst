@@ -45,7 +45,8 @@ Steps
             - delay_calibration: {}
             - export_gain_table: {}
 
-   Only the listed stages run. The ``pipeline`` section at the end of the config file is
+   Only the listed stages run, so include ``export_gain_table`` to get the main result,
+   ``<FIELD>_gaintable.h5parm``. The ``pipeline`` section at the end of the config file is
    ignored.
 
    .. warning::
@@ -84,7 +85,8 @@ Change a repeated stage from the command line
 
 Every stage in a run needs its own name. The first occurrence of a stage keeps its name,
 and the later ones get a number, counted from 1. In the example above, the two delay stages
-are ``delay_calibration`` and ``delay_calibration_1``.
+are ``delay_calibration`` and ``delay_calibration_1``. Their output files are numbered in the
+same way, so they do not overwrite each other.
 
 Use the numbered name with ``--set``:
 
@@ -119,26 +121,8 @@ Check that the log lists the stages in your order, and that the run finished:
    RUN=$(ls -td output/ska_sdp_instrumental_calibration_*/ | head -n 1)
    grep -E "Selected stages to run|FINISH" "$RUN"/*.log
 
-For the example above, the log shows:
-
-.. code-block:: text
-
-   Selected stages to run: load_data, predict_vis, bandpass_calibration, delay_calibration, generate_channel_rm, delay_calibration_1, export_gain_table
-
-The parameters used by each stage, including the repeated ones, are in ``*.config.yaml`` in
-the run folder.
-
 FAQ
 ---
-
-**How are the output files of a repeated stage named?**
-   With the same kind of number, so they do not overwrite each other. For example, the
-   second delay stage writes ``delay_1.gaintable.h5parm``, next to
-   ``delay.gaintable.h5parm``.
-
-**Do I need to list** ``export_gain_table`` **?**
-   Yes, if you want the main result, ``<FIELD>_gaintable.h5parm``. Stages which are not
-   listed do not run.
 
 **Is there an example config file?**
    Yes, `calibrator_inst_experimental.yml <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/configs/calibrator_inst_experimental.yml>`_.

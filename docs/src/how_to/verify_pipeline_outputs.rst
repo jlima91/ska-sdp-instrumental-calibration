@@ -19,9 +19,9 @@ Prerequisites
 -------------
 
 - The pipeline is installed. See the :doc:`Installation Guide <../installation>`.
-- You have the output folder of a pipeline run. To create one, follow the
-  :doc:`Quickstart <../cli_usage>` with your own measurement set, or the
-  :ref:`test.ms example <test-ms-example>` without any data of your own.
+- You have the output folder of a pipeline run. To create one, see
+  :doc:`../running_pipeline`, or follow the :ref:`test.ms example <test-ms-example>` if
+  you have no data of your own.
 - You have a web browser for the QA report, and Python with ``h5py`` or VS Code for
   the ``.h5parm`` files.
 
@@ -52,8 +52,17 @@ folder that contains ``output/``, all in the same terminal.
       ska-sdp-instrumental-calibration qa-metric --output "$RUN"
       ls "$RUN"/qa-reports/*/index.html
 
-   Open ``index.html`` in a web browser. It has links to the bandpass and delay plots.
-   For the options of ``qa-metric``, see the :doc:`Quickstart <../cli_usage>`.
+   Open ``index.html`` in a web browser. It has links to the bandpass and delay plots. For
+   what each section shows, see :ref:`QA report <qa-report>`.
+
+   For a run in :doc:`SDM mode <../sdm_mode>`, give the SDM instead. The report is created
+   for its latest INST run, in ``<sdm>/logs/NN-inst/qa-reports/``:
+
+   .. code-block:: bash
+
+      ska-sdp-instrumental-calibration qa-metric --sdm-path /path/to/sdm
+
+   For the other options, such as the accepted fit quality, run ``qa-metric --help``.
 
    .. note::
 
@@ -108,49 +117,13 @@ these to see if the run looks normal.
 FAQ
 ---
 
-**Which file do I need?**
-   Normally only the main result, ``<FIELD>_gaintable.h5parm``. It already combines
-   the delay and bandpass corrections. The other files help you check how the
-   pipeline got there.
-
 **Why is the main result called** ``UNKNOWN_FIELD_gaintable.h5parm`` **?**
-   The field has no name in the input data.
-
-**How do I turn output files on or off?**
-   Use ``--no-export-intermediate-data`` for the intermediate files, and the settings in
-   the config file for the plots and the sky model. See :ref:`turn-output-files-on-or-off`.
-
-**Which settings did a run use?**
-   See ``*.config.yaml`` in the run folder for the settings, and ``*.cli.yaml`` for
-   the command-line options.
+   The field name is not set in the input measurement set.
 
 Troubleshooting
 ---------------
-
-**The run failed, or the log does not show** ``FINISH``
-   Read the last messages in the ``*.log`` file in the run folder.
-
-**The** ``plots/`` **folder is missing**
-   This is expected: the stage plots are off by default. Use the QA report, or turn the
-   plots on. See :ref:`turn-output-files-on-or-off`.
 
 **The** ``gaintables/`` **folder is missing, or** ``qa-metric`` **says "No run metadata found"**
    The run probably used ``--no-export-intermediate-data``. Run the pipeline again without
    it. For ``qa-metric``, also check that ``--output`` is the run folder, not the
    ``output/`` folder that contains it.
-
-**A section of the QA report shows an error**
-   The files that it needs are missing, usually because the stage that writes them is off.
-   For example, ``flag_gain`` is off by default. The other sections are not affected.
-
-**There are no delay files**
-   They are only created when the ``delay_calibration`` stage is on. Check that it
-   is ``true`` under ``pipeline`` in the config file.
-
-**The sky model has fewer sources than the one supplied**
-   This is expected. Sources too far from the centre of the field (``fov``) or too
-   faint (``flux_limit``) are left out.
-
-**An** ``.h5parm`` **file does not open**
-   It is a binary file, so a text editor cannot show it. See
-   :doc:`open_h5parm_files`.

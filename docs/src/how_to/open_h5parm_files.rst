@@ -166,38 +166,8 @@ In ``<FIELD>_gaintable.h5parm``, open ``sol000/amplitude000/val`` and choose
    * - ``pol`` slider
      - 0 = XX, 1 = XY, 2 = YX, 3 = YY
 
-Verification
-------------
-
-The file is open and readable if you can see:
-
-- the solution set ``sol000``, with at least one solution table in it
-- a ``val`` and a ``weight`` dataset of the same shape in that table
-- the order of the axes, in the ``AXES`` attribute of ``val``
-
 FAQ
 ---
 
 **Which file should I open first?**
    The main result, ``<FIELD>_gaintable.h5parm``, at the top of the run folder.
-
-**How do I know which axis is which?**
-   Read the ``AXES`` attribute of ``val``. It lists the axes in order, e.g.
-   ``time,ant,freq,pol``.
-
-**What does a weight of 0 mean?**
-   The solution is flagged: do not use it.
-
-Troubleshooting
----------------
-
-**The file opens as text, or VS Code shows a "binary file" message**
-   Right-click the file and choose **Open With...**, then **H5Web (any
-   extension)**. To make this the default, see step 2 of :ref:`h5parm-h5web`.
-
-**ModuleNotFoundError: No module named 'h5py'**
-   The Python environment is not active. Activate it and try again.
-
-**KeyError when reading a table**
-   The table names differ between files. List them with ``list(f["sol000"])``
-   and use one of those names.

@@ -45,7 +45,7 @@ The project uses [uv](https://docs.astral.sh/uv/) to manage its Python environme
     curl -LsSf https://astral.sh/uv/install.sh | sh
     ```
 
-1. Create the environment. This makes a `.venv` directory, and installs the versions locked in `uv.lock`:
+1. Create the environment. This makes a `.venv` directory, and installs the versions locked in `uv.lock`. You can use Python 3.11, 3.12 or 3.13:
 
     ```bash
     uv sync --python 3.11 --all-extras --all-groups
@@ -84,13 +84,7 @@ The project uses [uv](https://docs.astral.sh/uv/) to manage its Python environme
 
     Paste the token and press Enter. It is not shown on the screen.
 
-The hooks do the following:
-
-| Hook | What it does |
-| --- | --- |
-| `pre-commit` | Asks you to confirm that your environment is up to date, if `pyproject.toml` or `uv.lock` changed, and that you have linted the `Dockerfile`, if it changed. Then checks the linting and formatting, runs the tests (coverage must be at least 85%), and builds the package and the documentation. |
-| `prepare-commit-msg` | Asks for the Jira ticket and the title, and writes the commit message in the agreed format. It is skipped if you give the message with `git commit -m`. |
-| `pre-push` | Checks the status of the latest GitLab CI pipeline of the branch, and asks whether to push if it is not `success`. |
+The hooks check your work before each commit and push, and help you write the commit message. The `pre-commit` hook also runs the tests and builds the docs, so it is slow. For the details, see the scripts in [`.githooks`](https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/tree/main/.githooks).
 
 ### Set up commit signing
 
@@ -146,59 +140,28 @@ After reformatting a large part of the code, commit the formatting changes separ
 
 ## Verification
 
-1. Check that the pipeline is installed. This prints the usage message:
+Check that the pipeline is installed, and that the linting and the tests pass:
 
-    ```bash
-    uv run ska-sdp-instrumental-calibration --help
-    ```
+```bash
+uv run ska-sdp-instrumental-calibration --help
+make python-lint
+make python-test
+```
 
-1. Check that the linting and the tests pass:
+After your first commit, check that it is signed:
 
-    ```bash
-    make python-lint
-    make python-test
-    ```
-
-1. Check that the git hooks are enabled. This prints `.githooks/`:
-
-    ```bash
-    git config core.hooksPath
-    ```
-
-1. After your first commit, check that it is signed:
-
-    ```bash
-    git log --show-signature -1
-    ```
+```bash
+git log --show-signature -1
+```
 
 ## FAQ
-
-**Which Python versions can I use?**
-
-Python 3.11, 3.12 or 3.13. Change the version in the `uv sync` command.
 
 **When do I need to update the environment?**
 
 When `pyproject.toml` or `uv.lock` changes, for example after a pull. Run `uv sync --all-extras --all-groups` again.
 
-**Can I use a graphical git client?**
-
-It may not work correctly, because the hooks ask questions in the terminal. Without a terminal, the `pre-commit` hook skips its questions but still runs the checks, and the `pre-push` hook stops the push unless the CI status is `success`.
-
 ## Troubleshooting
-
-**`uv` is not found after installing it**
-
-Restart your shell, or add `$HOME/.local/bin` to the `PATH` environment variable.
 
 **`make` says "No rule to make target"**
 
 The `.make` submodule is probably missing. Run `git submodule update --init`.
-
-**"GITLAB_TOKEN is not set; cannot check the pipeline status"**
-
-The `pre-push` hook has no token. Set it as described in [Enable the git hooks](#enable-the-git-hooks), or answer `y` to push without the check.
-
-**`git blame` fails on some branches**
-
-The branch does not have the `.git-blame-ignore-revs` file. Remove the setting with `git config --unset blame.ignoreRevsFile`.

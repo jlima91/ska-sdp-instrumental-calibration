@@ -24,7 +24,7 @@ INST provides three pipelines:
      - ``ska-sdp-instrumental-target-ionospheric``
      - Ionospheric phase screen gains
 
-The parameters of every stage are described in :doc:`reference/stage_parameters`.
+The parameters of every stage are described in :doc:`reference/stage_parameters`. To create a config file and change them, see :doc:`stage_config`.
 
 .. _diagram-legend:
 
@@ -139,13 +139,7 @@ The calibrator pipeline, ``ska-sdp-instrumental-calibration``, solves for the ba
 
 Only the initial solves, ``delay_calibration`` and ``bandpass_initialisation``, use the beam centre normalised data. The later solves use the un-normalised data, so the exported bandpass is the physical gain, including the beam centre response.
 
-With ``--export-intermediate-data`` (on by default), the ``run`` and ``experimental`` subcommands also write the intermediate data products of the stages under the QA directory of the run, which the :ref:`QA report <qa-report>` is built from:
-
-- the intermediate gain table of each solver, flagging, rotation measure and smoothing stage, as an h5parm under ``gaintables/<ms-prefix>/``, and the delays of ``delay_calibration`` as a clock h5parm;
-- the gain fits of ``flag_gain``, as zarr under ``derived/<ms-prefix>/``;
-- ``run_metadata.json``, which records, per field, the Measurement Sets with their stations, phase centre and timestamps, and the paths of these products. It is written by ``export_gain_table``.
-
-``--no-export-intermediate-data`` turns them off, and no QA report can then be built for the run. A stage repeated in the ``experimental`` subcommand writes one product per call, with a numbered suffix.
+The ``run`` and ``experimental`` subcommands also write the intermediate data products of the stages, which the :ref:`QA report <qa-report>` is built from. For these files, and how to turn them off, see :doc:`reference/pipeline_outputs`.
 
 The stages can also plot their gain tables, with ``plot_config`` (and ``plot_rm_config`` in ``generate_channel_rm``). These plots are off by default, since the QA report draws the gain flagging, delay and bandpass plots.
 
@@ -371,44 +365,3 @@ Once all the stages have run, the runner (``InstrumentalDaskRunner``) asks the t
 Where this computation runs is described in :doc:`running_pipeline`.
 
 The only work done earlier is the conversion of a Measurement Set to its zarr cache in ``load_data`` (or ``target_load_data``), when the cache does not exist yet. It is written before the rest of the graph is built, as the later stages read the visibilities from the cache.
-
-Configurations
---------------
-
-Generate the config with the ``install-config`` subcommand. It writes the default config of the installed version of the pipeline, with every parameter at its default value:
-
-.. code-block:: bash
-
-   ska-sdp-instrumental-calibration install-config --config-install-path ./config
-
-The target pipelines have their own ``install-config`` subcommand, which writes their own default config.
-
-Change only the parameters you need, with ``--set``. It works with both ``install-config`` and ``run``, for example:
-
-.. code-block:: bash
-
-   ska-sdp-instrumental-calibration install-config --config-install-path ./config \
-       --set parameters.load_data.nchannels_per_chunk 32
-
-   ska-sdp-instrumental-calibration run --config ./config/ska_sdp_instrumental_calibration.yaml \
-       --set parameters.load_data.nchannels_per_chunk 32 \
-       /path/to/data.ms
-
-The parameters are described in :doc:`reference/stage_parameters`. To change them, see :doc:`stage_config`.
-
-The `configs <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/tree/main/configs>`_ directory of the repository holds example configs, with example values filled in. They are only meant as a reference: start from the config written by ``install-config``, so that it matches the version of the pipeline you run.
-
-.. list-table::
-   :header-rows: 1
-   :widths: 35 65
-
-   * - Config
-     - Pipeline
-   * - `calibrator_inst_run.yml <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/configs/calibrator_inst_run.yml>`_
-     - Calibrator pipeline, ``run`` subcommand.
-   * - `calibrator_inst_experimental.yml <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/configs/calibrator_inst_experimental.yml>`_
-     - Calibrator pipeline, ``experimental`` subcommand, with the stages reordered and repeated.
-   * - `target_inst.yaml <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/configs/target_inst.yaml>`_
-     - Target complex gain pipeline.
-   * - `target_ionospheric.yaml <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/configs/target_ionospheric.yaml>`_
-     - Target ionospheric pipeline.

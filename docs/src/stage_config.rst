@@ -55,7 +55,9 @@ way, with their own command and config file:
    * - ``ska-sdp-instrumental-target-ionospheric``
      - ``ska_sdp_instrumental_target_ionospheric_calibration.yaml``
 
-#. Generate the default config file:
+#. Generate the default config file. Create the directory first: ``install-config`` does
+   not create it. Without ``--config-install-path``, the file is written to the current
+   directory:
 
    .. code-block:: bash
 
@@ -102,6 +104,8 @@ way, with their own command and config file:
           --output output \
           /path/to/data.ms
 
+.. _change-settings-command-line:
+
 Change settings from the command line
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -131,24 +135,43 @@ file, joined with dots. Repeat the option to change more settings:
        /path/to/data.ms
 
 ``install-config`` also accepts ``--set``, to write the changed settings to the config
-file.
+file:
+
+.. code-block:: bash
+
+   ska-sdp-instrumental-calibration install-config \
+       --config-install-path config \
+       --set parameters.load_data.nchannels_per_chunk 64
+
+.. _sky-model-format:
+
+Sky model format
+~~~~~~~~~~~~~~~~
+
+An SKA LSM file must start with the catalogue metadata header lines, for example:
+
+.. code-block:: text
+
+   # (component_id,source_id,ra_deg,dec_deg,i_pol_jy,ref_freq_hz,epoch,a_arcsec,b_arcsec,pa_deg,spec_idx,log_spec_idx) = format
+   # NUMBER_OF_COMPONENTS=1
+   # CATALOGUE_METADATA_VERSION=1.0.0
+   # CATALOGUE_METADATA_CATALOGUE_NAME=my_catalogue
+   # CATALOGUE_METADATA_UPLOADED_AT=2026-01-01T00:00:00+00:00
+   J000000-300000,,0.0,-30.0,1.5,200000000,0,0,0,0,"[-0.7]",true
+
+It is read with ``ska-sdp-datamodels``. The ``oskar-to-ska-lsm`` and ``gleam-to-ska-lsm``
+commands write the header for you.
 
 Verification
 ------------
 
-Each run saves the settings it used in its run folder. Check that they are the ones you
-expect:
+Each run saves the settings it used in ``*.config.yaml``, in its run folder. Check that they
+are the ones you expect:
 
 .. code-block:: bash
 
    RUN=$(ls -td output/ska_sdp_instrumental_calibration_*/ | head -n 1)
    cat "$RUN"/*.config.yaml
-
-The log lists the stages that were turned on:
-
-.. code-block:: bash
-
-   grep "Selected stages to run" "$RUN"/*.log
 
 FAQ
 ---
@@ -156,22 +179,32 @@ FAQ
 **Do I need every parameter in the config file?**
    No. A stage or parameter which is not in the file gets its default value.
 
-**Which stages are off by default?**
-   ``flag_gain``, ``generate_channel_rm``, ``smooth_gain_solution`` and
-   ``export_visibilities``. The stages of the target pipelines are all on.
-
-**Does the order of the stages in the config file matter?**
-   No, ``run`` always uses the same order. To change it, see
-   :doc:`experimental_pipeline`.
-
 **What if I set both** ``gleamfile`` **and** ``lsm_csv_path`` **?**
    ``gleamfile`` is used, and the log shows a warning.
-
-**Where does the sky model come from with** ``--sdm-path`` **?**
-   From the SDM directory. ``gleamfile`` and ``lsm_csv_path`` are ignored. See
-   :doc:`sdm_mode`.
 
 **Are there example config files?**
    Yes, in the `configs <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/tree/main/configs>`_
    directory of the repository. Use them only as a reference, and start from the file
    written by ``install-config``, so that it matches your version of the pipeline.
+
+   .. list-table::
+      :header-rows: 1
+      :widths: 35 65
+
+      * - Config
+        - Pipeline
+      * - `calibrator_inst_run.yml <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/configs/calibrator_inst_run.yml>`_
+        - Calibrator pipeline, ``run`` subcommand.
+      * - `calibrator_inst_experimental.yml <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/configs/calibrator_inst_experimental.yml>`_
+        - Calibrator pipeline, ``experimental`` subcommand, with the stages reordered and repeated.
+      * - `target_inst.yaml <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/configs/target_inst.yaml>`_
+        - Target complex gain pipeline.
+      * - `target_ionospheric.yaml <https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/configs/target_ionospheric.yaml>`_
+        - Target ionospheric pipeline.
+
+Troubleshooting
+---------------
+
+**"SkyModelMetadata.__init__() missing ... required positional arguments"**
+   The SKA LSM file has no catalogue metadata header, or the header is incomplete. See
+   :ref:`sky-model-format`.

@@ -30,44 +30,23 @@ No ``plots/`` or ``gaintables/`` folder in your run? See
 Folder structure
 ----------------
 
-A run with the default config file looks like this. ``<run>`` is short for
-``ska_sdp_instrumental_calibration_<date>T<time>``. Files marked ``*`` are created by
-default, but can be turned off. Files marked ``+`` are only created when turned on. See
-`Turn output files on or off`_.
+``<run>`` is short for ``ska_sdp_instrumental_calibration_<date>T<time>``. A folder is only
+created when there is something to write in it:
 
 .. code-block:: text
 
    output/
    `-- <run>/
-       |-- <FIELD>_gaintable.h5parm                             MAIN RESULT
-       |-- gaintables/
-       |   `-- <MS>/
-       |       |-- delay.clock.h5parm                           * [delay]
-       |       |-- delay.gaintable.h5parm                       * [delay]
-       |       |-- bandpass_initialisation.gaintable.h5parm     *
-       |       `-- bandpass.gaintable.h5parm                    *
-       |-- plots/
-       |   `-- <MS>/
-       |       |-- bandpass-all_station_amp_vs_freq.png         +
-       |       |-- bandpass-gain-amp-freq.png                   +
-       |       |-- bandpass-gain-phase-freq.png                 +
-       |       |-- bandpass-leakage-amp-freq.png                +
-       |       |-- bandpass-leakage-phase-freq.png              +
-       |       |-- delay_station_delay.png                      + [delay]
-       |       |-- delay-gain-amp-freq.png                      + [delay]
-       |       |-- delay-gain-phase-freq.png                    + [delay]
-       |       |-- delay-leakage-amp-freq.png                   + [delay]
-       |       `-- delay-leakage-phase-freq.png                 + [delay]
-       |-- sky/
-       |   `-- <MS>/
-       |       `-- sky_model.csv                                * sources used
-       |-- run_metadata.json                                    * index for the QA report
-       |-- <run>.log                                            messages from the run
-       |-- <run>.config.yaml                                    settings used
-       |-- <run>.cli.yaml                                       command-line options
-       `-- .cache/                                              hidden working copy
+       |-- <FIELD>_gaintable.h5parm     MAIN RESULT
+       |-- gaintables/                  solutions from each stage
+       |-- derived/                     gain fits of flag_gain, if it is on
+       |-- plots/                       pictures of the solutions, if turned on
+       |-- sky/                         sky model used
+       |-- qa-reports/                  QA report, only after running qa-metric
+       `-- .cache/                      hidden working copy of the input data
 
-Each part is explained below.
+The log, the settings and ``run_metadata.json`` are also in ``<run>/``. Each part is explained
+below.
 
 Main result
 -----------
@@ -266,6 +245,8 @@ with which settings:
      - The settings used for this run
    * - ``*.cli.yaml``
      - The command-line options you typed
+   * - ``run_metadata.json``
+     - Index of the intermediate files, used to create the `QA report`_
    * - ``.cache/``
      - A working copy of the input data (about 9 MB for ``test.ms``). The
        folder is hidden: use ``ls -a`` to see it.
@@ -282,8 +263,8 @@ Intermediate files
 ~~~~~~~~~~~~~~~~~~
 
 The ``--export-intermediate-data`` option of ``run`` and ``experimental`` controls the
-``gaintables/`` folder and ``run_metadata.json``, for all the stages together. It is on by
-default. To turn it off, add ``--no-export-intermediate-data`` to the command. No
+``gaintables/`` and ``derived/`` folders and ``run_metadata.json``, for all the stages
+together. It is on by default. To turn it off, add ``--no-export-intermediate-data`` to the command. No
 `QA report`_ can then be created for the run.
 
 .. note::
@@ -316,22 +297,13 @@ and ``false`` stops them:
      - ``true``
      - ``sky_model.csv``
 
-To change a setting in the config file, find it under its stage. For example, to create
-the bandpass plots:
-
-.. code-block:: yaml
-
-   parameters:
-     bandpass_calibration:
-       plot_config:
-         plot_table: true
-
-To change a setting for one run without editing the config file, add ``--set``
-with the full name of the setting to the ``run`` command:
+For example, to create the bandpass plots, add this option to the ``run`` command:
 
 .. code-block:: bash
 
    --set parameters.bandpass_calibration.plot_config.plot_table true
+
+To change the settings in the config file instead, see :doc:`../stage_config`.
 
 Turn off the delay stage
 ~~~~~~~~~~~~~~~~~~~~~~~~

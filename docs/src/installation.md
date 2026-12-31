@@ -73,10 +73,10 @@ spack load py-ska-sdp-instrumental-calibration
 
 The pipeline can also be deployed inside an OCI container.
 
-1. Run following command to pull the OCI image.
+1. Run following command to pull the OCI image. Replace `<version>` with a [released version](CHANGELOG.md).
 
     ```bash
-    docker pull artefact.skao.int/ska-sdp-instrumental-calibration:2.1.0
+    docker pull artefact.skao.int/ska-sdp-instrumental-calibration:<version>
     ```
 
     The entrypoint of above image is set to the executable `ska-sdp-instrumental-calibration`.
@@ -89,4 +89,4 @@ The pipeline can also be deployed inside an OCI container.
 
 ## Next steps
 
-Once the pipeline is installed, follow the [Quickstart](cli_usage.md) tutorial to generate a config and run the pipeline.
+Once the pipeline is installed, follow the [Quickstart](cli_usage.md) tutorial to run the pipeline on a small example dataset.
