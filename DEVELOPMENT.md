@@ -111,21 +111,19 @@ The following steps are simplified and specific to this repository:
 
 5. Add a new `H2` (`##`) heading in [CHANGELOG](CHANGELOG.md), and add release notes under that heading. The heading should be the new version number.
 
-6. Update the `docker pull` command in the "As OCI container" section of `docs/src/installation.md` to the new version.
+6. Using the new version, create a new issue on the [Release Management](https://jira.skatelescope.org/projects/REL/summary) Jira Project with a summary of your release, and set the issue status to "IN PROGRESS".
 
-7. Using the new version, create a new issue on the [Release Management](https://jira.skatelescope.org/projects/REL/summary) Jira Project with a summary of your release, and set the issue status to "IN PROGRESS".
-
-8. Stage all the changes, create a new commit with:
+7. Stage all the changes, create a new commit with:
 
     1. The JIRA Ticket ID = ID of the release issue created in previous step.
 
     2. The commit message title = "Bump version to V.V.V"
 
-9. Push the changes to the `main` branch. **Make sure that the pipeline is green.**
+8. Push the changes to the `main` branch. **Make sure that the pipeline is green.**
 
-10. Create a git-tag for the new version using `make create-git-tag` command.
+9. Create a git-tag for the new version using `make create-git-tag` command.
 
-11. Run `make push-git-tag` to push the tag to the main branch.
+10. Run `make push-git-tag` to push the tag to the main branch.
 
 ### Post-release
 

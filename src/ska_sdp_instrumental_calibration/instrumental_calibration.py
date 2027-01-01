@@ -71,7 +71,9 @@ fail_on_error_cli_arg = CLIArgument(
     dest="fail_on_error",
     action=argparse.BooleanOptionalAction,
     default=False,
-    help="""Set exit status to non zero on errors in QA Metric generation""",
+    help="""Exit with a non-zero status if the run is not found,
+a report or its plots cannot be created, or a station fails
+a threshold. By default, these are only logged.""",
 )
 
 qa_output_cli_arg = CLIArgument(
@@ -79,21 +81,33 @@ qa_output_cli_arg = CLIArgument(
     dest="output_path",
     type=str,
     default="./output",
-    help="""Output directory of the INST run.""",
+    help="""Output directory of the INST run.
+Ignored if --sdm-path is given.""",
 )
+
+qa_sdm_cli_arg = CLIArgument(
+    "--sdm-path",
+    dest="sdm_path",
+    type=str,
+    default=None,
+    help="""Science Data Model (SDM) of the INST run.
+The report is created for its latest INST run.
+Takes priority over --output.""",
+)
+
 phase_fit_threshold_cli_arg = CLIArgument(
     "--acceptable-phase-fit-threshold",
     dest="phase_fit_threshold",
     type=float,
     default=0.75,
-    help="""Acceptable phase fit threshold.""",
+    help="""Phase fit quality below which a station fails.""",
 )
 gain_fit_threshold_cli_arg = CLIArgument(
     "--acceptable-gain-fit-threshold",
     dest="gain_fit_threshold",
     type=float,
     default=0.75,
-    help="""Acceptable gain fit threshold.""",
+    help="""Gain amplitude fit quality below which a station fails.""",
 )
 
 """
@@ -137,7 +151,7 @@ ska_sdp_instrumental_calibration = (
 def experimental(**cli_args):
     """
     Reorder stages of INST pipeline. Use the config section
-    global_parameters.experimental.stage_order to provide the order of
+    global_parameters.experimental.pipeline to provide the order of
     callibration stages. Load data, predict and export stages are not
     reorder-able.
 
@@ -212,7 +226,7 @@ def experimental(**cli_args):
 @ska_sdp_instrumental_calibration.sub_command(
     "qa-metric",
     qa_output_cli_arg,
-    sdm_cli_arg,
+    qa_sdm_cli_arg,
     phase_fit_threshold_cli_arg,
     gain_fit_threshold_cli_arg,
     fail_on_error_cli_arg,

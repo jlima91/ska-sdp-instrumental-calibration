@@ -35,6 +35,8 @@ warnings.filterwarnings(
 
 sys.path.insert(0, os.path.abspath("../.."))
 sys.path.append(os.path.abspath("../../src"))
+# For cli_parsers, used by the command line reference
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 
 # DEVELOPMENT.md and CHANGELOG.md are symlinked into docs/src,
@@ -134,6 +136,7 @@ extensions = [
     "myst_parser",
     "sphinx_autodoc_typehints",
     "sphinxcontrib.autodoc_pydantic",
+    "sphinxarg.ext",
     "ska_sdp_piper.extensions.sphinx_piper_pipeline",
 ]
 
@@ -177,6 +180,10 @@ todo_include_todos = True
 # For generating slugs for headings
 # See https://myst-parser.readthedocs.io/en/latest/syntax/optional.html#syntax-header-anchors
 myst_heading_anchors = 3
+
+# Resolve markdown links only in the standard and Python domains. The domain of
+# sphinx-argparse does not support them, and warns about every link.
+myst_ref_domains = ["std", "py"]
 
 # -- Options for HTML output ----------------------------------------------
 

@@ -34,7 +34,12 @@ Prerequisites
 -------------
 
 - The pipeline is installed. See the :doc:`Installation Guide <../installation>`.
-- You have a sky model file for your data, in GLEAM or SKA LSM (``.csv``) format.
+- You have a sky model file for your data, which is one of these:
+
+  - A CSV file in the `SKA LSM format <https://developer.skao.int/projects/ska-sdp-global-sky-model/en/latest/design/lsm-file-structure.html>`_.
+    See :ref:`sky-model-format` for the header it needs.
+  - The GLEAM extragalactic catalogue (``gleamegc``), which you can download from
+    `VizieR <https://cdsarc.cds.unistra.fr/viz-bin/cat/VIII/100>`_.
 
 Steps
 -----
@@ -55,7 +60,7 @@ way, with their own command and config file:
    * - ``ska-sdp-instrumental-target-ionospheric``
      - ``ska_sdp_instrumental_target_ionospheric_calibration.yaml``
 
-#. Generate the default config file with :ref:`install-config <install-config>`, and open
+#. Generate the default config file with :ref:`install-config <cli-install-config>`, and open
    it in a text editor.
 
 #. Set the path of your sky model, under ``predict_vis``. Use ``lsm_csv_path`` for an SKA
@@ -84,12 +89,28 @@ way, with their own command and config file:
           run_solver_config:
             solver: normal_equations
 
-   For the parameters of each stage, and their allowed values, see
-   :doc:`../reference/stage_parameters`.
+   .. note::
+
+      For the parameters of each stage, and their allowed values, see
+      :doc:`../reference/stage_parameters`.
 
 #. Run the pipeline with the config file. See :doc:`running_pipeline`.
 
-To try a setting without editing the config file, see :ref:`change-settings-command-line`.
+.. _change-settings-command-line:
+
+Change a setting with ``--set``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``--set <path> <value>`` changes one setting without editing the config file, and takes
+priority over it. The path is made of the names in the config file, joined with dots. Repeat
+the option to change more settings. For example, add this to a ``run`` command:
+
+.. code-block:: bash
+
+   --set parameters.predict_vis.fov 10 --set pipeline.flag_gain true
+
+``experimental`` accepts it too. With ``install-config``, the changed settings are written to
+the config file.
 
 Run only some of the stages
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~

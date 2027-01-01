@@ -10,6 +10,7 @@ Related
 
 - :doc:`Quickstart <../cli_usage>`, including the :ref:`test.ms example <test-ms-example>`
 - :doc:`stage_config`
+- :ref:`The options of run <cli-run>`
 - :ref:`change-settings-command-line`
 - :doc:`experimental_pipeline`
 - :doc:`sdm_mode`
@@ -54,7 +55,8 @@ Choose one of these methods:
      - none (separate script)
      - Testing a branch of the repository on the SKA DP HPC cluster.
 
-The examples use ``ska-sdp-instrumental-calibration run``. These accept the same options:
+The examples use ``ska-sdp-instrumental-calibration run``. These accept the same dask
+options:
 
 - the ``experimental`` subcommand
 - ``ska-sdp-instrumental-target-calibration run``
@@ -71,7 +73,7 @@ pipeline process, using a thread pool:
 .. code-block:: bash
 
    ska-sdp-instrumental-calibration run \
-       --config config.yml \
+       --config ska_sdp_instrumental_calibration.yaml \
        --output output \
        /path/to/data.ms
 
@@ -92,19 +94,8 @@ and shuts it down once the run ends.
       pip install --extra-index-url https://artefact.skao.int/repository/pypi-internal/simple \
           "ska-sdp-exec-piper[dask-cluster]>=2.3.1"
 
-#. Choose the size of the cluster. Both options are optional: a value which is not given
-   is derived from the CPUs available on the node.
-
-   .. list-table::
-      :header-rows: 1
-      :widths: 35 65
-
-      * - Option
-        - Meaning
-      * - ``--workers-per-node``
-        - Number of dask workers started on each node.
-      * - ``--threads-per-worker``
-        - Number of threads in each dask worker.
+#. Choose the size of the cluster with ``--workers-per-node`` and ``--threads-per-worker``.
+   Both are optional. See :ref:`the options of run <cli-run>`.
 
    Each worker gets an equal share of the node's memory as its memory limit.
 
@@ -116,7 +107,7 @@ and shuts it down once the run ends.
    .. code-block:: bash
 
       ska-sdp-instrumental-calibration run \
-          --config config.yml \
+          --config ska_sdp_instrumental_calibration.yaml \
           --output output \
           --create-dask-cluster \
           --workers-per-node 4 \
@@ -138,7 +129,7 @@ and shuts it down once the run ends.
       source /path/to/venv/bin/activate
 
       ska-sdp-instrumental-calibration run \
-          --config config.yml \
+          --config ska_sdp_instrumental_calibration.yaml \
           --output /path/to/output \
           --create-dask-cluster \
           --workers-per-node 4 \
@@ -183,7 +174,7 @@ same python environment where the pipeline is installed.
    .. code-block:: bash
 
       ska-sdp-instrumental-calibration run \
-          --config config.yml \
+          --config ska_sdp_instrumental_calibration.yaml \
           --output output \
           --dask-scheduler localhost:8786 \
           /path/to/data.ms
@@ -225,7 +216,7 @@ monitor the resources. It needs the pipeline and ``batchlet`` in the ``PATH``.
       module load ska-sdp-spack py-ska-sdp-exec-batchlet py-ska-sdp-instrumental-calibration
 
       sbatch --nodes 2 ./inst.sh \
-          --config /path/to/config.yml \
+          --config /path/to/ska_sdp_instrumental_calibration.yaml \
           --output-dir /path/to/output \
           --enable-monitor \
           /path/to/data.ms
@@ -304,7 +295,7 @@ of the run. It needs a dask cluster, so use it with method 2 or 3.
    .. code-block:: bash
 
       ska-sdp-instrumental-calibration run \
-          --config config.yml \
+          --config ska_sdp_instrumental_calibration.yaml \
           --output output/benchmark \
           --create-dask-cluster \
           --with-report \

@@ -5,7 +5,7 @@ description: Rules and checks for changing the INST helper scripts that run the 
 
 # Maintaining the INST helper scripts
 
-The helper scripts are documented for users in `docs/src/how_to/running_pipeline.rst`, section "Using the helper scripts". Read it before changing or adding a script.
+The helper scripts are documented for users in `docs/src/how_to/running_pipeline.rst`: `ipy_cluster.py` in Method 3, `inst.sh` in Method 4, and `run_inst.sh` and `setup_testdir.sh` in Method 5. Read it before changing or adding a script.
 
 | Script | Role |
 | --- | --- |
@@ -32,7 +32,7 @@ The helper scripts are documented for users in `docs/src/how_to/running_pipeline
 - **`run_inst.sh` has a configuration section.** Users edit only the part above `NO NEED TO EDIT BELOW THIS`; keep the logic below it. Developers may also keep their own local copies of the script, so tell the user what changed below that line.
 - **Keep the `inst-branch-comparison` skill in step.** Its section 2 lists the edits that turn `run_inst.sh` into a local run script, and it relies on the variables of that script, the options and output layout of `inst.sh`, and functions from `_utils.sh`. When you change any of these, check `.agents/skills/inst-branch-comparison/SKILL.md` and update it in the same change.
 - **Clean environment.** `run_inst.sh` starts `inst.sh` under `env -i`. Any environment variable the run needs must be added with `append_env_var` or set in `ENV_SETUP_SCRIPT`.
-- **Keep the docs in step.** When adding, renaming or removing a script or option, update the table and sections in `docs/src/how_to/running_pipeline.rst`. Then search for the old name with `git grep` (ignore `docs/build`, which is generated). The docs link to `blob/main/...`, so a renamed script's link resolves only after the change reaches `main`.
+- **Keep the docs in step.** When adding, renaming or removing a script or option, update the table above, and the matching method in `docs/src/how_to/running_pipeline.rst`. Then search for the old name with `git grep` (ignore `docs/build`, which is generated). The docs link to `blob/main/...`, so a renamed script's link resolves only after the change reaches `main`.
 
 ## Checks
 

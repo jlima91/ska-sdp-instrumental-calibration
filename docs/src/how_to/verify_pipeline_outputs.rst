@@ -38,6 +38,8 @@ folder that contains ``output/``, all in the same terminal.
       RUN=$(ls -td output/ska_sdp_instrumental_calibration_*/ | head -n 1)
       ls "$RUN"
 
+   For what each file and folder is, see :doc:`../reference/pipeline_outputs`.
+
 #. Check that the run finished. The end of the log should show ``FINISH``:
 
    .. code-block:: bash
@@ -54,6 +56,8 @@ folder that contains ``output/``, all in the same terminal.
 
    To look inside it, see :doc:`open_h5parm_files`.
 
+#. Check the quality of the solutions with the QA report. See :doc:`create_qa_report`.
+
 #. If something looks wrong, check the stages one at a time. The ``gaintables/``
    folder has the solutions from each stage:
 
@@ -61,15 +65,7 @@ folder that contains ``output/``, all in the same terminal.
 
       ls "$RUN"/gaintables/*/
 
-Verification
-------------
-
-The outputs are ready to use if:
-
-- the log shows ``FINISH``
-- the run folder contains ``<FIELD>_gaintable.h5parm``
-
-To check the quality of the solutions, see :doc:`create_qa_report`.
+   For what each of these files contains, see :ref:`stage-gaintables`.
 
 FAQ
 ---

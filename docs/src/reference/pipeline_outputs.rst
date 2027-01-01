@@ -48,6 +48,36 @@ created when there is something to write in it:
 The log, the settings and ``run_metadata.json`` are also in ``<run>/``. Each part is explained
 below.
 
+.. _sdm-folder-structure:
+
+Folder structure in SDM mode
+----------------------------
+
+With ``--sdm-path``, the gain table and the files of the run are written to the SDM instead.
+See :doc:`../how_to/sdm_mode`.
+
+.. code-block:: text
+
+   <sdm>/
+   ├── calibration/
+   │   └── <purpose>/
+   │       └── <field>/
+   │           └── gaintable.h5parm       final gain table
+   └── logs/
+       └── NN-inst/
+           ├── <pipeline>_<time>.log
+           ├── <pipeline>_<time>.config.yaml
+           ├── <pipeline>_<time>.cli.yaml
+           ├── run_metadata.json
+           ├── gaintables/                solutions from each stage
+           ├── derived/                   gain fits of flag_gain, if it is on
+           ├── plots/                     if a stage makes plots
+           ├── sky/                       exported sky model, if it is on
+           └── qa-reports/                QA report, only after running qa-metric
+
+The visibility cache and the exported visibilities are still written to the ``--output``
+directory.
+
 Main result
 -----------
 
@@ -82,6 +112,8 @@ directions (X and Y); XY and YX are the leakage between them.
 the file is ``UNKNOWN_FIELD_gaintable.h5parm``.
 
 To look inside the file, see :doc:`../how_to/open_h5parm_files`.
+
+.. _stage-gaintables:
 
 gaintables/: solutions from each stage
 --------------------------------------

@@ -1,11 +1,13 @@
 How to use the SDM mode
 =======================
 
-This guide shows how to run the INST pipelines on a **Science Data Model (SDM)**: a shared
-directory through which the SDP pipelines exchange data. Use it when other pipelines need
-to find your gain tables, or when the sky model is already in an SDM. For example, the SKA
-SDP batch end-to-end pipeline creates an SDM, copies the sky models into it, and runs the
-INST pipelines on it.
+This guide shows how to run the INST pipelines with a **Science Data Model (SDM)**: a shared
+directory through which the SDP pipelines exchange data. The pipelines read the sky model
+from the SDM, and write their gain tables, logs and QA files to it.
+
+Use it when other pipelines need to find your gain tables, or when the sky model is already
+in an SDM. For example, the SKA SDP batch end-to-end pipeline creates an SDM, copies the sky
+models into it, and runs the INST pipelines on it.
 
 The SDM mode is turned on with the ``--sdm-path`` option. These are the differences:
 
@@ -38,6 +40,7 @@ Related
 - :doc:`../pipeline_flow`
 - :doc:`../reference/pipeline_outputs`
 - :doc:`open_h5parm_files`
+- :doc:`create_qa_report`, also for a run in SDM mode
 
 Prerequisites
 -------------
@@ -86,7 +89,7 @@ If another pipeline has already created the SDM, with the sky model in it, go to
    .. code-block:: bash
 
       ska-sdp-instrumental-calibration run \
-          --config config/ska_sdp_instrumental_calibration.yaml \
+          --config ska_sdp_instrumental_calibration.yaml \
           --output output \
           --sdm-path /path/to/sdm \
           /path/to/data.ms
@@ -107,7 +110,7 @@ SDM:
 
 Every run gets its own ``logs/NN-inst/`` directory, where ``NN`` is the next free number. It
 holds the log, the settings and the QA files, with the same names as in a normal run folder.
-See :doc:`../reference/pipeline_outputs`.
+For the full layout, see :ref:`sdm-folder-structure`.
 
 The location of the final gain table depends on the pipeline. Another run of the same
 pipeline on the same field replaces it:
@@ -124,6 +127,9 @@ pipeline on the same field replaces it:
      - ``calibration/gains/<field>/gaintable.h5parm``
    * - Target ionospheric
      - ``calibration/ionosphere/<field>/gaintable.h5parm``
+
+To change the name of the gain table file, set ``file_name`` in ``export_gain_table``. The
+default is ``gaintable``.
 
 FAQ
 ---
@@ -142,6 +148,13 @@ FAQ
 
 Troubleshooting
 ---------------
+
+**"Provided SDM path ... does not exist"**
+   The directory given with ``--sdm-path`` does not exist. Check the path, or create the SDM
+   as in step 2.
+
+**"No such file or directory: '<sdm>/logs'"**
+   The SDM has no ``logs`` directory. Create it with ``mkdir /path/to/sdm/logs``.
 
 **"Cannot open csv file <sdm>/sky/<field>/sky_model.csv"**
    The sky model is not in the place shown in the message. Check that the directory has

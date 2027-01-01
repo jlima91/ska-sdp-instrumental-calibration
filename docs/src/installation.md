@@ -1,41 +1,28 @@
 # Installation
 
-## Requirements for running the pipeline
+This page shows how to install the instrumental calibration (INST) pipeline, and check that it works. For a first run on a small example dataset, follow the [Quickstart](cli_usage.md).
 
-The INST pipeline depends on these astronomy libraries:
+## Requirements
 
-| Library | Used for |
+What you need depends on how you install the pipeline:
+
+- **pip**: Linux on an x86-64 machine, Python 3.11 to 3.13, and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+- **Spack**: a Spack setup with the [ska-sdp-spack](https://gitlab.com/ska-telescope/sdp/ska-sdp-spack) repository.
+- **Container**: Docker, or another tool that runs OCI images.
+
+For the data that a run needs, see [How to configure the stages](how_to/stage_config.rst).
+
+## Choose an installation method
+
+| Method | When to use |
 | --- | --- |
-| [python-casacore](https://github.com/casacore/python-casacore) | Reading Measurement Set tables and metadata. |
-| [EveryBeam](https://git.astron.nl/RD/EveryBeam) | Station beam responses, used to predict model visibilities and to normalise at the beam centre. |
-| [DP3](https://git.astron.nl/RD/DP3) (optional) | The `dp3_gaincal` solver, which runs the DP3 `gaincal` step. Installed with the `dp3` extra. |
-| [ska-sdp-func-python](https://developer.skao.int/projects/ska-sdp-func-python/en/) | SKA processing functions: gain and ionospheric solvers, and applying gains to visibilities. |
-| [ska-sdp-datamodels](https://developer.skao.int/projects/ska-sdp-datamodels/en/) | SKA standard data models for visibilities, gain tables and sky models. |
+| [pip](#install-with-pip-recommended) (recommended) | You want to run the pipeline on a Linux machine. |
+| [Spack](#install-with-spack) | You already use Spack for the SKA software, for example on a cluster. |
+| [Container](#run-as-a-container) | You cannot install the pipeline on your system, or you want an isolated environment. |
 
-All of these except DP3 are installed with the pipeline using the [standard installation steps](#installing-the-pipeline). DP3 needs the `dp3` extra, see below.
+## Install with pip (recommended)
 
-For prediction of model visibilities, here are the pre-requisites:
-
- * The GLEAM extragalactic catalogue or a sky model CSV file in the
-   [SKA LSM format](https://developer.skao.int/projects/ska-sdp-global-sky-model/en/latest/design/lsm-file-structure.html).
-   This and other catalogues will
-   soon be available via
-   [global-sky-model](https://developer.skao.int/projects/ska-sdp-global-sky-model/en/),
-   but at present a hard copy is needed for prediction of model visibilities. The
-   gleamegc catalogue can be downloaded via FTP from
-   [VizieR](https://cdsarc.cds.unistra.fr/viz-bin/cat/VIII/100).
-   For the header that the LSM CSV needs, and the tools that write it, see
-   {ref}`Sky model format <sky-model-format>`.
- * A measurement set with appropriate metadata to initialise the everybeam beam models.
-   An appropriate measurement set for basic tests can be downloaded using the
-   [everybeam package](https://gitlab.com/ska-telescope/sdp/ska-sdp-func-everybeam/)
-   script `download_ms.sh`, but one will also be made available in this package.
-
-## Installing the pipeline
-
-### In python environments
-
-The latest release is available in SKA's pip repository. It needs Python 3.11 to 3.13. Create an environment with a supported Python version using [uv](https://docs.astral.sh/uv/getting-started/installation/), then install the package:
+Create a Python environment, and install the latest release from the SKA package repository:
 
 ```bash
 uv venv --python 3.11
@@ -43,47 +30,100 @@ source .venv/bin/activate
 uv pip install --extra-index-url https://artefact.skao.int/repository/pypi-internal/simple "ska-sdp-instrumental-calibration>=2.1.0"
 ```
 
-> **Note:** Keep the `>=2.1.0`. Without it, an environment with Python 3.10 gets an old version of the pipeline, instead of an error.
+Keep the `>=2.1.0`. Without it, an environment with Python 3.10 gets an old version of the pipeline, instead of an error.
 
-Check the installed version:
+Activate the environment again in every new terminal, with `source .venv/bin/activate`.
 
-```bash
-ska-sdp-instrumental-calibration --version
-```
+### Optional: DP3 support
 
-To also install the optional `dp3` extra:
+You only need DP3 for the `dp3_gaincal` solver. To install it with the pipeline, add the `dp3` extra:
 
 ```bash
 uv pip install --extra-index-url https://artefact.skao.int/repository/pypi-internal/simple "ska-sdp-instrumental-calibration[dp3]>=2.1.0"
 ```
 
-### As spack package
+## Install with Spack
 
-The instrumental calibration pipeline is available as the `py-ska-sdp-instrumental-calibration` [spack](https://spack.readthedocs.io/) package, in the [ska-sdp-spack](https://gitlab.com/ska-telescope/sdp/ska-sdp-spack) repository. Follow its [README](https://gitlab.com/ska-telescope/sdp/ska-sdp-spack/-/blob/main/README.md) to set up spack, then install and load the pipeline:
+The [ska-sdp-spack](https://gitlab.com/ska-telescope/sdp/ska-sdp-spack) repository has the pipeline as the `py-ska-sdp-instrumental-calibration` package.
 
-```bash
-spack install py-ska-sdp-instrumental-calibration
-spack load py-ska-sdp-instrumental-calibration
-```
+1. Set up Spack, as described in the [ska-sdp-spack README](https://gitlab.com/ska-telescope/sdp/ska-sdp-spack/-/blob/main/README.md).
 
-### As OCI container
+1. Install and load the pipeline:
 
-The pipeline can also be deployed inside an OCI container.
+    ```bash
+    spack install py-ska-sdp-instrumental-calibration
+    spack load py-ska-sdp-instrumental-calibration
+    ```
 
-1. Run following command to pull the OCI image. Replace `<version>` with a [released version](CHANGELOG.md).
+## Run as a container
+
+1. Pull the image. Replace `<version>` with a [released version](CHANGELOG.md), for example `2.1.0`:
 
     ```bash
     docker pull artefact.skao.int/ska-sdp-instrumental-calibration:<version>
     ```
 
-    The entrypoint of above image is set to the executable `ska-sdp-instrumental-calibration`.
-
-1. Run image with volume mounts to enable read write to storage.
+1. Run the pipeline. The image starts `ska-sdp-instrumental-calibration`, so give only the subcommand and its options. Use `-v` to give the container access to your data:
 
     ```bash
-    docker run [-v local:container] <image-name> <subcommand> ...
+    docker run -v <local-folder>:<container-folder> artefact.skao.int/ska-sdp-instrumental-calibration:<version> <subcommand> ...
     ```
+
+    In the options of the subcommand, use the paths inside the container.
+
+## Verify the installation
+
+Print the version of the pipeline:
+
+```bash
+ska-sdp-instrumental-calibration --version
+```
+
+For version 2.1.0, this prints:
+
+```text
+ska-sdp-instrumental-calibration 2.1.0
+```
+
+In the container, use `--version` as the subcommand.
+
+To check a complete run, follow the [Quickstart](cli_usage.md).
+
+## Upgrade or uninstall
+
+Before you upgrade, read the [Changelog](CHANGELOG.md) for breaking changes. A config file from an older version may not work with the new one.
+
+| Method | Upgrade | Uninstall |
+| --- | --- | --- |
+| pip | Run the install command again, with `--upgrade` after `uv pip install`. | `uv pip uninstall ska-sdp-instrumental-calibration`, or delete the `.venv` folder. |
+| Spack | Update your copy of `ska-sdp-spack`, then install and load the pipeline again. | `spack uninstall py-ska-sdp-instrumental-calibration` |
+| Container | Pull the image of the new version. | `docker rmi artefact.skao.int/ska-sdp-instrumental-calibration:<version>` |
+
+## Troubleshooting
+
+- **`ska-sdp-instrumental-calibration: command not found`**: The environment is not active in this terminal. Run `source .venv/bin/activate`, or `spack load py-ska-sdp-instrumental-calibration` for Spack.
+- **The installation cannot find a package, or a matching version**: Check that the command has the `--extra-index-url` option, and that the environment has Python 3.11 to 3.13.
+- **The installation fails while building `everybeam` or `python-casacore`**: There is no ready-made package for your system, so pip tries to build it from source. Use Linux on x86-64, or the [container](#run-as-a-container).
+- **`... requires the optional 'dp3' package`**: The config uses the `dp3_gaincal` solver, but DP3 is not installed. See [DP3 support](#optional-dp3-support).
+- **The container cannot find your files**: The folder is not mounted, or the path is the one on your machine. Check the `-v` option, and use the path inside the container.
+
+## Dependencies
+
+These are the main astronomy libraries that the pipeline uses. All of them except DP3 are installed with the pipeline.
+
+| Library | Used for |
+| --- | --- |
+| [python-casacore](https://github.com/casacore/python-casacore) | Reading measurement set tables and metadata. |
+| [EveryBeam](https://git.astron.nl/RD/EveryBeam) | Station beam responses, used to predict model visibilities and to normalise at the beam centre. |
+| [ska-sdp-func-python](https://developer.skao.int/projects/ska-sdp-func-python/en/) | SKA processing functions: gain and ionospheric solvers, and applying gains to visibilities. |
+| [ska-sdp-datamodels](https://developer.skao.int/projects/ska-sdp-datamodels/en/) | SKA standard data models for visibilities, gain tables and sky models. |
+| [DP3](https://git.astron.nl/RD/DP3) (optional) | The `dp3_gaincal` solver, which runs the DP3 `gaincal` step. |
+
+For the full list, see [pyproject.toml](https://gitlab.com/ska-telescope/sdp/science-pipeline-workflows/ska-sdp-instrumental-calibration/-/blob/main/pyproject.toml).
 
 ## Next steps
 
-Once the pipeline is installed, follow the [Quickstart](cli_usage.md) tutorial to run the pipeline on a small example dataset.
+- [Quickstart](cli_usage.md): run the pipeline on a small example dataset.
+- [How to configure the stages](how_to/stage_config.rst): set the sky model and the other settings for your own data.
+- [How to run the pipeline locally or on a cluster](how_to/running_pipeline.rst): run it on your own data.
+- [How to set up the development environment](how_to/setup_dev_environment.md): change the code of the pipeline.

@@ -17,4 +17,4 @@ Refer to the [Installation](https://developer.skao.int/projects/ska-sdp-instrume
 
 ## Using the pipeline
 
-Refer to the [Quickstart](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/cli_usage.html) page to run the pipeline on a small example dataset, and for the utility tools installed with the package. To run it on your own data, refer to [How to run the pipeline locally or on a cluster](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/how_to/running_pipeline.html).
+Refer to the [Quickstart](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/cli_usage.html) page to install the pipeline and run it on a small example dataset. For all the subcommands, and the utility tools installed with the package, refer to the [Command line reference](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/reference/cli_reference.html). To run it on your own data, refer to [How to run the pipeline locally or on a cluster](https://developer.skao.int/projects/ska-sdp-instrumental-calibration/en/latest/how_to/running_pipeline.html).

@@ -46,8 +46,9 @@ Steps
             - export_gain_table: {}
 
    Only the listed stages run, so include ``export_gain_table`` to get the main result,
-   ``<FIELD>_gaintable.h5parm``. The ``pipeline`` section at the end of the config file is
-   ignored.
+   ``<FIELD>_gaintable.h5parm``, and to be able to create the
+   :doc:`QA report <create_qa_report>`. The ``pipeline`` section at the end of the config
+   file is ignored.
 
    .. warning::
 
@@ -76,7 +77,7 @@ Steps
    .. code-block:: bash
 
       ska-sdp-instrumental-calibration experimental \
-          --config config/ska_sdp_instrumental_calibration.yaml \
+          --config ska_sdp_instrumental_calibration.yaml \
           --output output \
           /path/to/data.ms
 
@@ -144,7 +145,3 @@ Troubleshooting
 **"No GSM components provided"**
    ``predict_vis`` has no sky model. If its entry in the list has parameters, add
    ``lsm_csv_path`` or ``gleamfile`` to the entry.
-
-**StageNotFoundException**
-   The stage name in ``--set`` is misspelled, or is not in your list. A listed stage can
-   also cause this error if it has ``{}`` and no section under ``parameters``.

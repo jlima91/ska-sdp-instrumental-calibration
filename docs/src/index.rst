@@ -53,6 +53,7 @@ The repository is `hosted on gitlab <https://gitlab.com/ska-telescope/sdp/scienc
    :maxdepth: 1
    :caption: Reference
 
+   reference/cli_reference
    reference/stage_parameters
    reference/pipeline_outputs
    api/api
